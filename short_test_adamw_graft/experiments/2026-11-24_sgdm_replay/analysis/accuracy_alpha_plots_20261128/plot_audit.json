@@ -1,0 +1,104 @@
+{
+  "repository": "CalculatedContent/rg_optimizers",
+  "archive_commit": "23ba932c01d63653985c28ef9df5ef3804ee4297",
+  "workflow_run": 45386899611,
+  "seeds": [
+    1340,
+    1341,
+    1342,
+    1343,
+    1344
+  ],
+  "raw_sources": [
+    {
+      "seed": 1340,
+      "url": "https://raw.githubusercontent.com/CalculatedContent/rg_optimizers/23ba932c01d63653985c28ef9df5ef3804ee4297/short_test_adamw_graft/experiments/2026-11-24_sgdm_replay/runs/seed_1340/sgdm/seed_1340/result.json",
+      "git_blob_sha": "72275689247a54d4f3b40ccdfe0f46c4f0d8c506",
+      "sha256": "288d49c4a3d781772793733b5c06aa3ef04a1dc3f0d72ed4dccef03c3d6c124f",
+      "bytes": 1203778
+    },
+    {
+      "seed": 1341,
+      "url": "https://raw.githubusercontent.com/CalculatedContent/rg_optimizers/23ba932c01d63653985c28ef9df5ef3804ee4297/short_test_adamw_graft/experiments/2026-11-24_sgdm_replay/runs/seed_1341/sgdm/seed_1341/result.json",
+      "git_blob_sha": "9b93d0fd17c104602e62427518021c437f097066",
+      "sha256": "06b856cb948a3b2bc8d7ae2108bb51599909084e39b8112e78048473d9fba4aa",
+      "bytes": 1203211
+    },
+    {
+      "seed": 1342,
+      "url": "https://raw.githubusercontent.com/CalculatedContent/rg_optimizers/23ba932c01d63653985c28ef9df5ef3804ee4297/short_test_adamw_graft/experiments/2026-11-24_sgdm_replay/runs/seed_1342/sgdm/seed_1342/result.json",
+      "git_blob_sha": "d2293fc626f9143dd8cc307626dcc21cc87d11a9",
+      "sha256": "caf102c46779b3942202805f88a41d6480d87b3b5b15956a7835fafdcfdd66e1",
+      "bytes": 1203867
+    },
+    {
+      "seed": 1343,
+      "url": "https://raw.githubusercontent.com/CalculatedContent/rg_optimizers/23ba932c01d63653985c28ef9df5ef3804ee4297/short_test_adamw_graft/experiments/2026-11-24_sgdm_replay/runs/seed_1343/sgdm/seed_1343/result.json",
+      "git_blob_sha": "890ad00ee04fcbcf294878603c82373b71b1f779",
+      "sha256": "25686ca7cb992750a08107920614e482c690197d8386446e9038dbe859b74080",
+      "bytes": 1203453
+    },
+    {
+      "seed": 1344,
+      "url": "https://raw.githubusercontent.com/CalculatedContent/rg_optimizers/23ba932c01d63653985c28ef9df5ef3804ee4297/short_test_adamw_graft/experiments/2026-11-24_sgdm_replay/runs/seed_1344/sgdm/seed_1344/result.json",
+      "git_blob_sha": "575d18989b98862d98e971805a664efcbeedd357",
+      "sha256": "ca816bff272db062c27f3c625325b4a8693aab3cc9dded6d88b379239a365531",
+      "bytes": 1203005
+    }
+  ],
+  "n_model_measurements": 205,
+  "n_unique_matrices_per_measurement": 18,
+  "n_matrix_fits": 3690,
+  "alpha_estimator": "sum(alpha_l * sqrt(num_pl_spikes_l)/(D_l+0.02)) / sum(weights)",
+  "tied_embedding_count": 1,
+  "matrix_size_weight": false,
+  "alpha_weighted_used": false,
+  "seed_weight": "equal",
+  "error_bars": "95% Student-t CI, df=4, across seed model averages",
+  "band_scope": "pointwise, not simultaneous",
+  "epoch_definition": {
+    "training_characters": 1003854,
+    "training_next_character_targets": 1003853,
+    "batch_size": 12,
+    "context": 64,
+    "targets_per_update": 768,
+    "sampling": "random windows with replacement",
+    "formula": "step*768/1003853"
+  },
+  "training_accuracy_history_available": false,
+  "optimization_updates_performed": 0,
+  "training_accuracy_summary": [
+    {
+      "step": 2000,
+      "equivalent_epochs": 1.530104507333245,
+      "alpha": {
+        "n": 5,
+        "mean": 2.204359075934259,
+        "sample_sd": 0.05955996518407175,
+        "ci95_half": 0.07395346450333153
+      },
+      "train_accuracy_percent": {
+        "n": 5,
+        "mean": 43.179310118114905,
+        "sample_sd": 0.39198536904070025,
+        "ci95_half": 0.4867141205604539
+      }
+    },
+    {
+      "step": 20000,
+      "equivalent_epochs": 15.30104507333245,
+      "alpha": {
+        "n": 5,
+        "mean": 2.21362226925206,
+        "sample_sd": 0.0698740880205385,
+        "ci95_half": 0.08676013950242357
+      },
+      "train_accuracy_percent": {
+        "n": 5,
+        "mean": 57.49481248748572,
+        "sample_sd": 0.2838880087475975,
+        "ci95_half": 0.3524935199836471
+      }
+    }
+  ]
+}
