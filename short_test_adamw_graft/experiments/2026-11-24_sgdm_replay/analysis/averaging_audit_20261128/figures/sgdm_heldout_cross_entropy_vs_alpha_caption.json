@@ -1,0 +1,138 @@
+{
+  "title": "SGDM Shakespeare: held-out cross-entropy versus the original confidence-tail-weighted model average alpha",
+  "caption": "Each point is the equal-weight mean of five seeds (1340\u20131344). The main panel shows all 40 recorded measurements from 500 through 20,000 updates, spaced every 500 updates; the inset includes initialization, giving all 41 recorded measurements. The vertical coordinate is full held-out validation cross-entropy in nats per character (55,769 evaluated targets per seed); lower values are better. The horizontal coordinate is the original confidence-tail-weighted arithmetic mean of ordinary fitted alpha across all 18 unique weight matrices, counting the tied embedding once, with weights sqrt(num_pl_spikes)/(D+0.02). Horizontal and vertical error bars show marginal pointwise 95% Student-t confidence intervals across the five seed estimates (df=4), not layer dispersion and not joint confidence regions. Color indicates update order; thin lines join recorded consecutive points. The inset omits error bars for readability. No extrapolation beyond 20,000 updates is shown.",
+  "estimator": "sum_l [sqrt(num_pl_spikes_l)/(D_l+0.02) * alpha_l] / sum_l [sqrt(num_pl_spikes_l)/(D_l+0.02)]",
+  "ci": "mean +/- t_(0.975,4) * sample_sd/sqrt(5)",
+  "n_seeds": 5,
+  "seeds": [
+    1340,
+    1341,
+    1342,
+    1343,
+    1344
+  ],
+  "main_points": 40,
+  "total_points": 41,
+  "source_commit": "23ba932c01d63653985c28ef9df5ef3804ee4297",
+  "source_repository": "CalculatedContent/rg_optimizers",
+  "provenance": [
+    {
+      "seed": 1340,
+      "url": "https://raw.githubusercontent.com/CalculatedContent/rg_optimizers/23ba932c01d63653985c28ef9df5ef3804ee4297/short_test_adamw_graft/experiments/2026-11-24_sgdm_replay/runs/seed_1340/sgdm/seed_1340/result.json",
+      "git_blob_sha1": "72275689247a54d4f3b40ccdfe0f46c4f0d8c506",
+      "sha256": "288d49c4a3d781772793733b5c06aa3ef04a1dc3f0d72ed4dccef03c3d6c124f"
+    },
+    {
+      "seed": 1341,
+      "url": "https://raw.githubusercontent.com/CalculatedContent/rg_optimizers/23ba932c01d63653985c28ef9df5ef3804ee4297/short_test_adamw_graft/experiments/2026-11-24_sgdm_replay/runs/seed_1341/sgdm/seed_1341/result.json",
+      "git_blob_sha1": "9b93d0fd17c104602e62427518021c437f097066",
+      "sha256": "06b856cb948a3b2bc8d7ae2108bb51599909084e39b8112e78048473d9fba4aa"
+    },
+    {
+      "seed": 1342,
+      "url": "https://raw.githubusercontent.com/CalculatedContent/rg_optimizers/23ba932c01d63653985c28ef9df5ef3804ee4297/short_test_adamw_graft/experiments/2026-11-24_sgdm_replay/runs/seed_1342/sgdm/seed_1342/result.json",
+      "git_blob_sha1": "d2293fc626f9143dd8cc307626dcc21cc87d11a9",
+      "sha256": "caf102c46779b3942202805f88a41d6480d87b3b5b15956a7835fafdcfdd66e1"
+    },
+    {
+      "seed": 1343,
+      "url": "https://raw.githubusercontent.com/CalculatedContent/rg_optimizers/23ba932c01d63653985c28ef9df5ef3804ee4297/short_test_adamw_graft/experiments/2026-11-24_sgdm_replay/runs/seed_1343/sgdm/seed_1343/result.json",
+      "git_blob_sha1": "890ad00ee04fcbcf294878603c82373b71b1f779",
+      "sha256": "25686ca7cb992750a08107920614e482c690197d8386446e9038dbe859b74080"
+    },
+    {
+      "seed": 1344,
+      "url": "https://raw.githubusercontent.com/CalculatedContent/rg_optimizers/23ba932c01d63653985c28ef9df5ef3804ee4297/short_test_adamw_graft/experiments/2026-11-24_sgdm_replay/runs/seed_1344/sgdm/seed_1344/result.json",
+      "git_blob_sha1": "575d18989b98862d98e971805a664efcbeedd357",
+      "sha256": "ca816bff272db062c27f3c625325b4a8693aab3cc9dded6d88b379239a365531"
+    }
+  ],
+  "endpoints": [
+    {
+      "step": 0,
+      "n_seeds": 5,
+      "validation_targets_per_seed": 55769,
+      "alpha_mean": 6.254841422940872,
+      "alpha_sample_sd": 0.49670675237955747,
+      "alpha_ci95_half": 0.6167428920944084,
+      "alpha_ci95_low": 5.638098530846464,
+      "alpha_ci95_high": 6.871584315035281,
+      "validation_ce_mean": 4.180981067948588,
+      "validation_ce_sample_sd": 0.014464707734495064,
+      "validation_ce_ci95_half": 0.01796030683846205,
+      "validation_ce_ci95_low": 4.163020761110126,
+      "validation_ce_ci95_high": 4.19894137478705,
+      "validation_ppl_mean": 65.43551085862133,
+      "validation_ppl_sample_sd": 0.9521378222734048,
+      "validation_ppl_ci95_half": 1.1822352552450208,
+      "validation_ppl_ci95_low": 64.25327560337631,
+      "validation_ppl_ci95_high": 66.61774611386635
+    },
+    {
+      "step": 2000,
+      "n_seeds": 5,
+      "validation_targets_per_seed": 55769,
+      "alpha_mean": 2.204359075934259,
+      "alpha_sample_sd": 0.05955996518407175,
+      "alpha_ci95_half": 0.07395346450333153,
+      "alpha_ci95_low": 2.1304056114309273,
+      "alpha_ci95_high": 2.278312540437591,
+      "validation_ce_mean": 2.0205982962218805,
+      "validation_ce_sample_sd": 0.008633578273670844,
+      "validation_ce_ci95_half": 0.010720003318091292,
+      "validation_ce_ci95_low": 2.0098782929037893,
+      "validation_ce_ci95_high": 2.0313182995399717,
+      "validation_ppl_mean": 7.543061070530113,
+      "validation_ppl_sample_sd": 0.06501050823400137,
+      "validation_ppl_ci95_half": 0.08072120757908886,
+      "validation_ppl_ci95_low": 7.4623398629510245,
+      "validation_ppl_ci95_high": 7.623782278109202
+    },
+    {
+      "step": 8000,
+      "n_seeds": 5,
+      "validation_targets_per_seed": 55769,
+      "alpha_mean": 1.9741138727812282,
+      "alpha_sample_sd": 0.03739795568724753,
+      "alpha_ci95_half": 0.04643569518327497,
+      "alpha_ci95_low": 1.9276781775979532,
+      "alpha_ci95_high": 2.0205495679645034,
+      "validation_ce_mean": 1.661308667616538,
+      "validation_ce_sample_sd": 0.011448928837734467,
+      "validation_ce_ci95_half": 0.014215722755811752,
+      "validation_ce_ci95_low": 1.6470929448607263,
+      "validation_ce_ci95_high": 1.6755243903723498,
+      "validation_ppl_mean": 5.266474120871642,
+      "validation_ppl_sample_sd": 0.060283551469345276,
+      "validation_ppl_ci95_half": 0.07485191554334965,
+      "validation_ppl_ci95_low": 5.191622205328293,
+      "validation_ppl_ci95_high": 5.3413260364149915
+    },
+    {
+      "step": 20000,
+      "n_seeds": 5,
+      "validation_targets_per_seed": 55769,
+      "alpha_mean": 2.21362226925206,
+      "alpha_sample_sd": 0.06987408802053849,
+      "alpha_ci95_half": 0.08676013950242355,
+      "alpha_ci95_low": 2.126862129749637,
+      "alpha_ci95_high": 2.3003824087544835,
+      "validation_ce_mean": 1.5280380861732126,
+      "validation_ce_sample_sd": 0.00866102796715567,
+      "validation_ce_ci95_half": 0.010754086614253129,
+      "validation_ce_ci95_low": 1.5172839995589595,
+      "validation_ce_ci95_high": 1.5387921727874656,
+      "validation_ppl_mean": 4.609263542915352,
+      "validation_ppl_sample_sd": 0.039922426663864585,
+      "validation_ppl_ci95_half": 0.049570239909450656,
+      "validation_ppl_ci95_low": 4.5596933030059015,
+      "validation_ppl_ci95_high": 4.658833782824803
+    }
+  ],
+  "files": [
+    "sgdm_heldout_cross_entropy_vs_alpha.png",
+    "sgdm_heldout_cross_entropy_vs_alpha.pdf",
+    "sgdm_heldout_cross_entropy_vs_alpha_summary.csv",
+    "sgdm_heldout_cross_entropy_vs_alpha_seed_points.csv"
+  ]
+}
