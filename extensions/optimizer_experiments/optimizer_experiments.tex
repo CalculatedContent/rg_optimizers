@@ -215,5 +215,5 @@ Fashion, continuation & 2 & 2.149 & 89.730 & .3765 & 2.057 & 89.810 & .3342 & 2.
 
 \noindent\textbf{A few images account for much of the loss increase.} In two unaugmented Fashion AdamW runs, the hardest tenth of test images accounts for $91\%$ of the rise in loss. Each run uses the other seed's epoch-60 scores to identify those images. This check ties the rising loss to increasingly costly errors on held-out examples.
 
-\noindent\textbf{The language experiment tests the same distinction.} Individual digit layers can approach two while their weighted average moves away. An accuracy plateau can also hide a change in loss. For the language model, we follow both test measures and the same checkpoint-level average through extended training.
+\noindent\textbf{The language experiment follows test loss through longer training.} On Shakespeare, we track the same weighted average at each checkpoint. We compare it with next-character test loss and report that loss on the perplexity scale as well.
 \input{shakespeare_experiments}

@@ -1,6 +1,6 @@
 # RG optimizer experiments on MNIST, Fashion-MNIST and Shakespeare
 
-Open **RG_Optimizer_Extension.pdf** for the ten-page review. It preserves the manuscript's numbering, so the appendix follows page 33 on page 39. Open **main.pdf** for the integrated 41-page paper. Section 7 starts on page 25, Shakespeare starts on page 33, and Appendix B gives the reproduction instructions. The full paper includes the existing WW-PGD section after the insert.
+Open **RG_Optimizer_Extension.pdf** for the ten-page review. It preserves the manuscript's numbering, so the appendix follows page 33 on page 39. Open **main.pdf** for the integrated 41-page paper. Section 7 starts on page 25, Shakespeare starts on page 33, and Appendix B gives the reproduction instructions. Figure 19 plots test cross-entropy and test perplexity against the relative-tail mean α. Both reach their lowest five-seed mean at 33,000 updates. The full paper includes the existing WW-PGD section after the insert.
 
 ## Build the paper
 

@@ -367,39 +367,42 @@ Fashion, continuation & 2 & 2.149 & 89.730 & .3765 & 2.057 & 89.810 & .3342 & 2.
 
 \noindent\textbf{A few images account for much of the loss increase.} In two unaugmented Fashion AdamW runs, the hardest tenth of test images accounts for $91\%$ of the rise in loss. Each run uses the other seed's epoch-60 scores to identify those images. This check ties the rising loss to increasingly costly errors on held-out examples.
 
-\noindent\textbf{The language experiment tests the same distinction.} Individual digit layers can approach two while their weighted average moves away. An accuracy plateau can also hide a change in loss. For the language model, we follow both test measures and the same checkpoint-level average through extended training.
+\noindent\textbf{The language experiment follows test loss through longer training.} On Shakespeare, we track the same weighted average at each checkpoint. We compare it with next-character test loss and report that loss on the perplexity scale as well.
 % Included at the end of the optimizer insert; the existing WW-PGD section follows.
 \twocolumn[{
 \subsection{Next-character prediction on Shakespeare}\label{sxn:rgopt_shakespeare}
-\noindent\textbf{Test loss reaches its minimum before accuracy peaks.} We train a small character-level GPT with SGD and momentum (SGDM). The lowest mean test loss occurs near $\bar\alpha_{\rm w}=2$. The model then predicts more characters correctly while assigning a lower geometric mean probability to the observed characters.\par\smallskip
+\noindent\textbf{Test loss and perplexity reach a shallow minimum near $\bar\alpha_{\rm w}=2$.} We train a character-level GPT with SGD and momentum (SGDM). Both five-seed means reach their lowest observed value at 33,000 updates. Further training lowers training loss while test loss rises.\par\smallskip
 \centering
 \includegraphics[width=.96\linewidth]{optimizer_images/figure19_shakespeare.pdf}
-\captionof{figure}{Shakespeare GPT with SGDM. Each dot averages five independent seeds at the same update. Color follows training from 20,000 to 100,000 updates. Bars show one standard error across seeds on each axis every 10,000 updates and at each star. Stars mark the lowest mean test cross-entropy (left) and highest mean next-character accuracy (right). The dashed lines mark $\bar\alpha_{\rm w}=2$ under Eq.~\eqref{eq:rgopt:126}.}\label{fig:rgopt_shakespeare}
+\captionof{figure}{Shakespeare SGDM. Each dot pairs the five-seed mean exponent from Eq.~\eqref{eq:rgopt:126} with mean test loss (left) or perplexity (right). Color gives the update count. Stars mark both minima at 33,000 updates. Bars show one seed standard error on each axis at the stars and every 10,000 updates. Dashed lines mark $\bar\alpha_{\rm w}=2$.}\label{fig:rgopt_shakespeare}
 \medskip
 }]
-\paragraph{The minimum is shallow.} Mean test loss reaches $1.6863\pm0.0056$ nats per character at 33,000 updates, with $\bar\alpha_{\rm w}=1.967\pm0.036$. The adjacent measurements give 1.6886 and 1.6875. Individual seeds reach their lowest losses between 25,000 and 33,000 updates. The five runs locate a broad low-loss region near 2. Validation loss reaches its minimum later, at 51,000 updates.
+\paragraph{The test-loss trough is shallow.} At 33,000 updates, the mean exponent reaches $1.967\pm0.036$. Mean test loss falls to $1.6863\pm0.0056$ nats per character and mean test perplexity to $5.400\pm0.030$. The neighboring checkpoints give losses of $1.6886$ and $1.6875$. Individual seeds reach their minima between 25,000 and 33,000 updates. The runs locate a low-loss region near two but leave its exact minimum uncertain.
 
-\paragraph{Later training separates the metrics.} At 97,500 updates, accuracy peaks at $(52.68\pm0.12)\%$, up from $51.83\%$ at the loss minimum. The mean exponent reaches $2.212\pm0.041$ and test loss rises to 1.7484. At 100,000 updates, test loss reaches 1.7587 while sampled training loss falls from 1.3339 to 1.1952. This divergence marks overfitting in cross-entropy even as the model still gets more top choices right.
+\paragraph{Later training raises the test loss.} By 100,000 updates, the mean exponent reaches $2.231\pm0.031$. Test loss rises to $1.7587\pm0.0049$ and test perplexity to $5.805\pm0.029$. From 33,000 to 100,000 updates, sampled training loss falls from $1.3339$ to $1.1952$. This divergence indicates overfitting to the training text.
 
-\begin{tcolorbox}[marginalbox,title=\textbf{Loss across the long SGDM run}]
+\begin{tcolorbox}[marginalbox,title=\textbf{Training and test performance across five seeds}]
 \centering\small
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrr@{}}\toprule
-Updates & Sampled train loss & Full test loss\\\midrule
-20,000 & 1.3767 & $1.6941\pm0.0035$\\
-33,000 & 1.3339 & $1.6863\pm0.0056$\\
-51,000 & 1.2885 & $1.6954\pm0.0041$\\
-97,500 & 1.1985 & $1.7484\pm0.0053$\\
-100,000 & 1.1952 & $1.7587\pm0.0049$\\\bottomrule
-\end{tabular*}\par\smallskip
-\raggedright Means across five seeds in nats per character. Test values include one standard error.
+\begingroup\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}\toprule
+Updates & Train loss & Test loss & Test perplexity\\\midrule
+20,000 & 1.3767 & 1.6941 & 5.442\\
+33,000 & 1.3339 & 1.6863 & 5.400\\
+51,000 & 1.2885 & 1.6954 & 5.449\\
+75,000 & 1.2411 & 1.7222 & 5.597\\
+100,000 & 1.1952 & 1.7587 & 5.805\\\bottomrule
+\end{tabular*}\endgroup\par\smallskip
+\raggedright The table gives seed means. Loss uses nats per character on sampled training text or the full test split.
 \end{tcolorbox}
 
 \newpage
-\paragraph{Accuracy counts only the first choice.} Both tasks score a prediction as correct when the true class or character ranks first. Log loss also uses the probability of that outcome. A wrong prediction can therefore incur a larger penalty without changing the accuracy count. The image experiments show that accuracy can stay nearly flat while confidence changes. On Shakespeare, accuracy actually rises across the same interval in which test loss worsens.
+\paragraph{Perplexity puts log loss on an exponential scale.} Each seed's test loss $L$ averages the negative log probability of the observed next character. Its perplexity is $e^L$. We compute this value for each seed, then average the five perplexities. Both panels summarize the same predictions.
 
-\paragraph{The layers move at different rates.} From 20,000 to 100,000 updates, the mean exponent of the attention output matrices rises from 1.91 to 3.71. The feedforward output matrices move from 1.54 to 1.67. Each value uses the same rule within its matrix family. A single model average can hide this difference.
+\paragraph{Validation favors a later checkpoint.} Mean validation loss reaches its minimum at 51,000 updates. The stars in Fig.~\ref{fig:rgopt_shakespeare} describe the test trajectory retrospectively.
 
-\paragraph{AdamW supplies a pilot comparison.} At 20,000 updates, validation perplexity averages 4.34 for native AdamW, 4.38 for modified AdamW and 4.61 for SGDM. Their relative-tail means are 2.56, 2.52 and 1.86, respectively. The two AdamW trials end there. Further SGDM experiments will test whether the shallow loss minimum recurs across settings.
+\paragraph{The layers move at different rates.} From 20,000 to 100,000 updates, the mean exponent of the attention output matrices rises from 1.91 to 3.71. The feedforward output matrices move from 1.54 to 1.67. We apply the same weights within each matrix family.
+
+\paragraph{AdamW supplies a short pilot comparison.} At 20,000 updates, mean \emph{validation} perplexity reaches 4.342 for native AdamW, 4.375 for modified AdamW and 4.609 for SGDM. Their relative-tail means reach 2.56, 2.52 and 1.86, respectively. Both AdamW trials stop there. Further SGDM runs will test whether the minimum recurs.
 \clearpage
 
 \appendix
@@ -439,7 +442,7 @@ Shakespeare, long SGDM & Every 500 updates, 20k--100k & 805 & One model at one u
 
 \paragraph{Identify the Muon control.} The \href{https://github.com/CalculatedContent/rg_theory_paper_arxiv/blob/2d5e752c65188bf8a194163a01b76839b516252d/figures/figure9_mnist_optimizer_comparison_panelgrid.png}{archived long-run panel} and \href{https://github.com/CalculatedContent/WeightWatcher-Examples/blob/098c7626261b0134ba1e2124744b92051fc0c4b4/AdamWvsMuon.ipynb}{executed notebook} report accuracy and individual layer exponents. Each long curve follows one run, so it gives no estimate of seed variation. The separate \href{https://github.com/CalculatedContent/rg_optimizers/blob/46f8c4e50380a1c87e7f23280d6e14ff70cacefd/baseline/notebooks/MNIST_MLP3_SGD_Momentum_Muon_Horizon_Optimized.out.ipynb}{30-epoch notebook} supplies three seeds. Both controls show layer measurements. Their archives lack the inputs for a relative-tail model mean.
 
-\paragraph{Repeat the language experiment.} The \href{https://github.com/CalculatedContent/rg_optimizers/tree/c9c527a272440658eda89c83e15ac9747f9bbc24/short_test_adamw_graft/experiments/2026-11-28_sgdm_100k}{SGDM training folder} records seeds 1340--1344 and the 20,000-update states used for continuation. Each 80,000-update continuation took 49--92 minutes on one CPU thread including evaluation. The small GPT has four blocks, four attention heads, width 128 and a 64-character context. We split Tiny Shakespeare contiguously into 90\% training, 5\% validation and 5\% test text. We count the shared token and output matrix once. The \href{https://github.com/CalculatedContent/rg_optimizers/tree/163980048ab7381e02b97a8620b25ddefa52b613/short_test_adamw_graft/experiments/2026-11-24_adamw_replay}{native AdamW} and \href{https://github.com/CalculatedContent/rg_optimizers/tree/e0440e5a42dc6ba7f19d2d170f1a0d7551a16410/short_test_adamw_graft/experiments/2026-11-24_five_seeds}{modified AdamW} folders document the short pilot runs. The separate pilot test plots use seven exact replays and three same-seed numerical reproductions. The validation summaries use the original runs.
+\paragraph{Repeat the language experiment.} The \href{https://github.com/CalculatedContent/rg_optimizers/tree/c9c527a272440658eda89c83e15ac9747f9bbc24/short_test_adamw_graft/experiments/2026-11-28_sgdm_100k}{SGDM training folder} records seeds 1340--1344 and the 20,000-update states used for continuation. Each 80,000-update continuation took 49--92 minutes on one CPU thread including evaluation. The small GPT has four blocks, four attention heads, width 128 and a 64-character context. We split Tiny Shakespeare contiguously into 90\% training, 5\% validation and 5\% test text. We count the shared token and output matrix once. For each seed, we exponentiate its mean test loss in nats per character. We then average those perplexities across seeds at each update. The \href{https://github.com/CalculatedContent/rg_optimizers/tree/163980048ab7381e02b97a8620b25ddefa52b613/short_test_adamw_graft/experiments/2026-11-24_adamw_replay}{native AdamW} and \href{https://github.com/CalculatedContent/rg_optimizers/tree/e0440e5a42dc6ba7f19d2d170f1a0d7551a16410/short_test_adamw_graft/experiments/2026-11-24_five_seeds}{modified AdamW} folders document the short pilot runs. The separate pilot test plots use seven exact replays and three same-seed numerical reproductions. The validation summaries use the original runs.
 \clearpage
 \endgroup
 \onecolumn

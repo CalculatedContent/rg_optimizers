@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parent
 KEY = ['optimizer', 'seed', 'step']
 ARMS = ['SGDM', 'AdamW', 'Modified AdamW']
 FAMILIES = ['Token / output', 'Position', 'QKV', 'Attention output', 'MLP expansion', 'MLP projection']
-METRICS = ['alpha', 'test_loss', 'test_accuracy_pct', 'validation_loss', 'validation_ppl',
+METRICS = ['alpha', 'test_loss', 'test_ppl', 'test_accuracy_pct', 'validation_loss', 'validation_ppl',
            'validation_accuracy_pct', 'sampled_train_loss']
 FAMILY_SUFFIXES = ['wte.weight', 'wpe.weight', 'attn.c_attn.weight', 'attn.c_proj.weight',
                    'mlp.c_fc.weight', 'mlp.c_proj.weight']
@@ -52,6 +52,7 @@ def summarize(kind):
     seeds = fit_means(fits, KEY).merge(measures, on=KEY, validate='one_to_one')
     assert len(seeds)==len(measures)
     np.testing.assert_allclose(seeds.sqrt_check, seeds.sqrt_reference, rtol=0, atol=1e-8)
+    seeds['test_ppl'] = np.exp(seeds.test_loss)
     seeds['validation_ppl'] = np.exp(seeds.validation_loss)
     metrics = [m for m in METRICS if m in seeds]
     summary = seed_intervals(seeds, ['optimizer','step'], metrics)
@@ -59,12 +60,26 @@ def summarize(kind):
     save(summary, kind+'_summary.csv')
     return fits, seeds, summary
 
+def test_figure_audit(original, replay):
+    # One row per measured checkpoint in the three test figures.
+    sgdm = original.query('optimizer == "SGDM" and step >= 20000').assign(cohort='SGDM continuation')
+    pilots = replay.query('step >= 500').assign(cohort='AdamW pilot replays')
+    audit = pd.concat([sgdm,pilots],ignore_index=True)
+    for metric in ['test_loss','test_ppl']:
+        audit['lowest_'+metric] = audit[metric].eq(audit.groupby('optimizer')[metric].transform('min'))
+    assert (audit[['alpha_n','test_loss_n','test_ppl_n']]==5).all().all()
+    columns = ['cohort','optimizer','step','alpha_n','alpha','alpha_sem','test_loss','test_loss_sem',
+               'test_ppl','test_ppl_sem','lowest_test_loss','lowest_test_ppl']
+    save(audit[columns].rename(columns={'alpha_n':'n_seeds','alpha':'mean_alpha','test_loss':'mean_test_loss',
+                                        'test_ppl':'mean_test_ppl'}),'test_figure_audit.csv')
+
 def calculate():
     for name, digest in json.loads((ROOT/'data/sources.json').read_text())['input_sha256'].items():
         assert hashlib.sha256((ROOT/'data'/name).read_bytes()).hexdigest()==digest, name
     (ROOT/'results').mkdir(exist_ok=True)
     fits, seeds, summary = summarize('original')
     _, _, replay = summarize('replay')
+    test_figure_audit(summary, replay)
     fits['family'] = fits.layer.map(family_name)
     budgets=[2000,20000,33000,97500,100000]
     few = fits[fits.step.isin(budgets)].copy()
@@ -75,7 +90,7 @@ def calculate():
     save(family_summary,'family_summary.csv')
     save(layer_summary,'layer_summary.csv')
     sg = seeds.query('optimizer=="SGDM" and step>=20000')
-    minima = sg.loc[sg.groupby('seed').test_loss.idxmin(), ['seed','step','test_loss','alpha','test_accuracy_pct']]
+    minima = sg.loc[sg.groupby('seed').test_loss.idxmin(), ['seed','step','test_loss','test_ppl','alpha','test_accuracy_pct']]
     save(minima,'sgdm_seed_minima.csv')
     paired=[]
     for a,b in [(20000,33000),(30000,33000),(32500,33000),(33000,33500),(33000,35000),

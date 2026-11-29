@@ -17,12 +17,12 @@ The `results/` directory holds the full per-seed trajectories and pointwise summ
 
 ## Read the figures
 
-The primary figure follows the five SGDM runs from 20,000 to 100,000 updates. Every dot represents one of the 161 measured checkpoints. Colored dots and connecting lines follow training order. Horizontal and vertical bars show one SEM across five independent seeds at each 10,000-update mark and at each panel's starred optimum. The CSV gives both uncertainties at every point. The color bar gives the training update. The dashed reference marks a mean exponent of two. The test set contains 55,769 next-character targets.
+The primary figure follows the five SGDM runs from 20,000 to 100,000 updates. Every dot represents one of the 161 measured checkpoints. Colored dots and connecting lines follow training order. Horizontal and vertical bars show one SEM across five independent seeds at each 10,000-update mark and at each panel's starred optimum. The left panel shows test cross-entropy in nats per character. The right panel shows test perplexity per character. Each seed contributes its own perplexity, computed as exp(test cross-entropy), before the five-seed mean and SEM are taken. The file `results/test_figure_audit.csv` gives both coordinates and their uncertainties at every plotted checkpoint. The per-seed files retain the individual losses, perplexities, and raw accuracies. The color bar gives the training update. The dashed reference marks a mean exponent of two. The test set contains 55,769 next-character targets.
 
 | Figure under `figures/` | Observations and display |
 | --- | --- |
-| `shakespeare_sgdm_relative_test` | Original SGDM, dense test history from 20k through 100k. Each star marks the observed extremum of a five-seed mean. |
-| `shakespeare_adamw_relative_test` | Native AdamW pilot, 500–20k and a 10k–20k detail. Bars show one SEM at the start of each panel, each 2.5k updates, and the marked extremum. |
+| `shakespeare_sgdm_relative_test` | Original SGDM, dense test history from 20k through 100k. Both stars mark the observed minima of the five-seed means. |
+| `shakespeare_adamw_relative_test` | Native AdamW pilot, 500–20k and a 10k–20k detail. Bars show one SEM at the start of each panel, each 2.5k updates, and the marked minimum. |
 | `shakespeare_modified_adamw_relative_test` | Modified AdamW pilot, same scales and sampling as the native pilot. |
 | `shakespeare_validation_20k` | Original five-seed runs for each optimizer. Bands show one SEM at every trained checkpoint from 500 through 20k. Each seed contributes its own validation perplexity, exp(cross-entropy), before averaging. |
 | `shakespeare_family_budgets` | Six matrix families, with their own relative weights, at 2k and 20k. Each point and bar summarize five within-seed family averages. |
@@ -32,18 +32,21 @@ The 100k history starts from five saved 20k SGDM endpoints, with each seed's exi
 
 ## Check the numerical results
 
-The lowest observed five-seed mean test loss occurs at 33,000 updates. Mean loss falls by just 0.00235 nats per character from 32.5k and rises by 0.00119 at 33.5k. The five runs reach their individual minima between 25k and 33k. These observations give a shallow early minimum. The error bars describe variation across training seeds at fixed checkpoints. Searching across test checkpoints makes the marked extrema descriptive.
+Test cross-entropy and perplexity reach their lowest observed means at 33,000 updates. The neighboring checkpoints give mean perplexities of 5.412 at 32.5k and 5.406 at 33.5k. Individual seeds reach their minima between 25k and 33k. Error bars describe variation across seeds at a fixed checkpoint. Searching the test trajectory makes the marked minimum descriptive.
 
-| SGDM update | Relative mean exponent ± SEM | Test nats/character ± SEM | Correct next character (%) ± SEM |
+| SGDM update | Relative mean exponent ± SEM | Test nats/character ± SEM | Test perplexity per character ± SEM |
 | ---: | ---: | ---: | ---: |
-| 20,000 | 1.8630 ± 0.0170 | 1.6941 ± 0.0035 | 51.277 ± 0.060 |
-| 33,000 | 1.9672 ± 0.0360 | 1.6863 ± 0.0056 | 51.829 ± 0.080 |
-| 97,500 | 2.2116 ± 0.0410 | 1.7484 ± 0.0053 | 52.677 ± 0.124 |
-| 100,000 | 2.2311 ± 0.0308 | 1.7587 ± 0.0049 | 52.586 ± 0.066 |
+| 20,000 | 1.8630 ± 0.0170 | 1.6941 ± 0.0035 | 5.442 ± 0.019 |
+| 32,500 | 1.9687 ± 0.0322 | 1.6886 ± 0.0053 | 5.412 ± 0.029 |
+| 33,000 | 1.9672 ± 0.0360 | 1.6863 ± 0.0056 | 5.400 ± 0.030 |
+| 33,500 | 1.9680 ± 0.0282 | 1.6875 ± 0.0035 | 5.406 ± 0.019 |
+| 100,000 | 2.2311 ± 0.0308 | 1.7587 ± 0.0049 | 5.805 ± 0.029 |
 
-Later training improves the fraction of correct predictions while worsening mean log loss. From 33k to 100k, mean test loss rises by 0.07248 nats/character (paired 95% t interval 0.04992–0.09504). Accuracy gains 0.757 percentage points (0.498–1.017). Over the same interval, mean sampled training loss falls from 1.3339 to 1.1952. Accuracy credits a correct first choice. Cross-entropy scores the probability assigned to the observed character. This difference allows prediction ranks to improve while held-out log loss worsens.
+Later training worsens held-out prediction on both scales. From 33k to 100k, mean test loss rises by 0.07248 nats per character (paired 95% t interval 0.04992–0.09504). Mean perplexity rises by 0.406 (0.280–0.532). Mean sampled training loss falls from 1.3339 to 1.1952 over the same interval. Perplexity expresses each seed's log loss as an effective number of character choices.
 
-The new weights change the horizontal coordinates of the marked points. At 33k, the former square-root-count rule gives 2.3866, the full-count rule shown in the supplied image gives 1.9855, and the relative-fraction rule gives 1.9672. At the accuracy maximum, those three averages are 2.7272, 2.2951, and 2.2116. The loss and accuracy measurements stay fixed across the three computations.
+The relative tail fraction changes the mean exponent at 33k. The former square-root-count rule gives 2.3866, the full-count rule gives 1.9855, and the relative-fraction rule gives 1.9672.
+
+Both AdamW pilot trajectories reach their lowest five-seed mean test perplexities at 16,000 updates. The native pilot gives 5.006 ± 0.015 at a mean exponent of 2.406 ± 0.063. The modified pilot gives 5.093 ± 0.032 at 2.445 ± 0.104. Each uncertainty is one standard error across the five seeds.
 
 ## Repeat the original training
 

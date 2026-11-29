@@ -5,7 +5,7 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from matplotlib.colors import Normalize
-from matplotlib.ticker import FuncFormatter, MaxNLocator, NullFormatter
+from matplotlib.ticker import FuncFormatter, MaxNLocator, MultipleLocator, NullFormatter
 import numpy as np
 from reproduce import ARMS, FAMILIES
 
@@ -17,8 +17,8 @@ plt.rcParams.update({'font.size':9, 'font.family':'DejaVu Sans', 'axes.spines.to
                      'xtick.major.size':2.5,'ytick.major.size':2.5,'legend.frameon':False,
                      'pdf.fonttype':42, 'ps.fonttype':42, 'savefig.facecolor':'white'})
 COLORS=dict(zip(ARMS,['#126784','#805796','#ad5a21']))
-METR=[('test_loss','Test loss','Cross-entropy (nats/character)'),
-      ('test_accuracy_pct','Test accuracy','Correct next character (%)')]
+METR=[('test_loss','Test cross-entropy','Cross-entropy (nats/character)'),
+      ('test_ppl','Test perplexity','Perplexity per character')]
 
 def finish(fig, stem):
     OUT.mkdir(exist_ok=True)
@@ -40,8 +40,10 @@ def test_panel(ax, table, metric, best, bars, norm):
     ax.grid(axis='y',lw=.55,color='#d8dfe2')
     ax.axvline(2,color='#536b7c',lw=.95,ls=(0,(3,2)))
     ax.plot(table.alpha,table[metric],lw=.7,color='#98aab3',zorder=1)
-    ax.errorbar(bars.alpha,bars[metric],xerr=bars.alpha_sem,yerr=bars[metric+'_sem'],
-                fmt='none',ecolor='#667e8a',elinewidth=.65,capsize=2,alpha=.88,zorder=2)
+    for _, point in bars.iterrows():
+        color = '#705135' if point.step == best.step else plt.get_cmap('viridis')(norm(point.step))
+        ax.errorbar(point.alpha, point[metric], xerr=point.alpha_sem, yerr=point[metric+'_sem'],
+                    fmt='none', ecolor=color, elinewidth=.85, capsize=2.25, capthick=.8, zorder=2)
     dots=ax.scatter(table.alpha,table[metric],c=table.step,cmap='viridis',norm=norm,
                     s=12,linewidths=.22,edgecolors='white',zorder=3)
     ax.scatter(best.alpha, best[metric], marker='*',s=94,facecolor='#ef963d',edgecolor='#633c1b',lw=.8,zorder=4)
@@ -51,25 +53,28 @@ def test_panel(ax, table, metric, best, bars, norm):
 
 def main_sgdm(summary):
     cohort=summary.query('optimizer=="SGDM" and step>=20000')
-    assert len(cohort)==161 and cohort.test_loss_n.eq(5).all()
+    assert len(cohort)==161 and (cohort[['test_loss_n','test_ppl_n']]==5).all().all()
     fig, axes=plt.subplots(1,2,figsize=(7.1,3.23))
     fig.subplots_adjust(left=.093,right=.99,top=.89,bottom=.32,wspace=.37)
     norm=Normalize(20000,100000)
     for ax,(metric,title,units) in zip(axes,METR):
-        best=cohort.loc[cohort[metric].idxmin() if metric=='test_loss' else cohort[metric].idxmax()]
+        best=cohort.loc[cohort[metric].idxmin()]
         bars=cohort[(cohort.step%10000==0)|(cohort.step==best.step)]
         pts=test_panel(ax,cohort,metric,best,bars,norm)
         ax.set_title(title,loc='left',pad=4)
         ax.set_ylabel(units)
-        ax.set_xlabel(r'Average layer exponent $\bar{\alpha}$',labelpad=1)
-        if metric=='test_loss':
-            xy=(.045,.95); msg='Minimum at 33k'
+        ax.set_xlabel(r'Relative-tail mean exponent $\bar{\alpha}$',labelpad=1)
+        label = f'Minimum at {best.step/1000:g}k updates'
+        if metric == 'test_ppl':
+            ax.yaxis.set_major_locator(MultipleLocator(.1))
+            label += (f'\n' + r'$\bar{\alpha}$' + f' = {best.alpha:.3f} ± {best.alpha_sem:.3f}'
+                      f'\nPPL = {best.test_ppl:.3f} ± {best.test_ppl_sem:.3f}')
         else:
-            xy=(.045,.95); msg='Maximum at 97.5k'
-        ax.annotate(msg,xy=(best.alpha,best[metric]),xytext=xy,textcoords='axes fraction',
-                    va='top',fontsize=7.8,color='#513823',annotation_clip=False,
-                    bbox=dict(boxstyle='round,pad=.12',fc='white',ec='none',alpha=.88),
-                    arrowprops=dict(arrowstyle='-',lw=.7,color='#826850',shrinkA=1,shrinkB=6))
+            label += f'\n{best.test_loss:.4f} ± {best.test_loss_sem:.4f} nats/char'
+        ax.annotate(label, xy=(best.alpha,best[metric]), xytext=(.055,.72),textcoords='axes fraction',
+                    va='top',fontsize=7.6,color='#243d4e',linespacing=1.18,
+                    bbox=dict(boxstyle='round,pad=.23',fc='white',ec='#c9d3d8',lw=.6),
+                    arrowprops=dict(arrowstyle='-',lw=.85,color='#826850',shrinkA=2,shrinkB=7))
     colorbar(fig,pts,[.315,.115,.38,.027],np.arange(20000,100001,20000))
     finish(fig,'shakespeare_sgdm_relative_test')
 
@@ -81,14 +86,15 @@ def pilot_test(replay,arm):
     fig.text(.093,.97,arm+' pilot',va='top',fontsize=12,weight='bold',color='#172e40')
     norm=Normalize(500,20000)
     for j,(metric,title,units) in enumerate(METR):
-        best=cohort.loc[cohort[metric].idxmin() if metric=='test_loss' else cohort[metric].idxmax()]
+        best=cohort.loc[cohort[metric].idxmin()]
         for row,start in enumerate((500,10000)):
             q=cohort[cohort.step>=start]
             bars=q[(q.step%2500==0)|(q.step==best.step)|(q.step==start)]
             ax=axs[row,j]; pts=test_panel(ax,q,metric,best,bars,norm)
             # Use the same limits for the two, separately plotted optimizer pilots.
             ref=all_arms[all_arms.step>=start]
-            refbars=ref[(ref.step%2500==0)|(ref.step.isin([start,16000,18500,19000]))]
+            minima = all_arms.groupby('optimizer')[metric].idxmin()
+            refbars=ref[(ref.step%2500==0)|(ref.step.isin(all_arms.loc[minima,'step']))|(ref.step==start)]
             for metric_name,lows,highs in [('alpha',min(ref.alpha.min(),2),max(ref.alpha.max(),2)),
                                             (metric,ref[metric].min(),ref[metric].max())]:
                 lo=min(lows, (refbars[metric_name]-refbars[metric_name+'_sem']).min())
@@ -98,8 +104,8 @@ def pilot_test(replay,arm):
             ax.set_ylabel(units)
             ax.set_title(title if row==0 else '10k–20k updates',loc='left',size=9.5,pad=3)
             if row:
-                ax.set_xlabel(r'Average layer exponent $\bar{\alpha}$',labelpad=1)
-                ax.text(.03,.96, ('Min. ' if metric=='test_loss' else 'Max. ')+f'{best.step/1000:g}k',
+                ax.set_xlabel(r'Relative-tail mean exponent $\bar{\alpha}$',labelpad=1)
+                ax.text(.03,.96, f'Min. {best.step/1000:g}k',
                         transform=ax.transAxes,fontsize=7.5,va='top',
                         bbox=dict(facecolor='white',edgecolor='none',pad=1))
     colorbar(fig,pts,[.32,.074,.37,.018],[500,5000,10000,15000,20000])
