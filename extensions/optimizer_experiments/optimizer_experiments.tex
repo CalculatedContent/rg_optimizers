@@ -1,0 +1,219 @@
+% Include in the RG paper with its existing preamble, counters and references.
+\twocolumn[{
+\section{Testing spectral RG predictions across optimizers}\label{sxn:experiments}
+\noindent A layer can approach the predicted slope $\alpha=2$ even when the model average moves away. We test this distinction by changing how far a matrix moves at each update. On handwritten digits, the change brings both hidden-layer slopes close to their momentum baselines. The model average moves farther above two. Fashion-MNIST and a character-level language model let us ask whether the same average locates a minimum in test loss.\par\medskip
+\begin{tabularx}{\linewidth}{@{}lXX@{}}\toprule
+Optimizer & Matrix update direction & Matrix step length\\\midrule
+SGD & Negative minibatch gradient & Learning rate times gradient norm\\
+SGD with momentum (SGDM) & Negative running sum of gradients & Learning rate times momentum norm\\
+Adam & Negative first moment, scaled entry by entry & Learning rate times scaled direction norm\\
+AdamW & Same rule as Adam & Adam step with separate weight decay\\
+Modified AdamW & Same rule as AdamW & SGDM length on this run's gradients\\
+Muon & Orthogonalized momentum matrix & Learning rate times chosen scale and direction norm\\\bottomrule
+\end{tabularx}
+\captionof{table}{How each optimizer updates a weight matrix.}\label{tab:rgopt:rules}
+}]
+\noindent\textbf{The paired runs share their starting point.} Each optimizer trains a three-layer ReLU network ($784\to256\to256\to10$). Each dataset supplies 55,000 training images, 5,000 validation images and 10,000 test images. At each setting, paired runs share the same initial weights and minibatches. Each run then follows its own gradients.
+
+\noindent\textbf{The AdamW trials change the matrix step length.} Native and modified AdamW use the same rules for direction, biases and weight decay. The modification gives each matrix the step length that SGDM would take on that run's gradients. \href{https://arxiv.org/abs/2002.11803}{Agarwal et al.\ (2020)} call this procedure \emph{magnitude grafting}. Neither update uses a measured $\alpha$. We treat these AdamW comparisons as pilot runs and plan further experiments with SGDM.
+
+\noindent\textbf{The sweep varies batch size and learning rate.} The nominal SGDM rates for FC1, FC2 and FC3 are $0.04$, $0.20$ and $0.80$. AdamW uses $0.001$ for each matrix. Modified AdamW uses the SGDM rates for matrix lengths and the AdamW rate for biases. Each run scales its rates by one common factor.
+
+\newpage
+\noindent\textbf{We measure each checkpoint at two scales.} For each layer, we fit the upper tail of its weight spectrum and record the exponent $\hat\alpha_\ell$. For each checkpoint, we average those exponents with Eq.~\eqref{eq:rgopt:126}. The rule favors layers whose fitted tail covers a larger fraction of their spectrum and whose fit follows that tail more closely. It gives a ten-mode output layer appreciable influence when most modes enter the fit.
+
+\noindent\textbf{We evaluate each checkpoint on held-out data.} Accuracy counts how often the model picks the correct label. Test loss averages the negative log probability assigned to the correct label. The two scores can rank checkpoints in different orders. We use both to ask whether the best predictions coincide with a model average near two.
+
+\noindent\textbf{The training schedules test different predictions.} The paired MLP runs show how changing the optimizer affects each layer. A longer Muon run asks how long those layers continue changing after accuracy settles. We separate the two Fashion learning-rate schedules in matched comparisons. Appendix~\ref{app:rgopt_reproduction} identifies the runs and gives the steps to reproduce the figures.
+
+\begin{tcolorbox}[marginalbox,title={What would a prediction of two require?}]
+\textbf{For a layer,} the fitted tail must have slope two.\par\smallskip
+\textbf{For a model,} a weighted average can equal two even when individual slopes fall on opposite sides.\par\smallskip
+\textbf{For a loss minimum,} the measured loss must turn near the same checkpoint. A shallow minimum limits how precisely we can locate it.
+\end{tcolorbox}
+
+\twocolumn[{
+\subsection{Which spectra accompany high test accuracy?}\label{sxn:rgopt_average}
+\centering\includegraphics[width=.96\textwidth,height=.62\textheight,keepaspectratio]{optimizer_images/figure15_accuracy.pdf}\par
+\captionof{figure}{Test accuracy for 1,153 checkpoints versus the confidence-weighted relative-tail mean, $\bar\alpha_{\rm w}$. Each panel shows one optimizer and one dataset. The vertical line marks two. Table~\ref{tab:checkpoint-colors} defines the marks.}\label{fig:rgopt_average}
+\smallskip
+\begin{tabularx}{.96\linewidth}{@{}lX@{}}\toprule
+Mark & Reading the checkpoint plots\\\midrule
+Pale point & One training seed at one saved epoch. Color gives the completed epoch.\\
+Error bars & One standard error on both axes, centered on the open circle for the seed mean. Each group shares batch size, rate, schedule and epoch and has at least two seeds.\\
+Triangle & Highest individual test accuracy within the panel. An exact tie selects the model exponent closest to two.\\\bottomrule
+\end{tabularx}
+\captionof{table}{Symbols for Figs.~\ref{fig:rgopt_average} and~\ref{fig:rgopt_layerplots}.}\label{tab:checkpoint-colors}
+}]
+\noindent\textbf{Several digit models reach similar accuracies.} The highest individual test accuracies reach $98.58\%$ for both SGDM and AdamW, at model exponents of $2.212$ and $2.534$. Modified AdamW reaches $98.67\%$ at $2.275$. One unstable setting gives a different result. At batch size 128 and twice the nominal rate, all five modified runs finish by predicting digit~1 for every image. Figure~\ref{fig:rgopt_average} omits their 17 near-chance checkpoints. The archive retains those observations.
+
+\newpage
+\noindent\textbf{Fashion-MNIST also admits several high-scoring models.} Across both schedules, SGDM reaches $90.20\%$ at $1.951$ and AdamW reaches $90.35\%$ at $2.382$. Modified AdamW reaches $90.26\%$ at both $2.137$ and $2.327$. The marker picks the tied checkpoint closer to two. Table~\ref{tab:rgopt:central} compares optimizers at the same epoch, batch size and rate.
+
+\twocolumn[{
+\subsection{Does layer $\alpha$ predict the sign of the ERG gap?}\label{sxn:rgopt_layerplots}
+\centering\includegraphics[width=.97\textwidth,height=.68\textheight,keepaspectratio]{optimizer_images/figure16_erg_gap.pdf}\par
+\captionof{figure}{Each of the 1,170 checkpoints contributes two hidden layers. Each layer supplies its own fitted exponent and signed difference in mode counts. The vertical line marks $\hat\alpha_\ell=2$. The horizontal line marks equal ERG and power-law counts. Triangles identify the same checkpoints as in Fig.~\ref{fig:rgopt_average}. Error bars give the seed standard error on each axis.}\label{fig:rgopt_layerplots}
+}]
+\noindent\textbf{The update changes the two layers differently.} At the nominal digit setting, AdamW's first hidden layer has a mean gap of $+20.0$ eigenvalues. Its second has a mean gap of $-51.0$. Modified AdamW moves those gaps to $+35.6$ and $+11.8$, respectively. Only the second layer changes sign.
+
+\newpage
+\noindent\textbf{The layer target imposes two conditions.} At $(2,0)$, the fitted exponent equals two and the ERG count equals the tail count. A layer can satisfy one condition while missing the other. We test their agreement at epoch 120 in Table~\ref{tab:gap-sign}.
+
+\twocolumn[{
+\subsection{SGD with momentum and the AdamW correction}\label{sxn:rgopt_sgdm}\label{sxn:rgopt_adamw}
+\noindent The symmetry argument predicts how a matrix update should scale. We can test that prediction in each layer before asking what survives in a model average.\par\medskip
+}]
+\noindent\textbf{A ReLU rescaling fixes the reference step.} Multiply the incoming weights and bias by $c>0$, and divide the outgoing weights by $c$. The network preserves its output. The incoming gradient and consistently rescaled momentum buffer both shrink by $1/c$. For gradient $g_t$, write $p_t=\mu p_{t-1}+g_t$. With decay factor $d$ fixed, the SGDM update obeys
+\begin{equation}
+\eta'_S=c^2\eta_S,\quad d(cW)-\eta'_S p_t/c=c(dW-\eta_S p_t).
+\label{eq:rgopt:127}
+\end{equation}
+
+\noindent\textbf{AdamW sets the length differently.} Its bias-corrected first and second moments give the entrywise direction $u_t$ and the matrix update
+\begin{equation}
+u_t=\frac{\hat m_t}{\sqrt{\hat v_t}+\epsilon},\qquad W^+=dW-\eta_Au_t.
+\label{eq:rgopt:130}
+\end{equation}
+Under the same dilation, $\hat m_t$ and $\sqrt{\hat v_t}$ both shrink by $1/c$. Scaling $\epsilon$ by $1/c$ preserves $u_t$. The rescaled update then requires $\eta'_A=c\eta_A$. A fixed $\epsilon$ introduces an additional scale~\cite{LoshchilovHutter2019}.
+
+\noindent\textbf{Modified AdamW restores the momentum length.} For a nonzero direction $u_t$, its matrix update becomes
+\begin{equation}
+W^+=dW-\eta_S\|p_t\|_F\frac{u_t}{\|u_t\|_F}.
+\label{eq:rgopt:131}
+\end{equation}
+The Frobenius norm $\|\cdot\|_F$ measures matrix length. Both buffers start at zero. With $\beta_1=\mu=0.9$, the first moment gives $p_t=m_t/(1-\beta_1)$. Biases keep their AdamW updates.
+
+\noindent\textbf{Both hidden layers reproduce the momentum slopes.} At the nominal digit setting, the correction brings each hidden-layer mean to within $0.011$ of SGDM. The output slope remains above three.\par\smallskip
+\noindent\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrr@{}}\toprule
+Mean fitted slope & FC1 & FC2 & FC3\\\midrule
+SGDM & 2.067 & 1.900 & 2.964\\
+AdamW & 1.783 & 1.762 & 3.457\\
+Modified AdamW & 2.075 & 1.910 & 3.117\\\bottomrule
+\end{tabular*}\par\smallskip
+Each mean uses five seeds at batch size 256 and epoch 120.
+
+\newpage
+\noindent\textbf{Tail fractions put different matrix sizes on one scale.} Layer $\ell$ supplies $N_\ell$ spectral modes, of which $k_\ell$ enter the fitted tail. Its Kolmogorov--Smirnov distance $D_\ell$ measures the largest difference between the empirical and fitted cumulative distributions on that tail. We define the confidence-weighted relative-tail mean by
+\begin{equation}
+\bar\alpha_{\rm w}=\frac{\sum_\ell w_\ell\hat\alpha_\ell}{\sum_\ell w_\ell},
+\qquad w_\ell=\frac{k_\ell/N_\ell}{D_\ell+0.02}.
+\label{eq:rgopt:126}
+\end{equation}
+Section~\ref{sxn:model_average_marginality} gives each layer equal weight in the product of band gains. Equation~\eqref{eq:rgopt:126} instead defines the empirical average we test here. The offset limits the weight of an unusually close fit. Here \emph{confidence} refers to fit quality. We compute the ratio within each checkpoint, then average across seeds. We chose this rule from 12 candidates. It gave the smallest mean distance from two at minimum validation loss across nine dataset--optimizer combinations. The agreement reported here therefore describes those same experiments.
+
+\noindent\textbf{The output layer influences the model average.} Each hidden matrix supplies 256 modes. The output matrix supplies ten. Eight modes cover $80\%$ of the output spectrum but only $3.1\%$ of a hidden spectrum. At the matched digit setting, the output layer receives $26.4\%$ of the total weight under AdamW, $24.6\%$ under modified AdamW and $18.5\%$ under SGDM.
+
+\noindent\textbf{Only one of five paired averages moves closer to two.} At the same digit setting, native and modified AdamW give the following model exponents. The final column shows the change in correct predictions on 10,000 test images.\par\smallskip
+\noindent\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrr@{}}\toprule
+Seed & AdamW & Modified AdamW & Net gain\\\midrule
+31001 & 2.162 & 2.333 & $+11$\\
+31002 & 2.272 & 2.390 & $+7$\\
+31003 & 2.138 & 2.209 & $+14$\\
+31004 & 2.140 & 2.194 & $+6$\\
+31005 & 2.364 & 2.247 & $+24$\\\bottomrule
+\end{tabular*}\par\smallskip
+Across all 40 stable digit pairs, the modification raises the model exponent in 27, brings it closer to two in 14 and both brings it closer and improves accuracy in ten.
+
+\twocolumn[{
+\subsection{Counting the ERG gap near $\alpha=2$}\label{sxn:rgopt_signed}\label{sxn:rgopt_gaps}
+\noindent The sign test uses one observation per hidden layer at epoch 120. The 268 checkpoints supply 536 layers. We count how often the ERG rule retains more modes above two and fewer modes below two.\par\medskip
+\centering\begin{tabular}{@{}lrr@{}}\toprule
+Optimizer & Above two, positive gap / total & Below two, negative gap / total\\\midrule
+SGDM & 94 / 98 & 39 / 80\\
+AdamW & 46 / 50 & 64 / 132\\
+Modified AdamW & 106 / 106 & 30 / 70\\\midrule
+All three & 246 / 254 & 133 / 282\\\bottomrule\end{tabular}
+\captionof{table}{Sign of the gap in the epoch-120 layer fits. The denominators include zero gaps.}\label{tab:gap-sign}
+}]
+\noindent\textbf{The gap compares two counts on one spectrum.} The power-law fit retains $k_{\rm PL}$ modes. The ERG rule divides the eigenvalues by their full-layer mean, sorts them from largest to smallest and adds their logarithms. It counts through the first negative partial sum, or through the last eigenvalue if no earlier sum crosses zero. We define
+\begin{equation}
+\Delta_\ell=k_{\rm ERG}-k_{\rm PL}.
+\label{eq:rgopt:132}
+\end{equation}
+A positive gap means the ERG rule includes more modes.
+
+\noindent\textbf{The sign prediction works on one side of two.} Above two, 246 of 254 layers have positive gaps. Below two, 133 of 282 have negative gaps, 147 have positive gaps and two have zero gaps. The exponent gives more information about the sign above two than below it.
+
+\newpage
+\noindent\textbf{Similar slopes can accompany different cutoffs.} A digit FC2 fit gives $\hat\alpha=1.99953$. Its power-law and ERG counts are 102 and 103. A Fashion FC2 fit gives $\hat\alpha=2.00069$, yet its counts reach 88 and 126. Across all 30 fits within $0.01$ of two, the gaps span $-53$ to $+68$ modes.
+
+\begin{tcolorbox}[marginalbox,title={What does a layer near two tell us?}]
+A slope of two assigns equal first-moment energy to equal intervals of log eigenvalue in the ideal power-law tail. Agreement between the two mode counts also depends on the tail cutoff and the full-spectrum mean.
+\end{tcolorbox}
+
+\noindent\textbf{The correction narrows the second digit layer's gap.} Across five matched seeds, its absolute gap shrinks by 39.2 eigenvalues (paired 95\% interval, 27.7 to 50.7). The first layer's absolute gap grows by 15.2 (5.7 to 24.7). On the Fashion continuation, the signed gaps move from $-30.5$ to $+25.5$ for FC1 and from $-7.5$ to $+73.0$ for FC2. Changing the step length can move a layer beyond agreement between the two counts.
+
+\twocolumn[{
+\subsection{Muon over 500 epochs}\label{sxn:muon_empirical_test}
+\noindent Does the spectrum continue to change after the model learns the labels? A 500-epoch digit run follows the same weight matrices long enough to separate those timescales.\par\smallskip
+\centering\includegraphics[width=.96\textwidth,height=.62\textheight,keepaspectratio]{optimizer_images/figure17_muon_long.pdf}\par
+\captionof{figure}{The upper panels compare AdamW and Muon over the first 20 epochs in the published traces. The lower panels follow Muon to epoch 500. Each optimizer contributes one run, so these traces give no estimate of between-seed variation. The Muon FC1 fit uses WeightWatcher's \texttt{clip\_xmax} option to remove upper-end outliers.}\label{fig:mnist_optimizer_comparison}\label{fig:rgopt:muon_relaxation}
+}]
+\noindent\textbf{Accuracy settles before the hidden spectra do.} Between epochs 200 and 500, both hidden-layer exponents move closer to two. Test accuracy falls from $99.23\%$ to $99.22\%$, a difference of one correct prediction in 10,000. The individual slopes fluctuate along the way, including an increase after epoch 300.
+
+\newpage
+\noindent\textbf{Each layer follows its own path.} The output layer crosses two while both hidden-layer slopes remain above it. The archive supplies layer exponents. Equation~\eqref{eq:rgopt:126} additionally requires fitted tail counts and fit distances. We therefore report the observed layer values.\par\smallskip
+\noindent\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrr@{}}\toprule
+Epoch & FC1 & FC2 & FC3 & Test (\%)\\\midrule
+200 & 2.531 & 2.658 & 2.017 & 99.23\\
+500 & 2.139 & 2.286 & 1.946 & 99.22\\\bottomrule
+\end{tabular*}
+
+\twocolumn[{
+\subsubsection{What sets the Muon step length?}\label{sxn:rgopt_muonscale}
+\noindent A separate experiment follows three seeds for 30 epochs. Its ReLU network uses Muon for both hidden matrices and AdamW for its output head. The long run uses GELU and applies Muon to all three matrices.\par\smallskip
+\centering\includegraphics[width=.91\textwidth,height=.50\textheight,keepaspectratio]{optimizer_images/figure18_muon_30.pdf}\par
+\captionof{figure}{The 30-epoch Muon experiment follows individual layer fits and gaps. Lines give three-seed means. Bands and bars show one standard error across seeds. Bars mark every fifth epoch. The reference lines mark $\alpha=2$ and a zero gap.}\label{fig:rgopt:shortmuon}
+}]
+\noindent\textbf{Muon removes the scale of its momentum matrix.} For a reduced singular-value decomposition $G=U\Sigma V^\top$, the idealized direction $Q(G)=UV^\top$ has unit nonzero singular values~\cite{JordanMuon2024}. Positive rescaling leaves $Q$ unchanged. A step with scalar multiplier $h$ gives
+\begin{equation}
+W^+=dW-hQ(G),\qquad h=\eta_M s.
+\label{eq:rgopt:134}
+\end{equation}
+A weight dilation $W'=cW$ requires $h'=ch$ at fixed $d$. A shape factor $s$ alone leaves the step length unchanged under this dilation.
+
+\noindent\textbf{A relative step would track the weight norm.} For a nonzero direction, the following update takes a step of length $\rho\|W\|_F$,
+\begin{equation}
+W^+=dW-\rho\|W\|_F\frac{Q(G)}{\|Q(G)\|_F}.
+\label{eq:rgopt:muon_relative}
+\end{equation}
+The two Muon runs use the rule in Eq.~\eqref{eq:rgopt:134}. Equation~\eqref{eq:rgopt:muon_relative} gives a separate scaling prediction.
+
+\newpage
+\noindent\textbf{All six hidden layers finish below two with positive gaps.} At epoch 30 the mean exponents are $1.855$ for FC1 and $1.913$ for FC2. Across seeds the ERG rule retains 74--123 extra modes in FC1 and 103--129 in FC2. The output head has only ten modes. Its fitted exponent averages $5.247$ and its gap averages $+1.33$ modes.
+
+\noindent\textbf{The two Muon runs establish different observations.} The long run shows hidden spectra changing after accuracy settles. The three-seed run shows how widely the two mode counts can differ. A test of critical slowing down would require one more measurement. How long does a matched perturbation take to decay at different distances from the proposed fixed point?
+
+\twocolumn[{
+\subsection{When does training bring layer $\alpha$ near two?}\label{sxn:rgopt_summary}
+\noindent A common setting separates the effect of step length from changes in training time. Table~\ref{tab:rgopt:central} compares the relative-tail average with both test measures at epoch 120.\par\medskip
+\centering\small
+\begin{tabular*}{.99\linewidth}{@{\extracolsep{\fill}}lrrrrrrrrrr@{}}\toprule
+& & \multicolumn{3}{c}{SGDM} & \multicolumn{3}{c}{AdamW} & \multicolumn{3}{c}{Modified AdamW}\\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(l){9-11}
+Dataset and schedule & Seeds & $\bar\alpha_{\rm w}$ & Acc. & Loss & $\bar\alpha_{\rm w}$ & Acc. & Loss & $\bar\alpha_{\rm w}$ & Acc. & Loss\\\midrule
+Digits & 5 & 2.179 & 98.446 & .0786 & 2.215 & 98.220 & .1475 & 2.275 & 98.344 & .0903\\
+Fashion, original & 3 & 1.941 & 89.630 & .8519 & 2.283 & 89.777 & .9337 & 2.362 & 89.583 & 1.1055\\
+Fashion, continuation & 2 & 2.149 & 89.730 & .3765 & 2.057 & 89.810 & .3342 & 2.355 & 89.750 & .4785\\\bottomrule
+\end{tabular*}
+\captionof{table}{Means across matched seeds at batch size 256 and the nominal rate. Accuracy gives the percentage of correctly classified test images. Loss gives mean test cross-entropy in nats per image.}\label{tab:rgopt:central}\label{tab:rgopt:scales}
+}]
+\noindent\textbf{The digit trial separates loss from proximity to two.} Modified AdamW raises mean accuracy by $0.124$ percentage points and lowers mean test loss from $0.1475$ to $0.0903$. At the same time, its mean exponent moves farther above two. SGDM gives the lowest loss of the three at this setting.
+
+\noindent\textbf{Fashion-MNIST separates the two training schedules.} Under the original schedule, SGDM gives a mean exponent of $1.941$. Under the continuation schedule, it gives $2.149$. On the continuation, the AdamW modification moves the mean exponent from $2.057$ to $2.355$ and raises loss from $0.3342$ to $0.4785$. The mean accuracy changes by only $0.060$ percentage points.
+
+\noindent\textbf{Validation independently selects a checkpoint.} We choose the highest epoch-120 validation accuracy within each sweep. On digits, modified AdamW wins with $98.42\%$ at $\bar\alpha_{\rm w}=2.337$. On the original Fashion schedule, SGDM wins with $91.06\%$ at $1.967$. On the continuation, modified AdamW wins with $90.88\%$ at $2.349$.
+
+\noindent\textbf{The lowest sampled loss can occupy a shallow trough.} For digit SGDM at batch 512 and half the nominal rate, the five-seed mean loss is $0.0750$ at epoch 30 and $0.0787$ at epoch 60. It remains near $0.0791$ at epochs 90 and 120. The first of these four checkpoints has $\bar\alpha_{\rm w}=2.607$. The saved epochs locate the lowest observation only to the resolution of that schedule.
+
+\newpage
+\subsection{Longer training and confidence}\label{sxn:rgopt_caveats}
+\noindent\textbf{Accuracy and loss ask different questions.} Accuracy gives full credit whenever the true label ranks first. Cross-entropy also measures the probability assigned to that label. A few errors with very small true-label probabilities can raise the mean loss even while the model corrects other labels.
+
+\noindent\textbf{The image runs show a widening confidence gap.} We compare epochs 60 and 120 among runs whose accuracy changes by at most $0.25$ percentage points. For predictions made with at least $99\%$ confidence, we subtract the observed accuracy from the mean confidence. This gap widens in all 75 qualifying Fashion runs. On digits it widens in 45 of 45 native AdamW runs, 15 of 46 SGDM runs and 21 of 40 modified AdamW runs.
+
+\noindent\textbf{A few images account for much of the loss increase.} In two unaugmented Fashion AdamW runs, the hardest tenth of test images accounts for $91\%$ of the rise in loss. Each run uses the other seed's epoch-60 scores to identify those images. This check ties the rising loss to increasingly costly errors on held-out examples.
+
+\noindent\textbf{The language experiment tests the same distinction.} Individual digit layers can approach two while their weighted average moves away. An accuracy plateau can also hide a change in loss. For the language model, we follow both test measures and the same checkpoint-level average through extended training.
+\input{shakespeare_experiments}

@@ -1,0 +1,37 @@
+% The main text inserts this section after Appendix A.
+\begingroup
+\normalsize
+\twocolumn[{
+\section{Reproducing the optimizer experiments}\label{app:rgopt_reproduction}
+\noindent\textbf{The archived fits reproduce the figures on a CPU.} The \href{https://github.com/CalculatedContent/rg_optimizers/tree/paper/relative-tail-extension/experiments/relative_tail_paper}{experiment folder and README} contain the layer fits, seed measurements, derived tables and plotting scripts. The source ZIP includes the same replay. The table below identifies what counts as one observation in each experiment.\par\smallskip
+\centering
+\begin{tabularx}{.99\linewidth}{@{}l l r X@{}}\toprule
+Study & Checkpoints & Count & Sampling unit\\\midrule
+Digit MNIST & Epochs 30, 60, 90, 120 & 540 & One trained model at one epoch, from 135 runs.\\
+Fashion, original & Epochs 30, 60, 90, 120 & 341 & One model at one epoch, with 84 at epoch 120.\\
+Fashion, continuation & Epochs 20, 60, 120 & 289 & One model at one epoch, with 49 at epoch 120.\\
+Shakespeare, long SGDM & Every 500 updates, 20k--100k & 805 & One model at one update, from five independent seeds.\\\bottomrule
+\end{tabularx}
+\captionof{table}{Coverage of the main checkpoint plots. Each model has three fitted matrices in the image sweeps and 18 in the language model. Repeated checkpoints follow the same training seeds.}\label{tab:rgopt:archives}
+\medskip
+}]
+\paragraph{Run the replay.} Open the experiment folder above, or open \texttt{reproduction/} in the ZIP. Use Python~3.12 with the packages listed in \texttt{requirements.txt}. Run these commands from that folder in a terminal or a ChatGPT session with Python execution. A clean replay rebuilt the tables and figures in about 12 seconds on our CPU after setup.
+\begin{tcolorbox}[marginalbox,title=\textbf{From the reproduction folder}]
+\small\ttfamily python -m pip install -r requirements.txt\\python reproduce.py
+\end{tcolorbox}
+
+\paragraph{Check the average.} For each layer, read the fitted exponent, tail count, eigenvalue count and KS distance. Apply Eq.~\eqref{eq:rgopt:126} within one seed at one checkpoint. Then average the resulting model values across seeds. Keep the same seeds for both axes. A seed supplies one observation even when the model contains 18 matrices. The \href{https://github.com/CalculatedContent/rg_optimizers/tree/paper/relative-tail-extension/experiments/relative_tail_paper/selection}{weight comparison} reproduces the validation-based choice among 12 rules.
+
+\paragraph{Trace the image sweeps.} The \href{https://github.com/CalculatedContent/rg_optimizers/blob/3c311af2a36cc11c324c3dd11a2c1931435c3178/experiments/adamw_modified/comparisons/rg_paper/optimizer_checkpoints.csv}{1,170-checkpoint catalog} identifies the dataset, optimizer, setting and seed. The \href{https://github.com/CalculatedContent/rg_optimizers/tree/46f8c4e50380a1c87e7f23280d6e14ff70cacefd/experiments/adamw_modified}{training folders} contain the sweep code, schedules and recovery records. The digit sweep crosses three batch sizes and three rates with three optimizers and five seeds. Fashion uses two schedules. Every checkpoint has test and validation losses and accuracies. Match the setting and seed when comparing optimizers.
+
+\paragraph{Check the ten-mode head.} Some MLP archives fit the largest $k=8,9,10$ positive eigenvalues. Each cutoff gives $1+(k-1)/\sum_i\log(\lambda_i/\lambda_{\min})$. The fit minimizes $D_{\mathrm{KS}}-0.868/\sqrt{k}$. Other sweeps use their recorded fits. The replay preserves each sweep's choice.
+
+\newpage
+\paragraph{Check the image diagnostics.} Figure~\ref{fig:rgopt_average} includes 1,153 noncollapsed checkpoints. Figure~\ref{fig:rgopt_layerplots} uses FC1 and FC2 from all 1,170 checkpoints. The epoch-120 sign table uses 536 hidden layers from 268 models. The original \href{https://github.com/CalculatedContent/rg_optimizers/tree/3c311af2a36cc11c324c3dd11a2c1931435c3178/experiments/adamw_modified/comparisons/rg_paper}{confidence audit} compares the same 10,000 test images at epochs 60 and 120 across 292 paired runs. This comparison uses the saved class scores directly.
+
+\paragraph{Identify the Muon control.} The \href{https://github.com/CalculatedContent/rg_theory_paper_arxiv/blob/2d5e752c65188bf8a194163a01b76839b516252d/figures/figure9_mnist_optimizer_comparison_panelgrid.png}{archived long-run panel} and \href{https://github.com/CalculatedContent/WeightWatcher-Examples/blob/098c7626261b0134ba1e2124744b92051fc0c4b4/AdamWvsMuon.ipynb}{executed notebook} report accuracy and individual layer exponents. Each long curve follows one run, so it gives no estimate of seed variation. The separate \href{https://github.com/CalculatedContent/rg_optimizers/blob/46f8c4e50380a1c87e7f23280d6e14ff70cacefd/baseline/notebooks/MNIST_MLP3_SGD_Momentum_Muon_Horizon_Optimized.out.ipynb}{30-epoch notebook} supplies three seeds. Both controls show layer measurements. Their archives lack the inputs for a relative-tail model mean.
+
+\paragraph{Repeat the language experiment.} The \href{https://github.com/CalculatedContent/rg_optimizers/tree/c9c527a272440658eda89c83e15ac9747f9bbc24/short_test_adamw_graft/experiments/2026-11-28_sgdm_100k}{SGDM training folder} records seeds 1340--1344 and the 20,000-update states used for continuation. Each 80,000-update continuation took 49--92 minutes on one CPU thread including evaluation. The small GPT has four blocks, four attention heads, width 128 and a 64-character context. We split Tiny Shakespeare contiguously into 90\% training, 5\% validation and 5\% test text. We count the shared token and output matrix once. The \href{https://github.com/CalculatedContent/rg_optimizers/tree/163980048ab7381e02b97a8620b25ddefa52b613/short_test_adamw_graft/experiments/2026-11-24_adamw_replay}{native AdamW} and \href{https://github.com/CalculatedContent/rg_optimizers/tree/e0440e5a42dc6ba7f19d2d170f1a0d7551a16410/short_test_adamw_graft/experiments/2026-11-24_five_seeds}{modified AdamW} folders document the short pilot runs. The separate pilot test plots use seven exact replays and three same-seed numerical reproductions. The validation summaries use the original runs.
+\clearpage
+\endgroup
+\onecolumn

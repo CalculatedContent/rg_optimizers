@@ -1,6 +1,6 @@
 # Relative tail weighting in the RG optimizer experiments
 
-This release reproduces the MLP and Shakespeare figures in the [paper extension](https://github.com/CalculatedContent/rg_theory_paper_arxiv/tree/paper/relative-tail-extension/extensions/optimizer_experiments). It includes the observations behind the plots, each study's analysis, and the rendered figures. The compact replay runs on a CPU. It uses the stored fits and evaluations, so it requires no training, model downloads, or GPU.
+This release reproduces the MLP and Shakespeare figures in the [paper extension](https://github.com/CalculatedContent/rg_optimizers/tree/paper/relative-tail-extension/extensions/optimizer_experiments). It includes the observations behind the plots, each study's analysis, and the rendered figures. The compact replay runs on a CPU. It uses the stored fits and evaluations, so it requires no training, model downloads, or GPU.
 
 ## Rebuild the figures
 
