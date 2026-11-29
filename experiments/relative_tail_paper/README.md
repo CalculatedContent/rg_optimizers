@@ -1,0 +1,66 @@
+# Relative tail weighting in the RG optimizer experiments
+
+This release reproduces the MLP and Shakespeare figures in the [paper extension](https://github.com/CalculatedContent/rg_theory_paper_arxiv/tree/paper/relative-tail-extension/extensions/optimizer_experiments). It includes the observations behind the plots, each study's analysis, and the rendered figures. The compact replay runs on a CPU. It uses the stored fits and evaluations, so it requires no training, model downloads, or GPU.
+
+## Rebuild the figures
+
+With Python 3.12, download the experiment folder and install the dependencies in a virtual environment. The following commands use a sparse checkout to download just this folder.
+
+```sh
+git clone --depth 1 --filter=blob:none --sparse --branch paper/relative-tail-extension https://github.com/CalculatedContent/rg_optimizers.git
+cd rg_optimizers
+git sparse-checkout set experiments/relative_tail_paper
+cd experiments/relative_tail_paper
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python reproduce.py
+```
+
+The integrated replay took 11.4 seconds in a CPU session after installing dependencies. All numerical tables and rendered figures matched the release files byte for byte.
+
+The same Python commands work in a hosted coding session with the extracted experiment folder. Each study also has its own entry point. From the study folder, run `python reproduce.py` with the environment active. The study README files identify the input columns, measurement units, and the outputs.
+
+## Compute the checkpoint average
+
+For layer $i$, let $k_i$ count the fitted tail eigenvalues and $N_i$ denote the full eigenvalue count recorded for that layer's spectrum. Let $D_i$ denote the fitted tail's Kolmogorov–Smirnov distance. Compute $w_i=(k_i/N_i)/(D_i+0.02)$ and then $\bar\alpha=\sum_i w_i\alpha_i/\sum_i w_i$ over the eligible layer fits. Compute this average separately for each checkpoint and training seed. Only then summarize the runs. The study notes give the eligibility rule, seed count and interval construction for each figure.
+
+The original screen compared twelve candidate rules across nine dataset–optimizer cells. It selected the relative tail fraction by its mean absolute distance from two at the lowest seed-mean validation loss. The same datasets informed the choice and therefore do not independently confirm it. [Selection data, code and the frozen decision](selection/)
+
+## Read the image-classifier results
+
+At epoch 120, the matched central settings used five digit seeds, three original Fashion seeds, and two Fashion continuation seeds. The table gives the relative-tail exponent for batch 256 at the baseline learning rate. The underlying tables also report accuracy, cross-entropy, and seed uncertainty. [Central seed means](mlp/results/central_seed_means.csv)
+
+| Dataset and schedule | SGD with momentum | AdamW | Modified AdamW |
+| --- | ---: | ---: | ---: |
+| MNIST | 2.179 | 2.215 | 2.275 |
+| Fashion-MNIST, original | 1.941 | 2.283 | 2.362 |
+| Fashion-MNIST, continuation | 2.149 | 2.057 | 2.355 |
+
+## Read the Shakespeare result
+
+Across five SGD-with-momentum seeds, mean test loss reached its lowest recorded value at update 33,000. Nearby checkpoints had similar loss. Mean next-character accuracy peaked later, at update 97,500. Both quantities use the same held-out characters. Cross-entropy also measures the probability assigned to the correct character.
+
+| Update | Relative-tail average exponent | Test loss (nats/character) | Test top-1 accuracy |
+| ---: | ---: | ---: | ---: |
+| 33,000 | 1.967 | 1.6863 | 51.83% |
+| 97,500 | 2.212 | 1.7484 | 52.68% |
+| 100,000 | 2.231 | 1.7587 | 52.59% |
+
+The AdamW and modified AdamW plots cover separate pilot replays through 20,000 updates. The paper identifies further SGD-with-momentum runs as future work. See the [seed-level and aggregate results](shakespeare/results/) for all checkpoints and uncertainty estimates.
+
+## Find the source records
+
+| Study | Local replay | Original records |
+| --- | --- | --- |
+| MNIST and Fashion-MNIST | [MLP](mlp/) | [Runs, fitted layers and checkpoint files](https://github.com/CalculatedContent/rg_optimizers/tree/46f8c4e50380a1c87e7f23280d6e14ff70cacefd/experiments/adamw_modified) |
+| MNIST and Fashion-MNIST confidence audits | [Epoch 60–120 replay](confidence/) | [Per-run counts and Fashion scores](https://github.com/CalculatedContent/rg_optimizers/tree/3c311af2a36cc11c324c3dd11a2c1931435c3178/experiments/adamw_modified/comparisons/rg_paper/inputs) |
+| MNIST optimizer comparisons | [Muon](muon/) | [WeightWatcher notebooks](https://github.com/CalculatedContent/WeightWatcher-Examples/tree/098c7626261b0134ba1e2124744b92051fc0c4b4), [SGD and Muon horizon notebook](https://github.com/CalculatedContent/rg_optimizers/blob/46f8c4e50380a1c87e7f23280d6e14ff70cacefd/baseline/notebooks/MNIST_MLP3_SGD_Momentum_Muon_Horizon_Optimized.out.ipynb) |
+| Shakespeare, SGD with momentum | [Shakespeare](shakespeare/) | [100,000-update study](https://github.com/CalculatedContent/rg_optimizers/tree/c9c527a272440658eda89c83e15ac9747f9bbc24/short_test_adamw_graft/experiments/2026-11-28_sgdm_100k) |
+| Shakespeare, AdamW | [Shakespeare](shakespeare/) | [AdamW replay](https://github.com/CalculatedContent/rg_optimizers/tree/163980048ab7381e02b97a8620b25ddefa52b613/short_test_adamw_graft/experiments/2026-11-24_adamw_replay) |
+| Shakespeare, modified AdamW | [Shakespeare](shakespeare/) | [Five-seed graft study](https://github.com/CalculatedContent/rg_optimizers/tree/e0440e5a42dc6ba7f19d2d170f1a0d7551a16410/short_test_adamw_graft/experiments/2026-11-24_five_seeds) |
+
+The legacy Muon comparisons report individual layers. The 500-epoch figure preserves the archived panel and labels the single run per curve. The separate 30-epoch figure reports one standard error across three seeds. See the Muon README for the limits of the archived data.
+
+The [original 1,170-checkpoint MLP catalog](https://github.com/CalculatedContent/rg_optimizers/blob/3c311af2a36cc11c324c3dd11a2c1931435c3178/experiments/adamw_modified/comparisons/rg_paper/optimizer_checkpoints.csv) records the published MLP selection and its original measurements.
+
+The source directories document full training and checkpoint recovery. Full training costs depend on the study and extend beyond the CPU figure replay above.

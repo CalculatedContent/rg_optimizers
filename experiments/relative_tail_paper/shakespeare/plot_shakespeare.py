@@ -1,0 +1,174 @@
+"""Make paper figures. All intervals come from individual training seeds."""
+import re
+from pathlib import Path
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+from matplotlib.colors import Normalize
+from matplotlib.ticker import FuncFormatter, MaxNLocator, NullFormatter
+import numpy as np
+from reproduce import ARMS, FAMILIES
+
+OUT=Path(__file__).resolve().parent/'figures'
+plt.rcParams.update({'font.size':9, 'font.family':'DejaVu Sans', 'axes.spines.top':False,
+                     'axes.spines.right':False,'axes.linewidth':.65,'axes.edgecolor':'#56636c',
+                     'axes.labelcolor':'#1e2b36','axes.titlecolor':'#172e40',
+                     'axes.titleweight':'bold','xtick.color':'#455662','ytick.color':'#455662',
+                     'xtick.major.size':2.5,'ytick.major.size':2.5,'legend.frameon':False,
+                     'pdf.fonttype':42, 'ps.fonttype':42, 'savefig.facecolor':'white'})
+COLORS=dict(zip(ARMS,['#126784','#805796','#ad5a21']))
+METR=[('test_loss','Test loss','Cross-entropy (nats/character)'),
+      ('test_accuracy_pct','Test accuracy','Correct next character (%)')]
+
+def finish(fig, stem):
+    OUT.mkdir(exist_ok=True)
+    fig.savefig(OUT/(stem+'.pdf'),metadata={'CreationDate':None,'ModDate':None})
+    fig.savefig(OUT/(stem+'.png'),dpi=210)
+    plt.close(fig)
+
+def formatk(x,_):
+    return f'{x/1000:g}k'
+
+def colorbar(fig,pts,rect,ticks):
+    c=fig.colorbar(pts,cax=fig.add_axes(rect),orientation='horizontal',ticks=ticks)
+    c.outline.set_visible(False)
+    c.ax.xaxis.set_major_formatter(FuncFormatter(formatk))
+    c.set_label('Training updates',labelpad=0)
+
+def test_panel(ax, table, metric, best, bars, norm):
+    ax.set_axisbelow(True)
+    ax.grid(axis='y',lw=.55,color='#d8dfe2')
+    ax.axvline(2,color='#536b7c',lw=.95,ls=(0,(3,2)))
+    ax.plot(table.alpha,table[metric],lw=.7,color='#98aab3',zorder=1)
+    ax.errorbar(bars.alpha,bars[metric],xerr=bars.alpha_sem,yerr=bars[metric+'_sem'],
+                fmt='none',ecolor='#667e8a',elinewidth=.65,capsize=2,alpha=.88,zorder=2)
+    dots=ax.scatter(table.alpha,table[metric],c=table.step,cmap='viridis',norm=norm,
+                    s=12,linewidths=.22,edgecolors='white',zorder=3)
+    ax.scatter(best.alpha, best[metric], marker='*',s=94,facecolor='#ef963d',edgecolor='#633c1b',lw=.8,zorder=4)
+    ax.xaxis.set_major_locator(MaxNLocator(5))
+    ax.yaxis.set_major_locator(MaxNLocator(5))
+    return dots
+
+def main_sgdm(summary):
+    cohort=summary.query('optimizer=="SGDM" and step>=20000')
+    assert len(cohort)==161 and cohort.test_loss_n.eq(5).all()
+    fig, axes=plt.subplots(1,2,figsize=(7.1,3.23))
+    fig.subplots_adjust(left=.093,right=.99,top=.89,bottom=.32,wspace=.37)
+    norm=Normalize(20000,100000)
+    for ax,(metric,title,units) in zip(axes,METR):
+        best=cohort.loc[cohort[metric].idxmin() if metric=='test_loss' else cohort[metric].idxmax()]
+        bars=cohort[(cohort.step%10000==0)|(cohort.step==best.step)]
+        pts=test_panel(ax,cohort,metric,best,bars,norm)
+        ax.set_title(title,loc='left',pad=4)
+        ax.set_ylabel(units)
+        ax.set_xlabel(r'Average layer exponent $\bar{\alpha}$',labelpad=1)
+        if metric=='test_loss':
+            xy=(.045,.95); msg='Minimum at 33k'
+        else:
+            xy=(.045,.95); msg='Maximum at 97.5k'
+        ax.annotate(msg,xy=(best.alpha,best[metric]),xytext=xy,textcoords='axes fraction',
+                    va='top',fontsize=7.8,color='#513823',annotation_clip=False,
+                    bbox=dict(boxstyle='round,pad=.12',fc='white',ec='none',alpha=.88),
+                    arrowprops=dict(arrowstyle='-',lw=.7,color='#826850',shrinkA=1,shrinkB=6))
+    colorbar(fig,pts,[.315,.115,.38,.027],np.arange(20000,100001,20000))
+    finish(fig,'shakespeare_sgdm_relative_test')
+
+def pilot_test(replay,arm):
+    cohort=replay[(replay.optimizer==arm)&(replay.step>=500)]
+    all_arms=replay[replay.step>=500]
+    fig,axs=plt.subplots(2,2,figsize=(7.1,4.9))
+    fig.subplots_adjust(left=.093,right=.99,top=.87,bottom=.195,hspace=.67,wspace=.37)
+    fig.text(.093,.97,arm+' pilot',va='top',fontsize=12,weight='bold',color='#172e40')
+    norm=Normalize(500,20000)
+    for j,(metric,title,units) in enumerate(METR):
+        best=cohort.loc[cohort[metric].idxmin() if metric=='test_loss' else cohort[metric].idxmax()]
+        for row,start in enumerate((500,10000)):
+            q=cohort[cohort.step>=start]
+            bars=q[(q.step%2500==0)|(q.step==best.step)|(q.step==start)]
+            ax=axs[row,j]; pts=test_panel(ax,q,metric,best,bars,norm)
+            # Use the same limits for the two, separately plotted optimizer pilots.
+            ref=all_arms[all_arms.step>=start]
+            refbars=ref[(ref.step%2500==0)|(ref.step.isin([start,16000,18500,19000]))]
+            for metric_name,lows,highs in [('alpha',min(ref.alpha.min(),2),max(ref.alpha.max(),2)),
+                                            (metric,ref[metric].min(),ref[metric].max())]:
+                lo=min(lows, (refbars[metric_name]-refbars[metric_name+'_sem']).min())
+                hi=max(highs,(refbars[metric_name]+refbars[metric_name+'_sem']).max())
+                pad=.055*(hi-lo)
+                (ax.set_xlim if metric_name=='alpha' else ax.set_ylim)(lo-pad,hi+pad)
+            ax.set_ylabel(units)
+            ax.set_title(title if row==0 else '10k–20k updates',loc='left',size=9.5,pad=3)
+            if row:
+                ax.set_xlabel(r'Average layer exponent $\bar{\alpha}$',labelpad=1)
+                ax.text(.03,.96, ('Min. ' if metric=='test_loss' else 'Max. ')+f'{best.step/1000:g}k',
+                        transform=ax.transAxes,fontsize=7.5,va='top',
+                        bbox=dict(facecolor='white',edgecolor='none',pad=1))
+    colorbar(fig,pts,[.32,.074,.37,.018],[500,5000,10000,15000,20000])
+    finish(fig, 'shakespeare_'+arm.lower().replace(' ','_')+'_relative_test')
+
+def early_trajectories(table):
+    fig,axs=plt.subplots(3,2,figsize=(7.1,5.95),sharex=True,sharey='col')
+    fig.subplots_adjust(left=.109,right=.984,top=.944,bottom=.085,wspace=.29,hspace=.42)
+    for row,arm in enumerate(ARMS):
+        q=table[(table.optimizer==arm)&(table.step.between(500,20000))]
+        for col,metric in enumerate(('alpha','validation_ppl')):
+            ax=axs[row,col]
+            if metric=='alpha':ax.axhline(2,lw=.85,ls='--',color='#687b86')
+            ax.grid(axis='y',color='#dee4e6',lw=.55)
+            ax.fill_between(q.step,q[metric]-q[metric+'_sem'],q[metric]+q[metric+'_sem'],color=COLORS[arm],alpha=.18,lw=0)
+            ax.plot(q.step,q[metric],color=COLORS[arm],lw=1.1)
+            if row==0:ax.set_title('Average layer exponent' if col==0 else 'Validation perplexity',loc='left',size=10)
+            ax.set_ylabel(r'$\bar{\alpha}$' if col==0 else 'Perplexity')
+            if col==0:ax.text(.03,.94,arm,va='top',transform=ax.transAxes,size=8,color=COLORS[arm],weight='bold')
+            ax.set_xticks([2000,5000,10000,15000,20000])
+            ax.xaxis.set_major_formatter(FuncFormatter(formatk))
+            if row==2:ax.set_xlabel('Training updates',labelpad=2)
+    finish(fig,'shakespeare_validation_20k')
+
+def family_fig(table):
+    fig,axs=plt.subplots(3,2,figsize=(7.1,5.58),sharex=True,sharey=True)
+    fig.subplots_adjust(left=.172,right=.985,top=.935,bottom=.1,wspace=.11,hspace=.44)
+    for row, arm in enumerate(ARMS):
+        for col,step in enumerate((2000,20000)):
+            ax=axs[row,col]
+            q=table[(table.optimizer==arm)&(table.step==step)].set_index('family').loc[FAMILIES]
+            ax.grid(axis='y',color='#e7ebed',lw=.52)
+            ax.axvline(2,color='#6c7d87',lw=.85,ls='--')
+            ax.errorbar(q.alpha,-np.arange(len(q)),xerr=q.alpha_sem,fmt='o',markersize=3.5,
+                        elinewidth=.85,capsize=2,color=COLORS[arm])
+            ax.set_yticks(-np.arange(len(q)),FAMILIES,fontsize=8)
+            ax.set_title(f'{arm} · {step//1000}k updates',size=8.5,loc='left')
+            if row==2:ax.set_xlabel(r'Family average $\bar{\alpha}$')
+    finish(fig,'shakespeare_family_budgets')
+
+def layer_fig(fits,table):
+    q=table.query('optimizer=="SGDM" and step==20000').set_index('layer')
+    obs=fits.query('optimizer=="SGDM" and step==20000')
+    names=['transformer.wte.weight','transformer.wpe.weight']
+    names+=sorted(set(obs.layer)-set(names))
+    short=['Token / output','Position']
+    for name in names[2:]:
+        m=re.search(r'\.h\.(\d)\.(.+)\.weight$',name)
+        short.append(f'B{int(m.group(1))+1} '+{'attn.c_attn':'QKV','attn.c_proj':'attn output',
+                    'mlp.c_fc':'MLP in','mlp.c_proj':'MLP out'}[m.group(2)])
+    q=q.loc[names]; ys=np.arange(len(names))[::-1]
+    fig,ax=plt.subplots(figsize=(4.3,4.05))
+    fig.subplots_adjust(left=.24,right=.98,top=.906,bottom=.115)
+    ax.set_title('SGDM at 20k updates',loc='left',size=10)
+    ax.grid(axis='y',color='#e3e8ea',lw=.55)
+    ax.axvline(2,color='#6c7d87',lw=.85,ls='--')
+    ax.errorbar(q.alpha,ys,xerr=q.alpha_sem,fmt='D',markersize=3.4,color=COLORS['SGDM'],capsize=2,
+                elinewidth=.85,label='Mean ± 1 SEM',zorder=3)
+    obs=obs.assign(y=obs.layer.map(dict(zip(names,ys)))+ (obs.seed-1342)*.055)
+    ax.scatter(obs.alpha,obs.y,marker='o',s=8,color='#879aa3',lw=.3,edgecolor='white',zorder=2,label='Individual seed')
+    ax.set_yticks(ys,short,fontsize=7.3); ax.set_xscale('log'); ax.set_xticks([1.5,2,3,5,10,15],['1.5','2','3','5','10','15'])
+    ax.xaxis.set_minor_formatter(NullFormatter())
+    ax.set_xlabel(r'Matrix exponent $\alpha_\ell$ (log scale)')
+    ax.legend(loc='upper right',fontsize=6.5,handletextpad=.2)
+    finish(fig,'shakespeare_layers_sgdm_20k')
+
+def figures(summary,replay,families,layers,fits):
+    main_sgdm(summary)
+    for arm in ARMS[1:]:pilot_test(replay,arm)
+    early_trajectories(summary)
+    family_fig(families)
+    layer_fig(fits,layers)
