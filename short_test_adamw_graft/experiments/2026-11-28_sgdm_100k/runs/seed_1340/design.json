@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "study": "Frozen Shakespeare SGDM continuation to 100000",
+  "seed": 1340,
+  "schedule": {
+    "max_steps": 100000,
+    "warmup_steps": 100,
+    "cosine_end": 17000,
+    "floor_fraction": 0.1,
+    "eval_every": 500,
+    "checkpoint_every": 500,
+    "grad_clip": 1.0
+  },
+  "recipe": {
+    "optimizer": "SGDM",
+    "peak_lr": 0.1,
+    "momentum": 0.9,
+    "weight_decay": 0.0,
+    "dampening": 0.0,
+    "nesterov": false
+  },
+  "parent_checkpoint_commit": "23ba932c01d63653985c28ef9df5ef3804ee4297",
+  "parent_archive_sha256": "89ef9d96f35d9740a19f858e908583a59f46da6d9b7956c60b8f40c958b82f17",
+  "parent_identity": {
+    "arm": "sgdm",
+    "design_sha256": "20a53764a5736ec0b291f4f1473e331d4ab7f6941f5387d87723997cd3e00509",
+    "seed": 1340
+  },
+  "parent_step": 20000,
+  "parent_manifest_sha256": "ec2969d25ebf2810493b3c2f95ce62a59477fc08cd82b82b15664f18a311c427",
+  "frozen_sources": {
+    "short_test_adamw_graft/run.py": "5bd3c60412f06b12017970d85c79101bee04fa04a6e1b59818a266ec9ca999a7",
+    "short_test_adamw_graft/graft.py": "e6c9fcf0e750e0efda8b716410623eff5e3f590751d5a345482e97a4b10c45a3",
+    "short_test_portable/comparison.py": "2245b2f052d8e4a2f81a8b110efa685b36c645189ecedf00d872351296c4ab26",
+    "short_test_portable/runtime.py": "ee9b3ed26fdd719cdafc6080b020dbd04d04f8994e7de77c00eb75b0f996e5bb",
+    "short_test_portable/portable_common.py": "62b87a111c56c663486a5b678c2f6f653de0b239a0a299753ddd63a41615bb9a",
+    "short_test/common.py": "4bfa41f7a098a202744b7982b8586473d5fcfd4b80077095c490a4a7c3809954",
+    "short_test/vendor/model.py": "7c01703240dbec5d554527dc666e35b3df8391d0b117fddc07afcf325a21d11c"
+  },
+  "continuation_driver_sha256": "5e532a5cf95426789d3f2e5bdb30838b27ef07f78beb1b268efed2f9932bd30f",
+  "input_sha256": "86c4e6aa9db7c042ec79f339dcb96d42b0075e16b8fc2e86bf0ca57e2dc565ed",
+  "architecture": {
+    "n_layer": 4,
+    "n_head": 4,
+    "n_embd": 128,
+    "block_size": 64,
+    "vocab_size": 65,
+    "dropout": 0.0,
+    "bias": false
+  },
+  "batch_size": 12,
+  "precision": "float32",
+  "numerical_threads": 1,
+  "packages": {
+    "torch": "2.14.1+cpu",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "weightwatcher": "0.7.7",
+    "powerlaw": "2.0.0"
+  },
+  "split": "fixed contiguous 90/5/5",
+  "test_policy": "Fixed 100000-update endpoint; test metrics never alter updates, learning rate, stopping, or validation-best selection.",
+  "alpha_policy": "All18 unique matrices; weight sqrt(num_pl_spikes)/(D+0.02); fitted alpha, not alpha_weighted; tied embedding once.",
+  "training_accuracy_policy": "20 fixed minibatches per checkpoint, 15360 targets, generator seed10001; explicitly sampled training accuracy"
+}
