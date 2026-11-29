@@ -1,0 +1,45 @@
+{
+  "status": "passed",
+  "scope": "local integration verification only; excluded from experimental cohort",
+  "parent_resume_audit": {
+    "passed": true,
+    "checked_at": "2026-11-29T01:12:24.099534+00:00",
+    "checkpoint_step": 20000,
+    "replayed_update": 20001,
+    "bitwise_model_optimizer_rng_equal": true,
+    "input_checkpoint_unchanged": true,
+    "loss": 1.2898728847503662,
+    "gradient_norm_before_clip": 1.0273423194885254,
+    "learning_rate": 0.010000000000000002,
+    "model_parameter_tensors": 27,
+    "momentum_buffers": 27
+  },
+  "integration": {
+    "seed": 1340,
+    "start_step": 20000,
+    "end_step": 20500,
+    "history_observations": 42,
+    "full_test_targets": 55769,
+    "full_validation_targets": 55769,
+    "sampled_training_targets": 15360,
+    "alpha_successful_matrices": 18,
+    "test_accuracy": 0.5159317900625796,
+    "validation_loss": 1.5242952032564112,
+    "average_alpha": 2.2436869276880347,
+    "result_sha256": "65e6ae24d17885cdf157b4a8512c74ea3369dd1613388f6286895fb926147cfc"
+  },
+  "continuation_resume_audit": {
+    "passed": true,
+    "checked_at": "2026-11-29T01:13:57.970053+00:00",
+    "checkpoint_step": 20500,
+    "replayed_update": 20501,
+    "bitwise_model_optimizer_rng_equal": true,
+    "input_checkpoint_unchanged": true,
+    "loss": 1.3107799291610718,
+    "gradient_norm_before_clip": 1.0298962593078613,
+    "learning_rate": 0.010000000000000002,
+    "model_parameter_tensors": 27,
+    "momentum_buffers": 27
+  },
+  "continuation_driver_sha256": "5e532a5cf95426789d3f2e5bdb30838b27ef07f78beb1b268efed2f9932bd30f"
+}

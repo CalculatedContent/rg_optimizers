@@ -1,0 +1,4373 @@
+{
+  "parent_checkpoint_commit": "23ba932c01d63653985c28ef9df5ef3804ee4297",
+  "parent_experiment": "short_test_adamw_graft/experiments/2026-11-24_sgdm_replay",
+  "repository": "CalculatedContent/rg_optimizers",
+  "seeds": {
+    "1340": {
+      "archive_sha256": "89ef9d96f35d9740a19f858e908583a59f46da6d9b7956c60b8f40c958b82f17",
+      "endpoint": {
+        "alpha": {
+          "analysis_seconds": 0.07796220399995946,
+          "below_two": 9,
+          "matrices": [
+            {
+              "aliases": [
+                "transformer.wte.weight",
+                "lm_head.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0622876553,
+                  "M": 65,
+                  "N": 128,
+                  "Q": 1.9692307692,
+                  "alpha": 3.1049662286,
+                  "alpha_weighted": 5.8605674245,
+                  "entropy": 0.8628134309,
+                  "has_esd": true,
+                  "lambda_max": 77.1759274899,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 6.1341012094,
+                  "log_norm": 2.8552695001,
+                  "log_spectral_norm": 1.8874818575,
+                  "longname": "0",
+                  "matrix_rank": 65,
+                  "name": "0",
+                  "norm": 716.5879486919,
+                  "num_evals": 65,
+                  "num_pl_spikes": 20,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.4706847577,
+                  "spectral_norm": 77.1759274899,
+                  "stable_rank": 9.2851226023,
+                  "status": "success",
+                  "sv_max": 8.7849830671,
+                  "sv_min": 0.1862798625,
+                  "warning": "",
+                  "weak_rank_loss": 0,
+                  "xmax": 77.1759274899,
+                  "xmin": 14.1811561206
+                }
+              ],
+              "matrix": "transformer.wte.weight",
+              "shape": [
+                65,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.wpe.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0452759633,
+                  "M": 64,
+                  "N": 128,
+                  "Q": 2.0,
+                  "alpha": 1.4332047536,
+                  "alpha_weighted": 3.3629787108,
+                  "entropy": 0.276310672,
+                  "has_esd": true,
+                  "lambda_max": 222.0622375598,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 3.5275332761,
+                  "log_norm": 2.5852701999,
+                  "log_spectral_norm": 2.3464747116,
+                  "longname": "0",
+                  "matrix_rank": 64,
+                  "name": "0",
+                  "norm": 384.8311334349,
+                  "num_evals": 64,
+                  "num_pl_spikes": 48,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.0625277203,
+                  "spectral_norm": 222.0622375598,
+                  "stable_rank": 1.732987732,
+                  "status": "success",
+                  "sv_max": 14.9017528351,
+                  "sv_min": 0.0447843162,
+                  "warning": "over-trained",
+                  "weak_rank_loss": 0,
+                  "xmax": 222.0622375598,
+                  "xmin": 0.0154445427
+                }
+              ],
+              "matrix": "transformer.wpe.weight",
+              "shape": [
+                64,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.0.attn.c_attn.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0667219836,
+                  "M": 128,
+                  "N": 384,
+                  "Q": 3.0,
+                  "alpha": 2.8779388715,
+                  "alpha_weighted": 5.5778230354,
+                  "entropy": 0.7317962003,
+                  "has_esd": true,
+                  "lambda_max": 86.7223766056,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 5.7219347484,
+                  "log_norm": 2.715202678,
+                  "log_spectral_norm": 1.9381311711,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 519.0422108201,
+                  "num_evals": 128,
+                  "num_pl_spikes": 21,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.4097998585,
+                  "spectral_norm": 86.7223766056,
+                  "stable_rank": 5.9851013214,
+                  "status": "success",
+                  "sv_max": 9.3124849855,
+                  "sv_min": 0.2104006694,
+                  "warning": "",
+                  "weak_rank_loss": 0,
+                  "xmax": 86.7223766056,
+                  "xmin": 8.6323852945
+                }
+              ],
+              "matrix": "transformer.h.0.attn.c_attn.weight",
+              "shape": [
+                384,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.0.attn.c_proj.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.1298673389,
+                  "M": 128,
+                  "N": 128,
+                  "Q": 1.0,
+                  "alpha": 13.5681833051,
+                  "alpha_weighted": 8.9646239179,
+                  "entropy": 0.8274799099,
+                  "has_esd": true,
+                  "lambda_max": 4.5783525097,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 9.2410527655,
+                  "log_norm": 2.0908062422,
+                  "log_spectral_norm": 0.6607092281,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 123.2554813862,
+                  "num_evals": 128,
+                  "num_pl_spikes": 7,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 4.7503267796,
+                  "spectral_norm": 4.5783525097,
+                  "stable_rank": 26.9213611502,
+                  "status": "success",
+                  "sv_max": 2.1397085105,
+                  "sv_min": 0.0002695981,
+                  "warning": "under-trained",
+                  "weak_rank_loss": 1,
+                  "xmax": 4.5783525097,
+                  "xmin": 3.6620688978
+                }
+              ],
+              "matrix": "transformer.h.0.attn.c_proj.weight",
+              "shape": [
+                128,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.0.mlp.c_fc.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.092256425,
+                  "M": 128,
+                  "N": 512,
+                  "Q": 4.0,
+                  "alpha": 4.735801016,
+                  "alpha_weighted": 8.8195535479,
+                  "entropy": 0.83300283,
+                  "has_esd": true,
+                  "lambda_max": 72.8307963858,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 8.8286646884,
+                  "log_norm": 2.8261013891,
+                  "log_spectral_norm": 1.8623150589,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 670.0410168862,
+                  "num_evals": 128,
+                  "num_pl_spikes": 15,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.9645796746,
+                  "spectral_norm": 72.8307963858,
+                  "stable_rank": 9.1999682845,
+                  "status": "success",
+                  "sv_max": 8.5340961083,
+                  "sv_min": 0.2798971809,
+                  "warning": "",
+                  "weak_rank_loss": 0,
+                  "xmax": 72.8307963858,
+                  "xmin": 14.3464493885
+                }
+              ],
+              "matrix": "transformer.h.0.mlp.c_fc.weight",
+              "shape": [
+                512,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.0.mlp.c_proj.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.1124852522,
+                  "M": 128,
+                  "N": 512,
+                  "Q": 4.0,
+                  "alpha": 6.2868792955,
+                  "alpha_weighted": 8.789362772,
+                  "entropy": 0.8692310131,
+                  "has_esd": true,
+                  "lambda_max": 25.0062515679,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 8.8938340834,
+                  "log_norm": 2.6513093356,
+                  "log_spectral_norm": 1.398048596,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 448.0323112128,
+                  "num_evals": 128,
+                  "num_pl_spikes": 7,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 1.9982525468,
+                  "spectral_norm": 25.0062515679,
+                  "stable_rank": 17.9168121218,
+                  "status": "success",
+                  "sv_max": 5.0006251177,
+                  "sv_min": 0.1407584997,
+                  "warning": "under-trained",
+                  "weak_rank_loss": 0,
+                  "xmax": 25.0062515679,
+                  "xmin": 12.912547628
+                }
+              ],
+              "matrix": "transformer.h.0.mlp.c_proj.weight",
+              "shape": [
+                128,
+                512
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.1.attn.c_attn.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0658730714,
+                  "M": 128,
+                  "N": 384,
+                  "Q": 3.0,
+                  "alpha": 3.869097018,
+                  "alpha_weighted": 3.551097596,
+                  "entropy": 0.858624867,
+                  "has_esd": true,
+                  "lambda_max": 8.2758084404,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 3.7078903128,
+                  "log_norm": 2.0095923077,
+                  "log_spectral_norm": 0.9178104295,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 102.2332830675,
+                  "num_evals": 128,
+                  "num_pl_spikes": 12,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.8282369678,
+                  "spectral_norm": 8.2758084404,
+                  "stable_rank": 12.3532684213,
+                  "status": "success",
+                  "sv_max": 2.876770488,
+                  "sv_min": 0.2147408684,
+                  "warning": "",
+                  "weak_rank_loss": 0,
+                  "xmax": 8.2758084404,
+                  "xmin": 2.3605425946
+                }
+              ],
+              "matrix": "transformer.h.1.attn.c_attn.weight",
+              "shape": [
+                384,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.1.attn.c_proj.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.1217739565,
+                  "M": 128,
+                  "N": 128,
+                  "Q": 1.0,
+                  "alpha": 1.3533726006,
+                  "alpha_weighted": 0.4768600976,
+                  "entropy": 0.7406927928,
+                  "has_esd": true,
+                  "lambda_max": 2.2508650332,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 1.3631499153,
+                  "log_norm": 1.3965954053,
+                  "log_spectral_norm": 0.3523494545,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 24.9227181072,
+                  "num_evals": 128,
+                  "num_pl_spikes": 92,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.0368416404,
+                  "spectral_norm": 2.2508650332,
+                  "stable_rank": 11.0725066759,
+                  "status": "success",
+                  "sv_max": 1.5002883167,
+                  "sv_min": 0.0005116041,
+                  "warning": "over-trained",
+                  "weak_rank_loss": 1,
+                  "xmax": 2.2508650332,
+                  "xmin": 0.0039999263
+                }
+              ],
+              "matrix": "transformer.h.1.attn.c_proj.weight",
+              "shape": [
+                128,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.1.mlp.c_fc.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0867894035,
+                  "M": 128,
+                  "N": 512,
+                  "Q": 4.0,
+                  "alpha": 3.9013689327,
+                  "alpha_weighted": 4.4522709063,
+                  "entropy": 0.8695343395,
+                  "has_esd": true,
+                  "lambda_max": 13.8422711231,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 4.4962113047,
+                  "log_norm": 2.1434422623,
+                  "log_spectral_norm": 1.1412073513,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 139.1368805755,
+                  "num_evals": 128,
+                  "num_pl_spikes": 13,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.8046949581,
+                  "spectral_norm": 13.8422711231,
+                  "stable_rank": 10.0515933649,
+                  "status": "success",
+                  "sv_max": 3.7205202759,
+                  "sv_min": 0.3023169589,
+                  "warning": "",
+                  "weak_rank_loss": 0,
+                  "xmax": 13.8422711231,
+                  "xmin": 2.9329451576
+                }
+              ],
+              "matrix": "transformer.h.1.mlp.c_fc.weight",
+              "shape": [
+                512,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.1.mlp.c_proj.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0915733422,
+                  "M": 128,
+                  "N": 512,
+                  "Q": 4.0,
+                  "alpha": 1.4395176286,
+                  "alpha_weighted": 1.0180353831,
+                  "entropy": 0.7972391404,
+                  "has_esd": true,
+                  "lambda_max": 5.0957242197,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 2.0352561961,
+                  "log_norm": 1.8987865538,
+                  "log_spectral_norm": 0.707205916,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 79.2111929224,
+                  "num_evals": 128,
+                  "num_pl_spikes": 121,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.0399561481,
+                  "spectral_norm": 5.0957242197,
+                  "stable_rank": 15.5446388988,
+                  "status": "success",
+                  "sv_max": 2.2573710859,
+                  "sv_min": 0.1180442615,
+                  "warning": "over-trained",
+                  "weak_rank_loss": 0,
+                  "xmax": 5.0957242197,
+                  "xmin": 0.0200646714
+                }
+              ],
+              "matrix": "transformer.h.1.mlp.c_proj.weight",
+              "shape": [
+                128,
+                512
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.2.attn.c_attn.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0809556671,
+                  "M": 128,
+                  "N": 384,
+                  "Q": 3.0,
+                  "alpha": 2.9541052977,
+                  "alpha_weighted": 2.5767238853,
+                  "entropy": 0.8538386051,
+                  "has_esd": true,
+                  "lambda_max": 7.4516401689,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 2.8144130622,
+                  "log_norm": 1.886774063,
+                  "log_spectral_norm": 0.8722518751,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 77.0502519217,
+                  "num_evals": 128,
+                  "num_pl_spikes": 17,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.4739401498,
+                  "spectral_norm": 7.4516401689,
+                  "stable_rank": 10.3400392633,
+                  "status": "success",
+                  "sv_max": 2.7297692519,
+                  "sv_min": 0.2059758878,
+                  "warning": "",
+                  "weak_rank_loss": 0,
+                  "xmax": 7.4516401689,
+                  "xmin": 1.2924532397
+                }
+              ],
+              "matrix": "transformer.h.2.attn.c_attn.weight",
+              "shape": [
+                384,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.2.attn.c_proj.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0941803656,
+                  "M": 128,
+                  "N": 128,
+                  "Q": 1.0,
+                  "alpha": 1.3979361799,
+                  "alpha_weighted": 0.5491400186,
+                  "entropy": 0.6971071541,
+                  "has_esd": true,
+                  "lambda_max": 2.4707110169,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 1.2685675705,
+                  "log_norm": 1.298131537,
+                  "log_spectral_norm": 0.3928219518,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 19.8669654729,
+                  "num_evals": 128,
+                  "num_pl_spikes": 86,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.0429105618,
+                  "spectral_norm": 2.4707110169,
+                  "stable_rank": 8.040991171,
+                  "status": "success",
+                  "sv_max": 1.5718495529,
+                  "sv_min": 9.21862e-05,
+                  "warning": "over-trained",
+                  "weak_rank_loss": 1,
+                  "xmax": 2.4707110169,
+                  "xmin": 0.0043242722
+                }
+              ],
+              "matrix": "transformer.h.2.attn.c_proj.weight",
+              "shape": [
+                128,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.2.mlp.c_fc.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0670741543,
+                  "M": 128,
+                  "N": 512,
+                  "Q": 4.0,
+                  "alpha": 3.5918558265,
+                  "alpha_weighted": 4.2374678915,
+                  "entropy": 0.8670517551,
+                  "has_esd": true,
+                  "lambda_max": 15.1266693099,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 4.3228359918,
+                  "log_norm": 2.1966548635,
+                  "log_spectral_norm": 1.1797433127,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 157.2732507579,
+                  "num_evals": 128,
+                  "num_pl_spikes": 14,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.692702607,
+                  "spectral_norm": 15.1266693099,
+                  "stable_rank": 10.3970839539,
+                  "status": "success",
+                  "sv_max": 3.8893019052,
+                  "sv_min": 0.3060683546,
+                  "warning": "",
+                  "weak_rank_loss": 0,
+                  "xmax": 15.1266693099,
+                  "xmin": 3.0807098722
+                }
+              ],
+              "matrix": "transformer.h.2.mlp.c_fc.weight",
+              "shape": [
+                512,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.2.mlp.c_proj.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0663679806,
+                  "M": 128,
+                  "N": 512,
+                  "Q": 4.0,
+                  "alpha": 1.4280366364,
+                  "alpha_weighted": 1.2180469053,
+                  "entropy": 0.7527243914,
+                  "has_esd": true,
+                  "lambda_max": 7.1277447718,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 2.1339642812,
+                  "log_norm": 1.9419282036,
+                  "log_spectral_norm": 0.8529521402,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 87.4839137207,
+                  "num_evals": 128,
+                  "num_pl_spikes": 126,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.0381325343,
+                  "spectral_norm": 7.1277447718,
+                  "stable_rank": 12.2737158135,
+                  "status": "success",
+                  "sv_max": 2.6697836564,
+                  "sv_min": 0.1136724493,
+                  "warning": "over-trained",
+                  "weak_rank_loss": 0,
+                  "xmax": 7.1277447718,
+                  "xmin": 0.0136147391
+                }
+              ],
+              "matrix": "transformer.h.2.mlp.c_proj.weight",
+              "shape": [
+                128,
+                512
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.3.attn.c_attn.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0843150782,
+                  "M": 128,
+                  "N": 384,
+                  "Q": 3.0,
+                  "alpha": 1.7640627361,
+                  "alpha_weighted": 1.6294023362,
+                  "entropy": 0.8400080266,
+                  "has_esd": true,
+                  "lambda_max": 8.3881197071,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 2.1813494425,
+                  "log_norm": 1.9158724396,
+                  "log_spectral_norm": 0.9236646197,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 82.3896085868,
+                  "num_evals": 128,
+                  "num_pl_spikes": 92,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.0796590469,
+                  "spectral_norm": 8.3881197071,
+                  "stable_rank": 9.8221784457,
+                  "status": "success",
+                  "sv_max": 2.8962250788,
+                  "sv_min": 0.2041436143,
+                  "warning": "over-trained",
+                  "weak_rank_loss": 0,
+                  "xmax": 8.3881197071,
+                  "xmin": 0.1344132679
+                }
+              ],
+              "matrix": "transformer.h.3.attn.c_attn.weight",
+              "shape": [
+                384,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.3.attn.c_proj.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0898606187,
+                  "M": 128,
+                  "N": 128,
+                  "Q": 1.0,
+                  "alpha": 1.3771759302,
+                  "alpha_weighted": 1.1341008513,
+                  "entropy": 0.6176063783,
+                  "has_esd": true,
+                  "lambda_max": 6.6603559341,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 1.4163864818,
+                  "log_norm": 1.3387228801,
+                  "log_spectral_norm": 0.8234974388,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 21.8133757336,
+                  "num_evals": 128,
+                  "num_pl_spikes": 91,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.0395387808,
+                  "spectral_norm": 6.6603559341,
+                  "stable_rank": 3.2751066083,
+                  "status": "success",
+                  "sv_max": 2.58076654,
+                  "sv_min": 5.76427e-05,
+                  "warning": "over-trained",
+                  "weak_rank_loss": 2,
+                  "xmax": 6.6603559341,
+                  "xmin": 0.0027402904
+                }
+              ],
+              "matrix": "transformer.h.3.attn.c_proj.weight",
+              "shape": [
+                128,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.3.mlp.c_fc.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0677110551,
+                  "M": 128,
+                  "N": 512,
+                  "Q": 4.0,
+                  "alpha": 1.8892907157,
+                  "alpha_weighted": 1.7134150024,
+                  "entropy": 0.8625617539,
+                  "has_esd": true,
+                  "lambda_max": 8.0706614843,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 2.3090848947,
+                  "log_norm": 1.9794946741,
+                  "log_spectral_norm": 0.9069091317,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 95.3882044992,
+                  "num_evals": 128,
+                  "num_pl_spikes": 88,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.0947987088,
+                  "spectral_norm": 8.0706614843,
+                  "stable_rank": 11.8191308958,
+                  "status": "success",
+                  "sv_max": 2.8408909666,
+                  "sv_min": 0.2785212087,
+                  "warning": "over-trained",
+                  "weak_rank_loss": 0,
+                  "xmax": 8.0706614843,
+                  "xmin": 0.2099631635
+                }
+              ],
+              "matrix": "transformer.h.3.mlp.c_fc.weight",
+              "shape": [
+                512,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.3.mlp.c_proj.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0565251617,
+                  "M": 128,
+                  "N": 512,
+                  "Q": 4.0,
+                  "alpha": 1.5159893806,
+                  "alpha_weighted": 1.8003462308,
+                  "entropy": 0.6548581978,
+                  "has_esd": true,
+                  "lambda_max": 15.4018112049,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 2.1289384377,
+                  "log_norm": 1.7999832255,
+                  "log_spectral_norm": 1.1875717955,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 63.093297435,
+                  "num_evals": 128,
+                  "num_pl_spikes": 118,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.0475006727,
+                  "spectral_norm": 15.4018112049,
+                  "stable_rank": 4.0964855753,
+                  "status": "success",
+                  "sv_max": 3.9245141362,
+                  "sv_min": 0.0987524784,
+                  "warning": "over-trained",
+                  "weak_rank_loss": 0,
+                  "xmax": 15.4018112049,
+                  "xmin": 0.014117593
+                }
+              ],
+              "matrix": "transformer.h.3.mlp.c_proj.weight",
+              "shape": [
+                128,
+                512
+              ]
+            }
+          ],
+          "mean_alpha": 3.2493767974055556,
+          "mean_successful_fits": 3.2493767974055556,
+          "method": "Unmodified WW0.7.7 analyze per matrix; packed QKV; tied output/token matrix once; LayerNorm vectors ineligible.",
+          "successful_fits": 18,
+          "unique_matrices": 18
+        },
+        "metrics": {
+          "test": {
+            "evaluated_targets": 55769,
+            "loss_nats_per_character": 1.6966010051425233,
+            "next_character_accuracy": 0.5149814413025158,
+            "perplexity": 5.455373057608391
+          },
+          "train": {
+            "evaluated_targets": 1003853,
+            "loss_nats_per_character": 1.3521525253543385,
+            "next_character_accuracy": 0.5786713791760347,
+            "perplexity": 3.8657376798006844
+          },
+          "validation": {
+            "evaluated_targets": 55769,
+            "loss_nats_per_character": 1.5164167557364803,
+            "next_character_accuracy": 0.5448905305815058,
+            "perplexity": 4.555871113273539
+          }
+        },
+        "step": 20000
+      },
+      "history_sha256": "bb66f567bc5f0bf236a2a47e48e123ebabc09a2134166c16bc76ff0e12078a66",
+      "identity": {
+        "arm": "sgdm",
+        "design_sha256": "20a53764a5736ec0b291f4f1473e331d4ab7f6941f5387d87723997cd3e00509",
+        "seed": 1340
+      },
+      "validation_selected_step": 20000
+    },
+    "1341": {
+      "archive_sha256": "06a594c38b705e8c0c9e814a092aa8fb357d595c7e1649753288f254465088b8",
+      "endpoint": {
+        "alpha": {
+          "analysis_seconds": 0.11683497900003204,
+          "below_two": 6,
+          "matrices": [
+            {
+              "aliases": [
+                "transformer.wte.weight",
+                "lm_head.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0928000341,
+                  "M": 65,
+                  "N": 128,
+                  "Q": 1.9692307692,
+                  "alpha": 3.1514364736,
+                  "alpha_weighted": 6.0660486305,
+                  "entropy": 0.8612326905,
+                  "has_esd": true,
+                  "lambda_max": 84.1108354061,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 6.2733134244,
+                  "log_norm": 2.8607167658,
+                  "log_spectral_norm": 1.9248519465,
+                  "longname": "0",
+                  "matrix_rank": 65,
+                  "name": "0",
+                  "norm": 725.6325665984,
+                  "num_evals": 65,
+                  "num_pl_spikes": 18,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.5070984399,
+                  "spectral_norm": 84.1108354061,
+                  "stable_rank": 8.627099744,
+                  "status": "success",
+                  "sv_max": 9.1711959638,
+                  "sv_min": 0.1766165544,
+                  "warning": "",
+                  "weak_rank_loss": 0,
+                  "xmax": 84.1108354061,
+                  "xmin": 15.2661497442
+                }
+              ],
+              "matrix": "transformer.wte.weight",
+              "shape": [
+                65,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.wpe.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0529527547,
+                  "M": 64,
+                  "N": 128,
+                  "Q": 2.0,
+                  "alpha": 1.4651625251,
+                  "alpha_weighted": 3.4349247942,
+                  "entropy": 0.2674306995,
+                  "has_esd": true,
+                  "lambda_max": 221.0031573007,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 3.5975821301,
+                  "log_norm": 2.5814637591,
+                  "log_spectral_norm": 2.3443984782,
+                  "longname": "0",
+                  "matrix_rank": 64,
+                  "name": "0",
+                  "norm": 381.4729599273,
+                  "num_evals": 64,
+                  "num_pl_spikes": 46,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.0685844726,
+                  "spectral_norm": 221.0031573007,
+                  "stable_rank": 1.7260973309,
+                  "status": "success",
+                  "sv_max": 14.8661749385,
+                  "sv_min": 0.0561436515,
+                  "warning": "over-trained",
+                  "weak_rank_loss": 0,
+                  "xmax": 221.0031573007,
+                  "xmin": 0.0185703207
+                }
+              ],
+              "matrix": "transformer.wpe.weight",
+              "shape": [
+                64,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.0.attn.c_attn.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0785055939,
+                  "M": 128,
+                  "N": 384,
+                  "Q": 3.0,
+                  "alpha": 2.9672584211,
+                  "alpha_weighted": 5.7650382679,
+                  "entropy": 0.7254737673,
+                  "has_esd": true,
+                  "lambda_max": 87.6766168665,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 5.9037478675,
+                  "log_norm": 2.7149734354,
+                  "log_spectral_norm": 1.9428837836,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 518.7683063731,
+                  "num_evals": 128,
+                  "num_pl_spikes": 20,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.4398923559,
+                  "spectral_norm": 87.6766168665,
+                  "stable_rank": 5.9168376349,
+                  "status": "success",
+                  "sv_max": 9.3635792765,
+                  "sv_min": 0.2104982434,
+                  "warning": "",
+                  "weak_rank_loss": 0,
+                  "xmax": 87.6766168665,
+                  "xmin": 9.3924858888
+                }
+              ],
+              "matrix": "transformer.h.0.attn.c_attn.weight",
+              "shape": [
+                384,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.0.attn.c_proj.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.1124472428,
+                  "M": 128,
+                  "N": 128,
+                  "Q": 1.0,
+                  "alpha": 7.3550263837,
+                  "alpha_weighted": 5.1531085747,
+                  "entropy": 0.8293182931,
+                  "has_esd": true,
+                  "lambda_max": 5.019079531,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 5.5488580122,
+                  "log_norm": 2.0992438599,
+                  "log_spectral_norm": 0.7006240774,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 125.6735432891,
+                  "num_evals": 128,
+                  "num_pl_spikes": 11,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 1.9161125498,
+                  "spectral_norm": 5.019079531,
+                  "stable_rank": 25.0391615662,
+                  "status": "success",
+                  "sv_max": 2.2403302281,
+                  "sv_min": 0.0016431531,
+                  "warning": "under-trained",
+                  "weak_rank_loss": 0,
+                  "xmax": 5.019079531,
+                  "xmin": 3.1948060275
+                }
+              ],
+              "matrix": "transformer.h.0.attn.c_proj.weight",
+              "shape": [
+                128,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.0.mlp.c_fc.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0723380493,
+                  "M": 128,
+                  "N": 512,
+                  "Q": 4.0,
+                  "alpha": 4.3867093952,
+                  "alpha_weighted": 8.1445101216,
+                  "entropy": 0.8365596343,
+                  "has_esd": true,
+                  "lambda_max": 71.8841528376,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 8.1618326611,
+                  "log_norm": 2.837032333,
+                  "log_spectral_norm": 1.8566331589,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 687.119593804,
+                  "num_evals": 128,
+                  "num_pl_spikes": 16,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.8466773488,
+                  "spectral_norm": 71.8841528376,
+                  "stable_rank": 9.558707541,
+                  "status": "success",
+                  "sv_max": 8.4784522666,
+                  "sv_min": 0.2767161717,
+                  "warning": "",
+                  "weak_rank_loss": 0,
+                  "xmax": 71.8841528376,
+                  "xmin": 13.9952631077
+                }
+              ],
+              "matrix": "transformer.h.0.mlp.c_fc.weight",
+              "shape": [
+                512,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.0.mlp.c_proj.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.1127696224,
+                  "M": 128,
+                  "N": 512,
+                  "Q": 4.0,
+                  "alpha": 6.5591633114,
+                  "alpha_weighted": 9.035858914,
+                  "entropy": 0.8541370491,
+                  "has_esd": true,
+                  "lambda_max": 23.8557580338,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 9.2037314403,
+                  "log_norm": 2.639674046,
+                  "log_spectral_norm": 1.3775932211,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 436.1883339383,
+                  "num_evals": 128,
+                  "num_pl_spikes": 6,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 2.2695189183,
+                  "spectral_norm": 23.8557580338,
+                  "stable_rank": 18.2844046842,
+                  "status": "success",
+                  "sv_max": 4.8842356653,
+                  "sv_min": 0.1316811261,
+                  "warning": "under-trained",
+                  "weak_rank_loss": 0,
+                  "xmax": 23.8557580338,
+                  "xmin": 14.1066238045
+                }
+              ],
+              "matrix": "transformer.h.0.mlp.c_proj.weight",
+              "shape": [
+                128,
+                512
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.1.attn.c_attn.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0645008813,
+                  "M": 128,
+                  "N": 384,
+                  "Q": 3.0,
+                  "alpha": 3.0572878247,
+                  "alpha_weighted": 2.8915854985,
+                  "entropy": 0.8457993488,
+                  "has_esd": true,
+                  "lambda_max": 8.8267509832,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 3.1135713991,
+                  "log_norm": 1.9531690997,
+                  "log_spectral_norm": 0.9458008746,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 89.7778291289,
+                  "num_evals": 128,
+                  "num_pl_spikes": 18,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.4849073906,
+                  "spectral_norm": 8.8267509832,
+                  "stable_rank": 10.1711070471,
+                  "status": "success",
+                  "sv_max": 2.9709848507,
+                  "sv_min": 0.2000365484,
+                  "warning": "",
+                  "weak_rank_loss": 0,
+                  "xmax": 8.8267509832,
+                  "xmin": 1.5337107927
+                }
+              ],
+              "matrix": "transformer.h.1.attn.c_attn.weight",
+              "shape": [
+                384,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.1.attn.c_proj.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.1096508024,
+                  "M": 128,
+                  "N": 128,
+                  "Q": 1.0,
+                  "alpha": 2.6273053713,
+                  "alpha_weighted": 1.1459994207,
+                  "entropy": 0.7259809839,
+                  "has_esd": true,
+                  "lambda_max": 2.7301602012,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 1.5373281886,
+                  "log_norm": 1.3680023976,
+                  "log_spectral_norm": 0.4361881315,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 23.3347094433,
+                  "num_evals": 128,
+                  "num_pl_spikes": 16,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.4068263428,
+                  "spectral_norm": 2.7301602012,
+                  "stable_rank": 8.5470110631,
+                  "status": "success",
+                  "sv_max": 1.6523196426,
+                  "sv_min": 0.0001697095,
+                  "warning": "",
+                  "weak_rank_loss": 1,
+                  "xmax": 2.7301602012,
+                  "xmin": 0.4868690733
+                }
+              ],
+              "matrix": "transformer.h.1.attn.c_proj.weight",
+              "shape": [
+                128,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.1.mlp.c_fc.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0571948407,
+                  "M": 128,
+                  "N": 512,
+                  "Q": 4.0,
+                  "alpha": 3.8416106022,
+                  "alpha_weighted": 4.4100725264,
+                  "entropy": 0.8670612113,
+                  "has_esd": true,
+                  "lambda_max": 14.0596624686,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 4.4700743026,
+                  "log_norm": 2.1687986825,
+                  "log_spectral_norm": 1.1479748947,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 147.5022626985,
+                  "num_evals": 128,
+                  "num_pl_spikes": 15,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.7337007026,
+                  "spectral_norm": 14.0596624686,
+                  "stable_rank": 10.4911666996,
+                  "status": "success",
+                  "sv_max": 3.7496216434,
+                  "sv_min": 0.292388837,
+                  "warning": "",
+                  "weak_rank_loss": 0,
+                  "xmax": 14.0596624686,
+                  "xmin": 2.9642417761
+                }
+              ],
+              "matrix": "transformer.h.1.mlp.c_fc.weight",
+              "shape": [
+                512,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.1.mlp.c_proj.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.083334896,
+                  "M": 128,
+                  "N": 512,
+                  "Q": 4.0,
+                  "alpha": 1.4399789212,
+                  "alpha_weighted": 1.1196012458,
+                  "entropy": 0.7862752297,
+                  "has_esd": true,
+                  "lambda_max": 5.9911783253,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 2.0873230679,
+                  "log_norm": 1.9277073436,
+                  "log_spectral_norm": 0.7775122464,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 84.6656688548,
+                  "num_evals": 128,
+                  "num_pl_spikes": 121,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.0399980837,
+                  "spectral_norm": 5.9911783253,
+                  "stable_rank": 14.1317223855,
+                  "status": "success",
+                  "sv_max": 2.4476883636,
+                  "sv_min": 0.1167954992,
+                  "warning": "over-trained",
+                  "weak_rank_loss": 0,
+                  "xmax": 5.9911783253,
+                  "xmin": 0.0196499139
+                }
+              ],
+              "matrix": "transformer.h.1.mlp.c_proj.weight",
+              "shape": [
+                128,
+                512
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.2.attn.c_attn.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0801417735,
+                  "M": 128,
+                  "N": 384,
+                  "Q": 3.0,
+                  "alpha": 2.9397856128,
+                  "alpha_weighted": 2.3654797002,
+                  "entropy": 0.8540444466,
+                  "has_esd": true,
+                  "lambda_max": 6.3773992637,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 2.6831443409,
+                  "log_norm": 1.8585586824,
+                  "log_spectral_norm": 0.8046436073,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 72.2035718726,
+                  "num_evals": 128,
+                  "num_pl_spikes": 16,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.4849464032,
+                  "spectral_norm": 6.3773992637,
+                  "stable_rank": 11.3217894767,
+                  "status": "success",
+                  "sv_max": 2.5253513149,
+                  "sv_min": 0.2078369551,
+                  "warning": "",
+                  "weak_rank_loss": 0,
+                  "xmax": 6.3773992637,
+                  "xmin": 1.2547416912
+                }
+              ],
+              "matrix": "transformer.h.2.attn.c_attn.weight",
+              "shape": [
+                384,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.2.attn.c_proj.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.1111980356,
+                  "M": 128,
+                  "N": 128,
+                  "Q": 1.0,
+                  "alpha": 3.0864647026,
+                  "alpha_weighted": 0.8665509076,
+                  "entropy": 0.7215254617,
+                  "has_esd": true,
+                  "lambda_max": 1.9087911168,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 1.2390558568,
+                  "log_norm": 1.2302228794,
+                  "log_spectral_norm": 0.2807584052,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 16.9911541265,
+                  "num_evals": 128,
+                  "num_pl_spikes": 11,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.6290927779,
+                  "spectral_norm": 1.9087911168,
+                  "stable_rank": 8.9015261948,
+                  "status": "success",
+                  "sv_max": 1.3815900683,
+                  "sv_min": 0.0008927177,
+                  "warning": "",
+                  "weak_rank_loss": 1,
+                  "xmax": 1.9087911168,
+                  "xmin": 0.5280107487
+                }
+              ],
+              "matrix": "transformer.h.2.attn.c_proj.weight",
+              "shape": [
+                128,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.2.mlp.c_fc.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0734537139,
+                  "M": 128,
+                  "N": 512,
+                  "Q": 4.0,
+                  "alpha": 3.5709630497,
+                  "alpha_weighted": 3.9425939332,
+                  "entropy": 0.8651532117,
+                  "has_esd": true,
+                  "lambda_max": 12.7077953599,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 4.0695762644,
+                  "log_norm": 2.1532745306,
+                  "log_spectral_norm": 1.1040702125,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 142.3228168185,
+                  "num_evals": 128,
+                  "num_pl_spikes": 15,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.663819805,
+                  "spectral_norm": 12.7077953599,
+                  "stable_rank": 11.1996465782,
+                  "status": "success",
+                  "sv_max": 3.5647994838,
+                  "sv_min": 0.310339139,
+                  "warning": "",
+                  "weak_rank_loss": 0,
+                  "xmax": 12.7077953599,
+                  "xmin": 2.8192066666
+                }
+              ],
+              "matrix": "transformer.h.2.mlp.c_fc.weight",
+              "shape": [
+                512,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.2.mlp.c_proj.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0592348338,
+                  "M": 128,
+                  "N": 512,
+                  "Q": 4.0,
+                  "alpha": 1.4561168971,
+                  "alpha_weighted": 1.3204734387,
+                  "entropy": 0.7341377632,
+                  "has_esd": true,
+                  "lambda_max": 8.0694839684,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 2.1045262332,
+                  "log_norm": 1.895774691,
+                  "log_spectral_norm": 0.9068457631,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 78.6637581543,
+                  "num_evals": 128,
+                  "num_pl_spikes": 122,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.0412948836,
+                  "spectral_norm": 8.0694839684,
+                  "stable_rank": 9.74830094,
+                  "status": "success",
+                  "sv_max": 2.8406837149,
+                  "sv_min": 0.1055917514,
+                  "warning": "over-trained",
+                  "weak_rank_loss": 0,
+                  "xmax": 8.0694839684,
+                  "xmin": 0.0143450577
+                }
+              ],
+              "matrix": "transformer.h.2.mlp.c_proj.weight",
+              "shape": [
+                128,
+                512
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.3.attn.c_attn.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0554219093,
+                  "M": 128,
+                  "N": 384,
+                  "Q": 3.0,
+                  "alpha": 2.0126789979,
+                  "alpha_weighted": 1.5217772031,
+                  "entropy": 0.8400807265,
+                  "has_esd": true,
+                  "lambda_max": 5.7028944804,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 2.100756219,
+                  "log_norm": 1.8009774454,
+                  "log_spectral_norm": 0.756095336,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 63.2379008659,
+                  "num_evals": 128,
+                  "num_pl_spikes": 60,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.1307362965,
+                  "spectral_norm": 5.7028944804,
+                  "stable_rank": 11.0887376723,
+                  "status": "success",
+                  "sv_max": 2.3880733825,
+                  "sv_min": 0.2041887488,
+                  "warning": "",
+                  "weak_rank_loss": 0,
+                  "xmax": 5.7028944804,
+                  "xmin": 0.2267780153
+                }
+              ],
+              "matrix": "transformer.h.3.attn.c_attn.weight",
+              "shape": [
+                384,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.3.attn.c_proj.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0869350976,
+                  "M": 128,
+                  "N": 128,
+                  "Q": 1.0,
+                  "alpha": 1.4109727831,
+                  "alpha_weighted": 1.3003756321,
+                  "entropy": 0.5568068063,
+                  "has_esd": true,
+                  "lambda_max": 8.3486524592,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 1.452838994,
+                  "log_norm": 1.3013277976,
+                  "log_spectral_norm": 0.9216163825,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 20.0137189883,
+                  "num_evals": 128,
+                  "num_pl_spikes": 88,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.0438098459,
+                  "spectral_norm": 8.3486524592,
+                  "stable_rank": 2.3972394451,
+                  "status": "success",
+                  "sv_max": 2.8894034781,
+                  "sv_min": 0.0008132961,
+                  "warning": "over-trained",
+                  "weak_rank_loss": 1,
+                  "xmax": 8.3486524592,
+                  "xmin": 0.0032265717
+                }
+              ],
+              "matrix": "transformer.h.3.attn.c_proj.weight",
+              "shape": [
+                128,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.3.mlp.c_fc.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0696682216,
+                  "M": 128,
+                  "N": 512,
+                  "Q": 4.0,
+                  "alpha": 1.8876505629,
+                  "alpha_weighted": 1.6722136244,
+                  "entropy": 0.8644991076,
+                  "has_esd": true,
+                  "lambda_max": 7.68900828,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 2.2487765,
+                  "log_norm": 1.9483101216,
+                  "log_spectral_norm": 0.8858703286,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 88.7789739804,
+                  "num_evals": 128,
+                  "num_pl_spikes": 95,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.0910710262,
+                  "spectral_norm": 7.68900828,
+                  "stable_rank": 11.5462190633,
+                  "status": "success",
+                  "sv_max": 2.7729061073,
+                  "sv_min": 0.2732766002,
+                  "warning": "over-trained",
+                  "weak_rank_loss": 0,
+                  "xmax": 7.68900828,
+                  "xmin": 0.1802460428
+                }
+              ],
+              "matrix": "transformer.h.3.mlp.c_fc.weight",
+              "shape": [
+                512,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.3.mlp.c_proj.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0544927191,
+                  "M": 128,
+                  "N": 512,
+                  "Q": 4.0,
+                  "alpha": 1.5253652137,
+                  "alpha_weighted": 1.6683539325,
+                  "entropy": 0.6674045392,
+                  "has_esd": true,
+                  "lambda_max": 12.4091103005,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 2.054497219,
+                  "log_norm": 1.7608452054,
+                  "log_spectral_norm": 1.0937406449,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 57.6560924506,
+                  "num_evals": 128,
+                  "num_pl_spikes": 122,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.0475643316,
+                  "spectral_norm": 12.4091103005,
+                  "stable_rank": 4.6462712519,
+                  "status": "success",
+                  "sv_max": 3.5226567106,
+                  "sv_min": 0.1004299762,
+                  "warning": "over-trained",
+                  "weak_rank_loss": 0,
+                  "xmax": 12.4091103005,
+                  "xmin": 0.0130821609
+                }
+              ],
+              "matrix": "transformer.h.3.mlp.c_proj.weight",
+              "shape": [
+                128,
+                512
+              ]
+            }
+          ],
+          "mean_alpha": 3.0411631694055554,
+          "mean_successful_fits": 3.0411631694055554,
+          "method": "Unmodified WW0.7.7 analyze per matrix; packed QKV; tied output/token matrix once; LayerNorm vectors ineligible.",
+          "successful_fits": 18,
+          "unique_matrices": 18
+        },
+        "metrics": {
+          "test": {
+            "evaluated_targets": 55769,
+            "loss_nats_per_character": 1.6982532738313998,
+            "next_character_accuracy": 0.5118614283921175,
+            "perplexity": 5.464394250362464
+          },
+          "train": {
+            "evaluated_targets": 1003853,
+            "loss_nats_per_character": 1.3628625046016476,
+            "next_character_accuracy": 0.57436796024916,
+            "perplexity": 3.907362150865042
+          },
+          "validation": {
+            "evaluated_targets": 55769,
+            "loss_nats_per_character": 1.5262910153696563,
+            "next_character_accuracy": 0.5424339686922842,
+            "perplexity": 4.601079801339333
+          }
+        },
+        "step": 20000
+      },
+      "history_sha256": "a51a26c9a0dc75d36b1b42f81eb4ad38749afeb3e68018e741a69d49d882ade3",
+      "identity": {
+        "arm": "sgdm",
+        "design_sha256": "20a53764a5736ec0b291f4f1473e331d4ab7f6941f5387d87723997cd3e00509",
+        "seed": 1341
+      },
+      "validation_selected_step": 20000
+    },
+    "1342": {
+      "archive_sha256": "f4e3714a41e2ae66f1ea5801e0954e0657606d34df3872a11fe5d90cc49d822b",
+      "endpoint": {
+        "alpha": {
+          "analysis_seconds": 0.11562563699999373,
+          "below_two": 9,
+          "matrices": [
+            {
+              "aliases": [
+                "transformer.wte.weight",
+                "lm_head.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0749385372,
+                  "M": 65,
+                  "N": 128,
+                  "Q": 1.9692307692,
+                  "alpha": 3.1747937577,
+                  "alpha_weighted": 6.0641946513,
+                  "entropy": 0.8593900935,
+                  "has_esd": true,
+                  "lambda_max": 81.3030137578,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 6.2775752153,
+                  "log_norm": 2.8541012796,
+                  "log_spectral_norm": 1.9101066444,
+                  "longname": "0",
+                  "matrix_rank": 65,
+                  "name": "0",
+                  "norm": 714.6629695393,
+                  "num_evals": 65,
+                  "num_pl_spikes": 17,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.5274649634,
+                  "spectral_norm": 81.3030137578,
+                  "stable_rank": 8.7901165837,
+                  "status": "success",
+                  "sv_max": 9.0168183833,
+                  "sv_min": 0.283113457,
+                  "warning": "",
+                  "weak_rank_loss": 0,
+                  "xmax": 81.3030137578,
+                  "xmin": 15.770886098
+                }
+              ],
+              "matrix": "transformer.wte.weight",
+              "shape": [
+                65,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.wpe.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0457306507,
+                  "M": 64,
+                  "N": 128,
+                  "Q": 2.0,
+                  "alpha": 1.4500673425,
+                  "alpha_weighted": 3.4134504057,
+                  "entropy": 0.2751224874,
+                  "has_esd": true,
+                  "lambda_max": 225.9406642319,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 3.5702210135,
+                  "log_norm": 2.5878812899,
+                  "log_spectral_norm": 2.3539944012,
+                  "longname": "0",
+                  "matrix_rank": 64,
+                  "name": "0",
+                  "norm": 387.1518063049,
+                  "num_evals": 64,
+                  "num_pl_spikes": 38,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.0730105639,
+                  "spectral_norm": 225.9406642319,
+                  "stable_rank": 1.7135109681,
+                  "status": "success",
+                  "sv_max": 15.0313227705,
+                  "sv_min": 0.0552604674,
+                  "warning": "over-trained",
+                  "weak_rank_loss": 0,
+                  "xmax": 225.9406642319,
+                  "xmin": 0.0304600668
+                }
+              ],
+              "matrix": "transformer.wpe.weight",
+              "shape": [
+                64,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.0.attn.c_attn.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0792654335,
+                  "M": 128,
+                  "N": 384,
+                  "Q": 3.0,
+                  "alpha": 1.3992712081,
+                  "alpha_weighted": 2.7011411977,
+                  "entropy": 0.7239131862,
+                  "has_esd": true,
+                  "lambda_max": 85.1905584805,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 3.2104213112,
+                  "log_norm": 2.6922949348,
+                  "log_spectral_norm": 1.9303914653,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 492.3737993502,
+                  "num_evals": 128,
+                  "num_pl_spikes": 124,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.035855613,
+                  "spectral_norm": 85.1905584805,
+                  "stable_rank": 5.7796756839,
+                  "status": "success",
+                  "sv_max": 9.2298731562,
+                  "sv_min": 0.1988226486,
+                  "warning": "over-trained",
+                  "weak_rank_loss": 0,
+                  "xmax": 85.1905584805,
+                  "xmin": 0.0577779328
+                }
+              ],
+              "matrix": "transformer.h.0.attn.c_attn.weight",
+              "shape": [
+                384,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.0.attn.c_proj.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.1231062592,
+                  "M": 128,
+                  "N": 128,
+                  "Q": 1.0,
+                  "alpha": 7.7629186755,
+                  "alpha_weighted": 5.3798694279,
+                  "entropy": 0.8162541061,
+                  "has_esd": true,
+                  "lambda_max": 4.931982023,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 5.7496606835,
+                  "log_norm": 2.0744004664,
+                  "log_spectral_norm": 0.6930214849,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 118.6862659177,
+                  "num_evals": 128,
+                  "num_pl_spikes": 12,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 1.9522864589,
+                  "spectral_norm": 4.931982023,
+                  "stable_rank": 24.0646185175,
+                  "status": "success",
+                  "sv_max": 2.2208066154,
+                  "sv_min": 0.0005954959,
+                  "warning": "under-trained",
+                  "weak_rank_loss": 1,
+                  "xmax": 4.931982023,
+                  "xmin": 3.1635541999
+                }
+              ],
+              "matrix": "transformer.h.0.attn.c_proj.weight",
+              "shape": [
+                128,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.0.mlp.c_fc.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0698951855,
+                  "M": 128,
+                  "N": 512,
+                  "Q": 4.0,
+                  "alpha": 4.5322649075,
+                  "alpha_weighted": 8.5144807645,
+                  "entropy": 0.828001934,
+                  "has_esd": true,
+                  "lambda_max": 75.6200652142,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 8.5265390411,
+                  "log_norm": 2.8389249821,
+                  "log_spectral_norm": 1.8786370476,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 690.1205854961,
+                  "num_evals": 128,
+                  "num_pl_spikes": 17,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.8567000771,
+                  "spectral_norm": 75.6200652142,
+                  "stable_rank": 9.1261569736,
+                  "status": "success",
+                  "sv_max": 8.6959798306,
+                  "sv_min": 0.2828320818,
+                  "warning": "",
+                  "weak_rank_loss": 0,
+                  "xmax": 75.6200652142,
+                  "xmin": 14.1370038607
+                }
+              ],
+              "matrix": "transformer.h.0.mlp.c_fc.weight",
+              "shape": [
+                512,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.0.mlp.c_proj.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0910260659,
+                  "M": 128,
+                  "N": 512,
+                  "Q": 4.0,
+                  "alpha": 4.872847542,
+                  "alpha_weighted": 7.1095776262,
+                  "entropy": 0.8574167607,
+                  "has_esd": true,
+                  "lambda_max": 28.7752495144,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 7.2659007748,
+                  "log_norm": 2.6552444344,
+                  "log_spectral_norm": 1.4590190981,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 452.1103345078,
+                  "num_evals": 128,
+                  "num_pl_spikes": 12,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 1.1179947855,
+                  "spectral_norm": 28.7752495144,
+                  "stable_rank": 15.7117780779,
+                  "status": "success",
+                  "sv_max": 5.36425666,
+                  "sv_min": 0.1430244781,
+                  "warning": "",
+                  "weak_rank_loss": 0,
+                  "xmax": 28.7752495144,
+                  "xmin": 11.1055945357
+                }
+              ],
+              "matrix": "transformer.h.0.mlp.c_proj.weight",
+              "shape": [
+                128,
+                512
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.1.attn.c_attn.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0620249591,
+                  "M": 128,
+                  "N": 384,
+                  "Q": 3.0,
+                  "alpha": 3.2840829502,
+                  "alpha_weighted": 2.8269822062,
+                  "entropy": 0.858646507,
+                  "has_esd": true,
+                  "lambda_max": 7.257938384,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 3.0522460514,
+                  "log_norm": 1.9203888065,
+                  "log_spectral_norm": 0.860813277,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 83.2508749435,
+                  "num_evals": 128,
+                  "num_pl_spikes": 14,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.6104468459,
+                  "spectral_norm": 7.257938384,
+                  "stable_rank": 11.4703198813,
+                  "status": "success",
+                  "sv_max": 2.6940561212,
+                  "sv_min": 0.2105307777,
+                  "warning": "",
+                  "weak_rank_loss": 0,
+                  "xmax": 7.257938384,
+                  "xmin": 1.6502472401
+                }
+              ],
+              "matrix": "transformer.h.1.attn.c_attn.weight",
+              "shape": [
+                384,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.1.attn.c_proj.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.1282995783,
+                  "M": 128,
+                  "N": 128,
+                  "Q": 1.0,
+                  "alpha": 2.1916612683,
+                  "alpha_weighted": 0.698365351,
+                  "entropy": 0.7440091722,
+                  "has_esd": true,
+                  "lambda_max": 2.0827952204,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 1.2775635493,
+                  "log_norm": 1.3306885769,
+                  "log_spectral_norm": 0.3186465724,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 21.4135453199,
+                  "num_evals": 128,
+                  "num_pl_spikes": 23,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.2484785511,
+                  "spectral_norm": 2.0827952204,
+                  "stable_rank": 10.2811573169,
+                  "status": "success",
+                  "sv_max": 1.4431892532,
+                  "sv_min": 0.0003939706,
+                  "warning": "",
+                  "weak_rank_loss": 2,
+                  "xmax": 2.0827952204,
+                  "xmin": 0.2744057795
+                }
+              ],
+              "matrix": "transformer.h.1.attn.c_proj.weight",
+              "shape": [
+                128,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.1.mlp.c_fc.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.1011071576,
+                  "M": 128,
+                  "N": 512,
+                  "Q": 4.0,
+                  "alpha": 4.4734931457,
+                  "alpha_weighted": 4.9383473565,
+                  "entropy": 0.8702628862,
+                  "has_esd": true,
+                  "lambda_max": 12.7031967988,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 4.9638987903,
+                  "log_norm": 2.117607913,
+                  "log_spectral_norm": 1.1039130263,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 131.1015761526,
+                  "num_evals": 128,
+                  "num_pl_spikes": 9,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 1.1578310486,
+                  "spectral_norm": 12.7031967988,
+                  "stable_rank": 10.3203609476,
+                  "status": "success",
+                  "sv_max": 3.5641544297,
+                  "sv_min": 0.2953509828,
+                  "warning": "",
+                  "weak_rank_loss": 0,
+                  "xmax": 12.7031967988,
+                  "xmin": 3.374218497
+                }
+              ],
+              "matrix": "transformer.h.1.mlp.c_fc.weight",
+              "shape": [
+                512,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.1.mlp.c_proj.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0941719436,
+                  "M": 128,
+                  "N": 512,
+                  "Q": 4.0,
+                  "alpha": 1.4327761021,
+                  "alpha_weighted": 1.0297564237,
+                  "entropy": 0.7945063059,
+                  "has_esd": true,
+                  "lambda_max": 5.2325589018,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 1.9830069775,
+                  "log_norm": 1.861530924,
+                  "log_spectral_norm": 0.7187141258,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 72.6994163172,
+                  "num_evals": 128,
+                  "num_pl_spikes": 125,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.0387086713,
+                  "spectral_norm": 5.2325589018,
+                  "stable_rank": 13.8936642054,
+                  "status": "success",
+                  "sv_max": 2.2874787216,
+                  "sv_min": 0.1175498431,
+                  "warning": "over-trained",
+                  "weak_rank_loss": 0,
+                  "xmax": 5.2325589018,
+                  "xmin": 0.0165062499
+                }
+              ],
+              "matrix": "transformer.h.1.mlp.c_proj.weight",
+              "shape": [
+                128,
+                512
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.2.attn.c_attn.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0710951279,
+                  "M": 128,
+                  "N": 384,
+                  "Q": 3.0,
+                  "alpha": 1.7987255035,
+                  "alpha_weighted": 1.3779342872,
+                  "entropy": 0.8512969745,
+                  "has_esd": true,
+                  "lambda_max": 5.8352767881,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 2.072508515,
+                  "log_norm": 1.8683036064,
+                  "log_spectral_norm": 0.766061461,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 73.8420264279,
+                  "num_evals": 128,
+                  "num_pl_spikes": 90,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.0841930605,
+                  "spectral_norm": 5.8352767881,
+                  "stable_rank": 12.6544171098,
+                  "status": "success",
+                  "sv_max": 2.4156317576,
+                  "sv_min": 0.2080803519,
+                  "warning": "over-trained",
+                  "weak_rank_loss": 0,
+                  "xmax": 5.8352767881,
+                  "xmin": 0.1337069722
+                }
+              ],
+              "matrix": "transformer.h.2.attn.c_attn.weight",
+              "shape": [
+                384,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.2.attn.c_proj.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.120942394,
+                  "M": 128,
+                  "N": 128,
+                  "Q": 1.0,
+                  "alpha": 1.3765389332,
+                  "alpha_weighted": 0.2593329451,
+                  "entropy": 0.7259475649,
+                  "has_esd": true,
+                  "lambda_max": 1.5431030232,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 1.0828042754,
+                  "log_norm": 1.1819747276,
+                  "log_spectral_norm": 0.1883949221,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 15.2045904875,
+                  "num_evals": 128,
+                  "num_pl_spikes": 91,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.0394720054,
+                  "spectral_norm": 1.5431030232,
+                  "stable_rank": 9.8532568851,
+                  "status": "success",
+                  "sv_max": 1.2422169791,
+                  "sv_min": 0.0004724698,
+                  "warning": "over-trained",
+                  "weak_rank_loss": 1,
+                  "xmax": 1.5431030232,
+                  "xmin": 0.0029780831
+                }
+              ],
+              "matrix": "transformer.h.2.attn.c_proj.weight",
+              "shape": [
+                128,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.2.mlp.c_fc.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0788116715,
+                  "M": 128,
+                  "N": 512,
+                  "Q": 4.0,
+                  "alpha": 3.4048154854,
+                  "alpha_weighted": 4.1583212775,
+                  "entropy": 0.8640471428,
+                  "has_esd": true,
+                  "lambda_max": 16.6458474711,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 4.2606607053,
+                  "log_norm": 2.2291082293,
+                  "log_spectral_norm": 1.2213059108,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 169.476009421,
+                  "num_evals": 128,
+                  "num_pl_spikes": 17,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.5832534269,
+                  "spectral_norm": 16.6458474711,
+                  "stable_rank": 10.181278527,
+                  "status": "success",
+                  "sv_max": 4.0799322876,
+                  "sv_min": 0.2952111739,
+                  "warning": "",
+                  "weak_rank_loss": 0,
+                  "xmax": 16.6458474711,
+                  "xmin": 2.9858676308
+                }
+              ],
+              "matrix": "transformer.h.2.mlp.c_fc.weight",
+              "shape": [
+                512,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.2.mlp.c_proj.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0652572213,
+                  "M": 128,
+                  "N": 512,
+                  "Q": 4.0,
+                  "alpha": 1.4282500763,
+                  "alpha_weighted": 1.5014640289,
+                  "entropy": 0.7263745244,
+                  "has_esd": true,
+                  "lambda_max": 11.2528180805,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 2.2486475557,
+                  "log_norm": 2.0026932551,
+                  "log_spectral_norm": 1.0512612979,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 100.6220717759,
+                  "num_evals": 128,
+                  "num_pl_spikes": 125,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.0383038513,
+                  "spectral_norm": 11.2528180805,
+                  "stable_rank": 8.9419442362,
+                  "status": "success",
+                  "sv_max": 3.3545220346,
+                  "sv_min": 0.1036368495,
+                  "warning": "over-trained",
+                  "weak_rank_loss": 0,
+                  "xmax": 11.2528180805,
+                  "xmin": 0.0134359765
+                }
+              ],
+              "matrix": "transformer.h.2.mlp.c_proj.weight",
+              "shape": [
+                128,
+                512
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.3.attn.c_attn.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0656048629,
+                  "M": 128,
+                  "N": 384,
+                  "Q": 3.0,
+                  "alpha": 1.8955563867,
+                  "alpha_weighted": 1.4334468275,
+                  "entropy": 0.8421148686,
+                  "has_esd": true,
+                  "lambda_max": 5.7044567301,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 2.0389753837,
+                  "log_norm": 1.8027833761,
+                  "log_spectral_norm": 0.7562142902,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 63.5014111023,
+                  "num_evals": 128,
+                  "num_pl_spikes": 87,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.0960137228,
+                  "spectral_norm": 5.7044567301,
+                  "stable_rank": 11.1318946057,
+                  "status": "success",
+                  "sv_max": 2.3884004543,
+                  "sv_min": 0.2020476133,
+                  "warning": "over-trained",
+                  "weak_rank_loss": 0,
+                  "xmax": 5.7044567301,
+                  "xmin": 0.1357052443
+                }
+              ],
+              "matrix": "transformer.h.3.attn.c_attn.weight",
+              "shape": [
+                384,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.3.attn.c_proj.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0865845895,
+                  "M": 128,
+                  "N": 128,
+                  "Q": 1.0,
+                  "alpha": 2.3223185909,
+                  "alpha_weighted": 2.266379536,
+                  "entropy": 0.5258677013,
+                  "has_esd": true,
+                  "lambda_max": 9.4604634328,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 2.2779546543,
+                  "log_norm": 1.3101923553,
+                  "log_spectral_norm": 0.9759124114,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 20.4264246014,
+                  "num_evals": 128,
+                  "num_pl_spikes": 12,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.3817204972,
+                  "spectral_norm": 9.4604634328,
+                  "stable_rank": 2.159135728,
+                  "status": "success",
+                  "sv_max": 3.0757866364,
+                  "sv_min": 0.0005896815,
+                  "warning": "",
+                  "weak_rank_loss": 1,
+                  "xmax": 9.4604634328,
+                  "xmin": 0.3477505169
+                }
+              ],
+              "matrix": "transformer.h.3.attn.c_proj.weight",
+              "shape": [
+                128,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.3.mlp.c_fc.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.061995883,
+                  "M": 128,
+                  "N": 512,
+                  "Q": 4.0,
+                  "alpha": 1.9920616271,
+                  "alpha_weighted": 1.5338643638,
+                  "entropy": 0.8750939024,
+                  "has_esd": true,
+                  "lambda_max": 5.8882794043,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 2.1680134222,
+                  "log_norm": 1.8989638588,
+                  "log_spectral_norm": 0.7699884095,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 79.2435382789,
+                  "num_evals": 128,
+                  "num_pl_spikes": 84,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.1082427976,
+                  "spectral_norm": 5.8882794043,
+                  "stable_rank": 13.457842748,
+                  "status": "success",
+                  "sv_max": 2.4265777144,
+                  "sv_min": 0.2707080541,
+                  "warning": "over-trained",
+                  "weak_rank_loss": 0,
+                  "xmax": 5.8882794043,
+                  "xmin": 0.2135455688
+                }
+              ],
+              "matrix": "transformer.h.3.mlp.c_fc.weight",
+              "shape": [
+                512,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.3.mlp.c_proj.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0544087502,
+                  "M": 128,
+                  "N": 512,
+                  "Q": 4.0,
+                  "alpha": 1.5419868657,
+                  "alpha_weighted": 1.5239431414,
+                  "entropy": 0.7005148444,
+                  "has_esd": true,
+                  "lambda_max": 9.7341580398,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 1.8708440449,
+                  "log_norm": 1.6594201375,
+                  "log_spectral_norm": 0.988298393,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 45.6478300614,
+                  "num_evals": 128,
+                  "num_pl_spikes": 119,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.0496838545,
+                  "spectral_norm": 9.7341580398,
+                  "stable_rank": 4.6894482167,
+                  "status": "success",
+                  "sv_max": 3.1199612241,
+                  "sv_min": 0.0984136773,
+                  "warning": "over-trained",
+                  "weak_rank_loss": 0,
+                  "xmax": 9.7341580398,
+                  "xmin": 0.0138136867
+                }
+              ],
+              "matrix": "transformer.h.3.mlp.c_proj.weight",
+              "shape": [
+                128,
+                512
+              ]
+            }
+          ],
+          "mean_alpha": 2.796357242688889,
+          "mean_successful_fits": 2.796357242688889,
+          "method": "Unmodified WW0.7.7 analyze per matrix; packed QKV; tied output/token matrix once; LayerNorm vectors ineligible.",
+          "successful_fits": 18,
+          "unique_matrices": 18
+        },
+        "metrics": {
+          "test": {
+            "evaluated_targets": 55769,
+            "loss_nats_per_character": 1.682874780774371,
+            "next_character_accuracy": 0.5115745306532303,
+            "perplexity": 5.381002960988017
+          },
+          "train": {
+            "evaluated_targets": 1003853,
+            "loss_nats_per_character": 1.3674239631595273,
+            "next_character_accuracy": 0.5740631347418397,
+            "perplexity": 3.925226133320161
+          },
+          "validation": {
+            "evaluated_targets": 55769,
+            "loss_nats_per_character": 1.532727404908659,
+            "next_character_accuracy": 0.5413043088454159,
+            "perplexity": 4.630789652763209
+          }
+        },
+        "step": 20000
+      },
+      "history_sha256": "82df85dac0b4b30768a95c8ac44645e33fd25dddaeea253ad1b80d137b4fabed",
+      "identity": {
+        "arm": "sgdm",
+        "design_sha256": "20a53764a5736ec0b291f4f1473e331d4ab7f6941f5387d87723997cd3e00509",
+        "seed": 1342
+      },
+      "validation_selected_step": 20000
+    },
+    "1343": {
+      "archive_sha256": "dc661da087aa8ee40be14fb9bb51e0e872a10c9aa85f79976eadc35008193544",
+      "endpoint": {
+        "alpha": {
+          "analysis_seconds": 0.07620224900006178,
+          "below_two": 8,
+          "matrices": [
+            {
+              "aliases": [
+                "transformer.wte.weight",
+                "lm_head.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0753543303,
+                  "M": 65,
+                  "N": 128,
+                  "Q": 1.9692307692,
+                  "alpha": 3.1028507355,
+                  "alpha_weighted": 5.9450358703,
+                  "entropy": 0.8608786449,
+                  "has_esd": true,
+                  "lambda_max": 82.412212912,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 6.1503788523,
+                  "log_norm": 2.8484259363,
+                  "log_spectral_norm": 1.9159915759,
+                  "longname": "0",
+                  "matrix_rank": 65,
+                  "name": "0",
+                  "norm": 705.3845389075,
+                  "num_evals": 65,
+                  "num_pl_spikes": 15,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.5429537252,
+                  "spectral_norm": 82.412212912,
+                  "stable_rank": 8.5592233722,
+                  "status": "success",
+                  "sv_max": 9.0781172559,
+                  "sv_min": 0.2001656272,
+                  "warning": "",
+                  "weak_rank_loss": 0,
+                  "xmax": 82.412212912,
+                  "xmin": 16.1080049569
+                }
+              ],
+              "matrix": "transformer.wte.weight",
+              "shape": [
+                65,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.wpe.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0402697081,
+                  "M": 64,
+                  "N": 128,
+                  "Q": 2.0,
+                  "alpha": 1.4188933572,
+                  "alpha_weighted": 3.3038367595,
+                  "entropy": 0.2943204816,
+                  "has_esd": true,
+                  "lambda_max": 213.0395493029,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 3.4855736174,
+                  "log_norm": 2.5866584912,
+                  "log_spectral_norm": 2.3284602347,
+                  "longname": "0",
+                  "matrix_rank": 64,
+                  "name": "0",
+                  "norm": 386.0632756444,
+                  "num_evals": 64,
+                  "num_pl_spikes": 45,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.0624449348,
+                  "spectral_norm": 213.0395493029,
+                  "stable_rank": 1.8121671629,
+                  "status": "success",
+                  "sv_max": 14.5958743932,
+                  "sv_min": 0.0533778915,
+                  "warning": "over-trained",
+                  "weak_rank_loss": 0,
+                  "xmax": 213.0395493029,
+                  "xmin": 0.0175836506
+                }
+              ],
+              "matrix": "transformer.wpe.weight",
+              "shape": [
+                64,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.0.attn.c_attn.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.078152805,
+                  "M": 128,
+                  "N": 384,
+                  "Q": 3.0,
+                  "alpha": 2.9918743631,
+                  "alpha_weighted": 5.7207705453,
+                  "entropy": 0.7297982215,
+                  "has_esd": true,
+                  "lambda_max": 81.6775180039,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 5.8652129773,
+                  "log_norm": 2.6909072872,
+                  "log_spectral_norm": 1.912102532,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 490.8030887928,
+                  "num_evals": 128,
+                  "num_pl_spikes": 19,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.4569673188,
+                  "spectral_norm": 81.6775180039,
+                  "stable_rank": 6.0090352987,
+                  "status": "success",
+                  "sv_max": 9.0375615076,
+                  "sv_min": 0.2152570753,
+                  "warning": "",
+                  "weak_rank_loss": 0,
+                  "xmax": 81.6775180039,
+                  "xmin": 9.0049858686
+                }
+              ],
+              "matrix": "transformer.h.0.attn.c_attn.weight",
+              "shape": [
+                384,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.0.attn.c_proj.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.1174968405,
+                  "M": 128,
+                  "N": 128,
+                  "Q": 1.0,
+                  "alpha": 7.4074967028,
+                  "alpha_weighted": 5.1967924633,
+                  "entropy": 0.8140558682,
+                  "has_esd": true,
+                  "lambda_max": 5.0298904387,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 5.6405495486,
+                  "log_norm": 2.0831652479,
+                  "log_spectral_norm": 0.7015585253,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 121.1058850463,
+                  "num_evals": 128,
+                  "num_pl_spikes": 11,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 1.9319329463,
+                  "spectral_norm": 5.0298904387,
+                  "stable_rank": 24.0772411492,
+                  "status": "success",
+                  "sv_max": 2.2427417236,
+                  "sv_min": 4.51472e-05,
+                  "warning": "under-trained",
+                  "weak_rank_loss": 1,
+                  "xmax": 5.0298904387,
+                  "xmin": 3.3112093886
+                }
+              ],
+              "matrix": "transformer.h.0.attn.c_proj.weight",
+              "shape": [
+                128,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.0.mlp.c_fc.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.080472907,
+                  "M": 128,
+                  "N": 512,
+                  "Q": 4.0,
+                  "alpha": 4.4735579153,
+                  "alpha_weighted": 8.4352682701,
+                  "entropy": 0.8275471413,
+                  "has_esd": true,
+                  "lambda_max": 76.8393682969,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 8.4496189256,
+                  "log_norm": 2.8495250534,
+                  "log_spectral_norm": 1.8855837858,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 707.1719945804,
+                  "num_evals": 128,
+                  "num_pl_spikes": 16,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.8683894788,
+                  "spectral_norm": 76.8393682969,
+                  "stable_rank": 9.203251019,
+                  "status": "success",
+                  "sv_max": 8.7658067682,
+                  "sv_min": 0.2713977073,
+                  "warning": "",
+                  "weak_rank_loss": 0,
+                  "xmax": 76.8393682969,
+                  "xmin": 14.6977151734
+                }
+              ],
+              "matrix": "transformer.h.0.mlp.c_fc.weight",
+              "shape": [
+                512,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.0.mlp.c_proj.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.1152435562,
+                  "M": 128,
+                  "N": 512,
+                  "Q": 4.0,
+                  "alpha": 5.2026897538,
+                  "alpha_weighted": 7.5938322089,
+                  "entropy": 0.850712934,
+                  "has_esd": true,
+                  "lambda_max": 28.8135889314,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 7.7338206921,
+                  "log_norm": 2.6569909536,
+                  "log_spectral_norm": 1.459597356,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 453.9321610947,
+                  "num_evals": 128,
+                  "num_pl_spikes": 10,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 1.3290071921,
+                  "spectral_norm": 28.8135889314,
+                  "stable_rank": 15.7540999899,
+                  "status": "success",
+                  "sv_max": 5.3678290706,
+                  "sv_min": 0.1256151578,
+                  "warning": "",
+                  "weak_rank_loss": 0,
+                  "xmax": 28.8135889314,
+                  "xmin": 12.3417031617
+                }
+              ],
+              "matrix": "transformer.h.0.mlp.c_proj.weight",
+              "shape": [
+                128,
+                512
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.1.attn.c_attn.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.1001696727,
+                  "M": 128,
+                  "N": 384,
+                  "Q": 3.0,
+                  "alpha": 2.9335722887,
+                  "alpha_weighted": 2.7051765014,
+                  "entropy": 0.8568283905,
+                  "has_esd": true,
+                  "lambda_max": 8.3588040041,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 2.9418267586,
+                  "log_norm": 1.9571982536,
+                  "log_spectral_norm": 0.9221441421,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 90.6146158374,
+                  "num_evals": 128,
+                  "num_pl_spikes": 20,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.4323599077,
+                  "spectral_norm": 8.3588040041,
+                  "stable_rank": 10.8406197577,
+                  "status": "success",
+                  "sv_max": 2.8911596296,
+                  "sv_min": 0.2084603549,
+                  "warning": "",
+                  "weak_rank_loss": 0,
+                  "xmax": 8.3588040041,
+                  "xmin": 1.3779805206
+                }
+              ],
+              "matrix": "transformer.h.1.attn.c_attn.weight",
+              "shape": [
+                384,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.1.attn.c_proj.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.1252562316,
+                  "M": 128,
+                  "N": 128,
+                  "Q": 1.0,
+                  "alpha": 2.5792189871,
+                  "alpha_weighted": 0.861969222,
+                  "entropy": 0.7362732023,
+                  "has_esd": true,
+                  "lambda_max": 2.1587272085,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 1.4468886125,
+                  "log_norm": 1.3778401203,
+                  "log_spectral_norm": 0.3341977654,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 23.8693240414,
+                  "num_evals": 128,
+                  "num_pl_spikes": 19,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.3622976829,
+                  "spectral_norm": 2.1587272085,
+                  "stable_rank": 11.0571284538,
+                  "status": "success",
+                  "sv_max": 1.4692607694,
+                  "sv_min": 0.0012979797,
+                  "warning": "",
+                  "weak_rank_loss": 0,
+                  "xmax": 2.1587272085,
+                  "xmin": 0.4456413332
+                }
+              ],
+              "matrix": "transformer.h.1.attn.c_proj.weight",
+              "shape": [
+                128,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.1.mlp.c_fc.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.085930834,
+                  "M": 128,
+                  "N": 512,
+                  "Q": 4.0,
+                  "alpha": 3.2481872518,
+                  "alpha_weighted": 3.6844693639,
+                  "entropy": 0.8681582301,
+                  "has_esd": true,
+                  "lambda_max": 13.6243429441,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 3.8013199027,
+                  "log_norm": 2.1557511121,
+                  "log_spectral_norm": 1.1343155669,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 143.136736833,
+                  "num_evals": 128,
+                  "num_pl_spikes": 20,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.5027099521,
+                  "spectral_norm": 13.6243429441,
+                  "stable_rank": 10.5059552171,
+                  "status": "success",
+                  "sv_max": 3.6911167611,
+                  "sv_min": 0.2898245101,
+                  "warning": "",
+                  "weak_rank_loss": 0,
+                  "xmax": 13.6243429441,
+                  "xmin": 2.2749933582
+                }
+              ],
+              "matrix": "transformer.h.1.mlp.c_fc.weight",
+              "shape": [
+                512,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.1.mlp.c_proj.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0757974353,
+                  "M": 128,
+                  "N": 512,
+                  "Q": 4.0,
+                  "alpha": 1.4259577866,
+                  "alpha_weighted": 1.1954276168,
+                  "entropy": 0.7678584801,
+                  "has_esd": true,
+                  "lambda_max": 6.8918069483,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 2.072057907,
+                  "log_norm": 1.9074855751,
+                  "log_spectral_norm": 0.8383331036,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 80.8138086686,
+                  "num_evals": 128,
+                  "num_pl_spikes": 126,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.0379473357,
+                  "spectral_norm": 6.8918069483,
+                  "stable_rank": 11.7260697049,
+                  "status": "success",
+                  "sv_max": 2.6252251234,
+                  "sv_min": 0.109454264,
+                  "warning": "over-trained",
+                  "weak_rank_loss": 0,
+                  "xmax": 6.8918069483,
+                  "xmin": 0.0144061724
+                }
+              ],
+              "matrix": "transformer.h.1.mlp.c_proj.weight",
+              "shape": [
+                128,
+                512
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.2.attn.c_attn.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.051405912,
+                  "M": 128,
+                  "N": 384,
+                  "Q": 3.0,
+                  "alpha": 1.9953792994,
+                  "alpha_weighted": 1.406154426,
+                  "entropy": 0.8524713837,
+                  "has_esd": true,
+                  "lambda_max": 5.0664682941,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 1.9438312661,
+                  "log_norm": 1.74713494,
+                  "log_spectral_norm": 0.7047053292,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 55.8643744461,
+                  "num_evals": 128,
+                  "num_pl_spikes": 73,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.1165003351,
+                  "spectral_norm": 5.0664682941,
+                  "stable_rank": 11.0262950844,
+                  "status": "success",
+                  "sv_max": 2.2508816704,
+                  "sv_min": 0.1921469307,
+                  "warning": "over-trained",
+                  "weak_rank_loss": 0,
+                  "xmax": 5.0664682941,
+                  "xmin": 0.1655073863
+                }
+              ],
+              "matrix": "transformer.h.2.attn.c_attn.weight",
+              "shape": [
+                384,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.2.attn.c_proj.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0900064736,
+                  "M": 128,
+                  "N": 128,
+                  "Q": 1.0,
+                  "alpha": 1.4663329532,
+                  "alpha_weighted": 0.42684402,
+                  "entropy": 0.6808260112,
+                  "has_esd": true,
+                  "lambda_max": 1.9547726197,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 0.9548775605,
+                  "log_norm": 1.0593120188,
+                  "log_spectral_norm": 0.2910962473,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 11.4633623084,
+                  "num_evals": 128,
+                  "num_pl_spikes": 80,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.0521376092,
+                  "spectral_norm": 1.9547726197,
+                  "stable_rank": 5.8642944928,
+                  "status": "success",
+                  "sv_max": 1.398131832,
+                  "sv_min": 0.0005372793,
+                  "warning": "over-trained",
+                  "weak_rank_loss": 1,
+                  "xmax": 1.9547726197,
+                  "xmin": 0.0047639794
+                }
+              ],
+              "matrix": "transformer.h.2.attn.c_proj.weight",
+              "shape": [
+                128,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.2.mlp.c_fc.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.086516362,
+                  "M": 128,
+                  "N": 512,
+                  "Q": 4.0,
+                  "alpha": 3.89531044,
+                  "alpha_weighted": 4.0757598502,
+                  "entropy": 0.8690866304,
+                  "has_esd": true,
+                  "lambda_max": 11.1256343587,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 4.1535062542,
+                  "log_norm": 2.0858287576,
+                  "log_spectral_norm": 1.0463247829,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 121.8509045959,
+                  "num_evals": 128,
+                  "num_pl_spikes": 9,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.96510348,
+                  "spectral_norm": 11.1256343587,
+                  "stable_rank": 10.9522657916,
+                  "status": "success",
+                  "sv_max": 3.3355111091,
+                  "sv_min": 0.2889358612,
+                  "warning": "",
+                  "weak_rank_loss": 0,
+                  "xmax": 11.1256343587,
+                  "xmin": 3.0941695205
+                }
+              ],
+              "matrix": "transformer.h.2.mlp.c_fc.weight",
+              "shape": [
+                512,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.2.mlp.c_proj.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0629872541,
+                  "M": 128,
+                  "N": 512,
+                  "Q": 4.0,
+                  "alpha": 1.4735806393,
+                  "alpha_weighted": 1.1799168634,
+                  "entropy": 0.7399540683,
+                  "has_esd": true,
+                  "lambda_max": 6.3199573311,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 1.999339153,
+                  "log_norm": 1.8208720458,
+                  "log_spectral_norm": 0.8007141462,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 66.2021426674,
+                  "num_evals": 128,
+                  "num_pl_spikes": 122,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.0428759765,
+                  "spectral_norm": 6.3199573311,
+                  "stable_rank": 10.4750932955,
+                  "status": "success",
+                  "sv_max": 2.5139525316,
+                  "sv_min": 0.1022066292,
+                  "warning": "over-trained",
+                  "weak_rank_loss": 0,
+                  "xmax": 6.3199573311,
+                  "xmin": 0.0140329437
+                }
+              ],
+              "matrix": "transformer.h.2.mlp.c_proj.weight",
+              "shape": [
+                128,
+                512
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.3.attn.c_attn.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0352970553,
+                  "M": 128,
+                  "N": 384,
+                  "Q": 3.0,
+                  "alpha": 2.2680976882,
+                  "alpha_weighted": 1.2885288618,
+                  "entropy": 0.8612966292,
+                  "has_esd": true,
+                  "lambda_max": 3.6992181983,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 1.8348037733,
+                  "log_norm": 1.6533204484,
+                  "log_spectral_norm": 0.5681099489,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 45.0111851838,
+                  "num_evals": 128,
+                  "num_pl_spikes": 54,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.1725662378,
+                  "spectral_norm": 3.6992181983,
+                  "stable_rank": 12.1677562043,
+                  "status": "success",
+                  "sv_max": 1.9233351758,
+                  "sv_min": 0.1868672526,
+                  "warning": "",
+                  "weak_rank_loss": 0,
+                  "xmax": 3.6992181983,
+                  "xmin": 0.218629038
+                }
+              ],
+              "matrix": "transformer.h.3.attn.c_attn.weight",
+              "shape": [
+                384,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.3.attn.c_proj.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0731810224,
+                  "M": 128,
+                  "N": 128,
+                  "Q": 1.0,
+                  "alpha": 1.5117317958,
+                  "alpha_weighted": 1.2028641766,
+                  "entropy": 0.509453743,
+                  "has_esd": true,
+                  "lambda_max": 6.2472118288,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 1.2932017128,
+                  "log_norm": 1.1145473063,
+                  "log_spectral_norm": 0.7956862321,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 13.0180910973,
+                  "num_evals": 128,
+                  "num_pl_spikes": 75,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.059089698,
+                  "spectral_norm": 6.2472118288,
+                  "stable_rank": 2.0838241849,
+                  "status": "success",
+                  "sv_max": 2.4994423036,
+                  "sv_min": 0.0006295043,
+                  "warning": "over-trained",
+                  "weak_rank_loss": 1,
+                  "xmax": 6.2472118288,
+                  "xmin": 0.0047535934
+                }
+              ],
+              "matrix": "transformer.h.3.attn.c_proj.weight",
+              "shape": [
+                128,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.3.mlp.c_fc.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0613648474,
+                  "M": 128,
+                  "N": 512,
+                  "Q": 4.0,
+                  "alpha": 1.890500201,
+                  "alpha_weighted": 1.8420997407,
+                  "entropy": 0.8574340565,
+                  "has_esd": true,
+                  "lambda_max": 9.427533115,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 2.3099077742,
+                  "log_norm": 1.9640458791,
+                  "log_spectral_norm": 0.9743980666,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 92.0546813715,
+                  "num_evals": 128,
+                  "num_pl_spikes": 94,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.0918480827,
+                  "spectral_norm": 9.427533115,
+                  "stable_rank": 9.764450599,
+                  "status": "success",
+                  "sv_max": 3.0704288161,
+                  "sv_min": 0.2720791517,
+                  "warning": "over-trained",
+                  "weak_rank_loss": 0,
+                  "xmax": 9.427533115,
+                  "xmin": 0.1858258818
+                }
+              ],
+              "matrix": "transformer.h.3.mlp.c_fc.weight",
+              "shape": [
+                512,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.3.mlp.c_proj.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0616919331,
+                  "M": 128,
+                  "N": 512,
+                  "Q": 4.0,
+                  "alpha": 1.5126871391,
+                  "alpha_weighted": 1.5960023827,
+                  "entropy": 0.6760974502,
+                  "has_esd": true,
+                  "lambda_max": 11.3521375307,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 2.0359765654,
+                  "log_norm": 1.7642146095,
+                  "log_spectral_norm": 1.0550776439,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 58.1051476969,
+                  "num_evals": 128,
+                  "num_pl_spikes": 120,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.0468017185,
+                  "spectral_norm": 11.3521375307,
+                  "stable_rank": 5.1184323252,
+                  "status": "success",
+                  "sv_max": 3.3692933281,
+                  "sv_min": 0.1003010352,
+                  "warning": "over-trained",
+                  "weak_rank_loss": 0,
+                  "xmax": 11.3521375307,
+                  "xmin": 0.0132078076
+                }
+              ],
+              "matrix": "transformer.h.3.mlp.c_proj.weight",
+              "shape": [
+                128,
+                512
+              ]
+            }
+          ],
+          "mean_alpha": 2.8221066276611113,
+          "mean_successful_fits": 2.8221066276611113,
+          "method": "Unmodified WW0.7.7 analyze per matrix; packed QKV; tied output/token matrix once; LayerNorm vectors ineligible.",
+          "successful_fits": 18,
+          "unique_matrices": 18
+        },
+        "metrics": {
+          "test": {
+            "evaluated_targets": 55769,
+            "loss_nats_per_character": 1.7030310727073805,
+            "next_character_accuracy": 0.5124710860872528,
+            "perplexity": 5.490564495370233
+          },
+          "train": {
+            "evaluated_targets": 1003853,
+            "loss_nats_per_character": 1.379147887671082,
+            "next_character_accuracy": 0.5711075227149792,
+            "perplexity": 3.9715160074808584
+          },
+          "validation": {
+            "evaluated_targets": 55769,
+            "loss_nats_per_character": 1.5395293089591442,
+            "next_character_accuracy": 0.5395111979773709,
+            "perplexity": 4.662395206777364
+          }
+        },
+        "step": 20000
+      },
+      "history_sha256": "ba98c80a4efa78af7cd05d1b9c41e88ee28d00e063f057f20277ba20b4076fa5",
+      "identity": {
+        "arm": "sgdm",
+        "design_sha256": "20a53764a5736ec0b291f4f1473e331d4ab7f6941f5387d87723997cd3e00509",
+        "seed": 1343
+      },
+      "validation_selected_step": 20000
+    },
+    "1344": {
+      "archive_sha256": "6d61240e97eca615471e0d86b49738e66c12dbc11c720483630f876d3a1d2754",
+      "endpoint": {
+        "alpha": {
+          "analysis_seconds": 0.07799938899995595,
+          "below_two": 8,
+          "matrices": [
+            {
+              "aliases": [
+                "transformer.wte.weight",
+                "lm_head.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0815292288,
+                  "M": 65,
+                  "N": 128,
+                  "Q": 1.9692307692,
+                  "alpha": 3.3289604975,
+                  "alpha_weighted": 6.388215967,
+                  "entropy": 0.858267587,
+                  "has_esd": true,
+                  "lambda_max": 82.9816771872,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 6.5741925876,
+                  "log_norm": 2.8525166052,
+                  "log_spectral_norm": 1.9189822083,
+                  "longname": "0",
+                  "matrix_rank": 65,
+                  "name": "0",
+                  "norm": 712.0600249877,
+                  "num_evals": 65,
+                  "num_pl_spikes": 15,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.6013350147,
+                  "spectral_norm": 82.9816771872,
+                  "stable_rank": 8.5809307443,
+                  "status": "success",
+                  "sv_max": 9.1094279286,
+                  "sv_min": 0.1603650717,
+                  "warning": "",
+                  "weak_rank_loss": 0,
+                  "xmax": 82.9816771872,
+                  "xmin": 17.2592134303
+                }
+              ],
+              "matrix": "transformer.wte.weight",
+              "shape": [
+                65,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.wpe.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0561154763,
+                  "M": 64,
+                  "N": 128,
+                  "Q": 2.0,
+                  "alpha": 1.4295390601,
+                  "alpha_weighted": 3.3349256412,
+                  "entropy": 0.2989243666,
+                  "has_esd": true,
+                  "lambda_max": 215.2126520292,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 3.4946143885,
+                  "log_norm": 2.5754469051,
+                  "log_spectral_norm": 2.3328677993,
+                  "longname": "0",
+                  "matrix_rank": 64,
+                  "name": "0",
+                  "norm": 376.2243539365,
+                  "num_evals": 64,
+                  "num_pl_spikes": 36,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.0715898434,
+                  "spectral_norm": 215.2126520292,
+                  "stable_rank": 1.7481516555,
+                  "status": "success",
+                  "sv_max": 14.6701278805,
+                  "sv_min": 0.0550411141,
+                  "warning": "over-trained",
+                  "weak_rank_loss": 0,
+                  "xmax": 215.2126520292,
+                  "xmin": 0.0420577113
+                }
+              ],
+              "matrix": "transformer.wpe.weight",
+              "shape": [
+                64,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.0.attn.c_attn.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0776641694,
+                  "M": 128,
+                  "N": 384,
+                  "Q": 3.0,
+                  "alpha": 3.0044212419,
+                  "alpha_weighted": 5.8176428689,
+                  "entropy": 0.7285572116,
+                  "has_esd": true,
+                  "lambda_max": 86.3695354008,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 5.9332222208,
+                  "log_norm": 2.6913828583,
+                  "log_spectral_norm": 1.9363605834,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 491.3408336131,
+                  "num_evals": 128,
+                  "num_pl_spikes": 19,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.4598457702,
+                  "spectral_norm": 86.3695354008,
+                  "stable_rank": 5.6888210795,
+                  "status": "success",
+                  "sv_max": 9.2935211519,
+                  "sv_min": 0.2134965774,
+                  "warning": "",
+                  "weak_rank_loss": 0,
+                  "xmax": 86.3695354008,
+                  "xmin": 8.8997012924
+                }
+              ],
+              "matrix": "transformer.h.0.attn.c_attn.weight",
+              "shape": [
+                384,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.0.attn.c_proj.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.1085720762,
+                  "M": 128,
+                  "N": 128,
+                  "Q": 1.0,
+                  "alpha": 6.3680833666,
+                  "alpha_weighted": 4.4500010823,
+                  "entropy": 0.808328102,
+                  "has_esd": true,
+                  "lambda_max": 4.99801499,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 4.9268677477,
+                  "log_norm": 2.0617494898,
+                  "log_spectral_norm": 0.6987975543,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 115.2788113568,
+                  "num_evals": 128,
+                  "num_pl_spikes": 15,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 1.3860331653,
+                  "spectral_norm": 4.99801499,
+                  "stable_rank": 23.0649190903,
+                  "status": "success",
+                  "sv_max": 2.2356240717,
+                  "sv_min": 0.0006826737,
+                  "warning": "under-trained",
+                  "weak_rank_loss": 1,
+                  "xmax": 4.99801499,
+                  "xmin": 2.8995783506
+                }
+              ],
+              "matrix": "transformer.h.0.attn.c_proj.weight",
+              "shape": [
+                128,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.0.mlp.c_fc.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0823285684,
+                  "M": 128,
+                  "N": 512,
+                  "Q": 4.0,
+                  "alpha": 4.2977812628,
+                  "alpha_weighted": 7.9565351849,
+                  "entropy": 0.8276306938,
+                  "has_esd": true,
+                  "lambda_max": 71.0088157626,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 7.9766931521,
+                  "log_norm": 2.82685595,
+                  "log_spectral_norm": 1.8513122698,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 671.2061853841,
+                  "num_evals": 128,
+                  "num_pl_spikes": 17,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.7998294398,
+                  "spectral_norm": 71.0088157626,
+                  "stable_rank": 9.452434577,
+                  "status": "success",
+                  "sv_max": 8.4266728762,
+                  "sv_min": 0.2683551087,
+                  "warning": "",
+                  "weak_rank_loss": 0,
+                  "xmax": 71.0088157626,
+                  "xmin": 13.5645843009
+                }
+              ],
+              "matrix": "transformer.h.0.mlp.c_fc.weight",
+              "shape": [
+                512,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.0.mlp.c_proj.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.1166847138,
+                  "M": 128,
+                  "N": 512,
+                  "Q": 4.0,
+                  "alpha": 4.4172675609,
+                  "alpha_weighted": 6.0930478563,
+                  "entropy": 0.8680115476,
+                  "has_esd": true,
+                  "lambda_max": 23.9535750002,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 6.4188942452,
+                  "log_norm": 2.6501597943,
+                  "log_spectral_norm": 1.3793703398,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 446.8479751562,
+                  "num_evals": 128,
+                  "num_pl_spikes": 15,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.8823346902,
+                  "spectral_norm": 23.9535750002,
+                  "stable_rank": 18.6547509152,
+                  "status": "success",
+                  "sv_max": 4.8942389603,
+                  "sv_min": 0.1456044531,
+                  "warning": "",
+                  "weak_rank_loss": 0,
+                  "xmax": 23.9535750002,
+                  "xmin": 9.540407451
+                }
+              ],
+              "matrix": "transformer.h.0.mlp.c_proj.weight",
+              "shape": [
+                128,
+                512
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.1.attn.c_attn.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0946399789,
+                  "M": 128,
+                  "N": 384,
+                  "Q": 3.0,
+                  "alpha": 4.1599863997,
+                  "alpha_weighted": 4.1739999654,
+                  "entropy": 0.8533300176,
+                  "has_esd": true,
+                  "lambda_max": 10.07786779,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 4.2457880414,
+                  "log_norm": 2.0321481564,
+                  "log_spectral_norm": 1.0033686566,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 107.6832504527,
+                  "num_evals": 128,
+                  "num_pl_spikes": 10,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.9992754398,
+                  "spectral_norm": 10.07786779,
+                  "stable_rank": 10.6851223589,
+                  "status": "success",
+                  "sv_max": 3.174565764,
+                  "sv_min": 0.2212075425,
+                  "warning": "",
+                  "weak_rank_loss": 0,
+                  "xmax": 10.07786779,
+                  "xmin": 2.7508033707
+                }
+              ],
+              "matrix": "transformer.h.1.attn.c_attn.weight",
+              "shape": [
+                384,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.1.attn.c_proj.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.1204747784,
+                  "M": 128,
+                  "N": 128,
+                  "Q": 1.0,
+                  "alpha": 1.3232291342,
+                  "alpha_weighted": 0.5474863431,
+                  "entropy": 0.7307913063,
+                  "has_esd": true,
+                  "lambda_max": 2.5926877653,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 1.4300055475,
+                  "log_norm": 1.4410587954,
+                  "log_spectral_norm": 0.4137502183,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 27.6095161261,
+                  "num_evals": 128,
+                  "num_pl_spikes": 98,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.0326510732,
+                  "spectral_norm": 2.5926877653,
+                  "stable_rank": 10.6489938727,
+                  "status": "success",
+                  "sv_max": 1.6101825255,
+                  "sv_min": 0.0005484843,
+                  "warning": "over-trained",
+                  "weak_rank_loss": 1,
+                  "xmax": 2.5926877653,
+                  "xmin": 0.0025151605
+                }
+              ],
+              "matrix": "transformer.h.1.attn.c_proj.weight",
+              "shape": [
+                128,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.1.mlp.c_fc.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0979416962,
+                  "M": 128,
+                  "N": 512,
+                  "Q": 4.0,
+                  "alpha": 4.050461177,
+                  "alpha_weighted": 4.937706382,
+                  "entropy": 0.8681776326,
+                  "has_esd": true,
+                  "lambda_max": 16.559527738,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 4.9706303034,
+                  "log_norm": 2.2150338588,
+                  "log_spectral_norm": 1.219047947,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 164.071768306,
+                  "num_evals": 128,
+                  "num_pl_spikes": 11,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.9197486511,
+                  "spectral_norm": 16.559527738,
+                  "stable_rank": 9.9079980361,
+                  "status": "success",
+                  "sv_max": 4.0693399634,
+                  "sv_min": 0.3037432249,
+                  "warning": "",
+                  "weak_rank_loss": 0,
+                  "xmax": 16.559527738,
+                  "xmin": 3.7115098772
+                }
+              ],
+              "matrix": "transformer.h.1.mlp.c_fc.weight",
+              "shape": [
+                512,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.1.mlp.c_proj.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0864081115,
+                  "M": 128,
+                  "N": 512,
+                  "Q": 4.0,
+                  "alpha": 1.4201428353,
+                  "alpha_weighted": 1.1889703992,
+                  "entropy": 0.7868447956,
+                  "has_esd": true,
+                  "lambda_max": 6.8741480859,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 2.1268784955,
+                  "log_norm": 1.9621674127,
+                  "log_spectral_norm": 0.8372188837,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 91.6573744621,
+                  "num_evals": 128,
+                  "num_pl_spikes": 125,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.0375787176,
+                  "spectral_norm": 6.8741480859,
+                  "stable_rank": 13.3336339742,
+                  "status": "success",
+                  "sv_max": 2.6218596617,
+                  "sv_min": 0.1182649828,
+                  "warning": "over-trained",
+                  "weak_rank_loss": 0,
+                  "xmax": 6.8741480859,
+                  "xmin": 0.01762937
+                }
+              ],
+              "matrix": "transformer.h.1.mlp.c_proj.weight",
+              "shape": [
+                128,
+                512
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.2.attn.c_attn.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0738655883,
+                  "M": 128,
+                  "N": 384,
+                  "Q": 3.0,
+                  "alpha": 1.9441647353,
+                  "alpha_weighted": 1.4925125707,
+                  "entropy": 0.8516656035,
+                  "has_esd": true,
+                  "lambda_max": 5.857176696,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 2.1041084414,
+                  "log_norm": 1.8417046372,
+                  "log_spectral_norm": 0.7676883258,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 69.455179363,
+                  "num_evals": 128,
+                  "num_pl_spikes": 74,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.1097569211,
+                  "spectral_norm": 5.857176696,
+                  "stable_rank": 11.858132846,
+                  "status": "success",
+                  "sv_max": 2.4201604691,
+                  "sv_min": 0.208012609,
+                  "warning": "over-trained",
+                  "weak_rank_loss": 0,
+                  "xmax": 5.857176696,
+                  "xmin": 0.1956475082
+                }
+              ],
+              "matrix": "transformer.h.2.attn.c_attn.weight",
+              "shape": [
+                384,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.2.attn.c_proj.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.1087612788,
+                  "M": 128,
+                  "N": 128,
+                  "Q": 1.0,
+                  "alpha": 1.4048386287,
+                  "alpha_weighted": 0.4289574807,
+                  "entropy": 0.7222816543,
+                  "has_esd": true,
+                  "lambda_max": 2.0199605403,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 1.1368982516,
+                  "log_norm": 1.2197673593,
+                  "log_spectral_norm": 0.3053428856,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 16.5869814616,
+                  "num_evals": 128,
+                  "num_pl_spikes": 86,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.043654872,
+                  "spectral_norm": 2.0199605403,
+                  "stable_rank": 8.2115373696,
+                  "status": "success",
+                  "sv_max": 1.4212531584,
+                  "sv_min": 0.001439839,
+                  "warning": "over-trained",
+                  "weak_rank_loss": 0,
+                  "xmax": 2.0199605403,
+                  "xmin": 0.004465042
+                }
+              ],
+              "matrix": "transformer.h.2.attn.c_proj.weight",
+              "shape": [
+                128,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.2.mlp.c_fc.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0862757885,
+                  "M": 128,
+                  "N": 512,
+                  "Q": 4.0,
+                  "alpha": 4.1836702053,
+                  "alpha_weighted": 4.6840208992,
+                  "entropy": 0.868765266,
+                  "has_esd": true,
+                  "lambda_max": 13.1703135005,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 4.7298755582,
+                  "log_norm": 2.148351066,
+                  "log_spectral_norm": 1.1195961128,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 140.7184575293,
+                  "num_evals": 128,
+                  "num_pl_spikes": 10,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 1.0067649167,
+                  "spectral_norm": 13.1703135005,
+                  "stable_rank": 10.6845184455,
+                  "status": "success",
+                  "sv_max": 3.6290926553,
+                  "sv_min": 0.3030536844,
+                  "warning": "",
+                  "weak_rank_loss": 0,
+                  "xmax": 13.1703135005,
+                  "xmin": 3.4243293665
+                }
+              ],
+              "matrix": "transformer.h.2.mlp.c_fc.weight",
+              "shape": [
+                512,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.2.mlp.c_proj.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0545867558,
+                  "M": 128,
+                  "N": 512,
+                  "Q": 4.0,
+                  "alpha": 1.4518986556,
+                  "alpha_weighted": 1.3785761633,
+                  "entropy": 0.7344471372,
+                  "has_esd": true,
+                  "lambda_max": 8.902231647,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 2.1154595759,
+                  "log_norm": 1.9045429848,
+                  "log_spectral_norm": 0.949498891,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 80.2681003298,
+                  "num_evals": 128,
+                  "num_pl_spikes": 123,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.0407463296,
+                  "spectral_norm": 8.902231647,
+                  "stable_rank": 9.0166267867,
+                  "status": "success",
+                  "sv_max": 2.9836607795,
+                  "sv_min": 0.1014583725,
+                  "warning": "over-trained",
+                  "weak_rank_loss": 0,
+                  "xmax": 8.902231647,
+                  "xmin": 0.0141818841
+                }
+              ],
+              "matrix": "transformer.h.2.mlp.c_proj.weight",
+              "shape": [
+                128,
+                512
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.3.attn.c_attn.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0621585772,
+                  "M": 128,
+                  "N": 384,
+                  "Q": 3.0,
+                  "alpha": 1.9872384967,
+                  "alpha_weighted": 1.5230989989,
+                  "entropy": 0.8396227653,
+                  "has_esd": true,
+                  "lambda_max": 5.840364635,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 2.0854329251,
+                  "log_norm": 1.7954259093,
+                  "log_spectral_norm": 0.7664399625,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 62.4346827567,
+                  "num_evals": 128,
+                  "num_pl_spikes": 69,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.1188495486,
+                  "spectral_norm": 5.840364635,
+                  "stable_rank": 10.6902028655,
+                  "status": "success",
+                  "sv_max": 2.4166846371,
+                  "sv_min": 0.2008106048,
+                  "warning": "over-trained",
+                  "weak_rank_loss": 0,
+                  "xmax": 5.840364635,
+                  "xmin": 0.1891404867
+                }
+              ],
+              "matrix": "transformer.h.3.attn.c_attn.weight",
+              "shape": [
+                384,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.3.attn.c_proj.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0688925887,
+                  "M": 128,
+                  "N": 128,
+                  "Q": 1.0,
+                  "alpha": 2.3013734331,
+                  "alpha_weighted": 2.1173782123,
+                  "entropy": 0.5565778387,
+                  "has_esd": true,
+                  "lambda_max": 8.318591917,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 2.139025406,
+                  "log_norm": 1.306186082,
+                  "log_spectral_norm": 0.9200498197,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 20.238861666,
+                  "num_evals": 128,
+                  "num_pl_spikes": 13,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.3609360494,
+                  "spectral_norm": 8.318591917,
+                  "stable_rank": 2.4329672459,
+                  "status": "success",
+                  "sv_max": 2.8841969276,
+                  "sv_min": 0.0003188902,
+                  "warning": "",
+                  "weak_rank_loss": 1,
+                  "xmax": 8.318591917,
+                  "xmin": 0.3358250177
+                }
+              ],
+              "matrix": "transformer.h.3.attn.c_proj.weight",
+              "shape": [
+                128,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.3.mlp.c_fc.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0815933705,
+                  "M": 128,
+                  "N": 512,
+                  "Q": 4.0,
+                  "alpha": 2.025435046,
+                  "alpha_weighted": 1.8998084901,
+                  "entropy": 0.8630314826,
+                  "has_esd": true,
+                  "lambda_max": 8.6691300839,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 2.3876952253,
+                  "log_norm": 1.9795447178,
+                  "log_spectral_norm": 0.9379755198,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 95.3991967062,
+                  "num_evals": 128,
+                  "num_pl_spikes": 58,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.134646218,
+                  "spectral_norm": 8.6691300839,
+                  "stable_rank": 11.004471704,
+                  "status": "success",
+                  "sv_max": 2.9443386497,
+                  "sv_min": 0.2747178844,
+                  "warning": "",
+                  "weak_rank_loss": 0,
+                  "xmax": 8.6691300839,
+                  "xmin": 0.3848879872
+                }
+              ],
+              "matrix": "transformer.h.3.mlp.c_fc.weight",
+              "shape": [
+                512,
+                128
+              ]
+            },
+            {
+              "aliases": [
+                "transformer.h.3.mlp.c_proj.weight"
+              ],
+              "fits": [
+                {
+                  "D": 0.0570789735,
+                  "M": 128,
+                  "N": 512,
+                  "Q": 4.0,
+                  "alpha": 1.5028743632,
+                  "alpha_weighted": 1.6224187732,
+                  "entropy": 0.6796056991,
+                  "has_esd": true,
+                  "lambda_max": 12.0100232462,
+                  "layer_id": 1,
+                  "layer_type": "dense",
+                  "log_alpha_norm": 2.0380571575,
+                  "log_norm": 1.7729033937,
+                  "log_spectral_norm": 1.079543848,
+                  "longname": "0",
+                  "matrix_rank": 128,
+                  "name": "0",
+                  "norm": 59.2793446492,
+                  "num_evals": 128,
+                  "num_pl_spikes": 123,
+                  "rank_loss": 0,
+                  "rf": 1,
+                  "sigma": 0.0453426543,
+                  "spectral_norm": 12.0100232462,
+                  "stable_rank": 4.9358226403,
+                  "status": "success",
+                  "sv_max": 3.4655480441,
+                  "sv_min": 0.0970424027,
+                  "warning": "over-trained",
+                  "weak_rank_loss": 0,
+                  "xmax": 12.0100232462,
+                  "xmin": 0.0121846038
+                }
+              ],
+              "matrix": "transformer.h.3.mlp.c_proj.weight",
+              "shape": [
+                128,
+                512
+              ]
+            }
+          ],
+          "mean_alpha": 2.81118700555,
+          "mean_successful_fits": 2.81118700555,
+          "method": "Unmodified WW0.7.7 analyze per matrix; packed QKV; tied output/token matrix once; LayerNorm vectors ineligible.",
+          "successful_fits": 18,
+          "unique_matrices": 18
+        },
+        "metrics": {
+          "test": {
+            "evaluated_targets": 55769,
+            "loss_nats_per_character": 1.689508412098448,
+            "next_character_accuracy": 0.5129731571303053,
+            "perplexity": 5.4168172087088164
+          },
+          "train": {
+            "evaluated_targets": 1003853,
+            "loss_nats_per_character": 1.3579888629055088,
+            "next_character_accuracy": 0.5765306274922722,
+            "perplexity": 3.888365397051909
+          },
+          "validation": {
+            "evaluated_targets": 55769,
+            "loss_nats_per_character": 1.5252259458921227,
+            "next_character_accuracy": 0.5421470709533971,
+            "perplexity": 4.596181940423314
+          }
+        },
+        "step": 20000
+      },
+      "history_sha256": "0e73f4d9fa1b2c5d1413e39f949a246ee4bcdfadb8b14940265acb0ba215c3ad",
+      "identity": {
+        "arm": "sgdm",
+        "design_sha256": "20a53764a5736ec0b291f4f1473e331d4ab7f6941f5387d87723997cd3e00509",
+        "seed": 1344
+      },
+      "validation_selected_step": 19000
+    }
+  },
+  "source_commit": "33f94a13a323a95e6e1becb7bda8e6c054dd24f7"
+}

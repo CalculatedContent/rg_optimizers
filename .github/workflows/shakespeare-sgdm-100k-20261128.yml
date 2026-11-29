@@ -1,0 +1,138 @@
+name: Shakespeare SGDM exact continuation to 100k
+
+on:
+  push:
+    branches: [shakespeare-sgdm-100k-20261128]
+    paths: [.github/workflows/shakespeare-sgdm-100k-20261128.yml]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: shakespeare-sgdm-100k-20261128
+  cancel-in-progress: false
+
+env:
+  SOURCE: short_test_adamw_graft/experiments/2026-11-24_five_seeds
+  EXP: short_test_adamw_graft/experiments/2026-11-28_sgdm_100k
+  OMP_NUM_THREADS: "1"
+  MKL_NUM_THREADS: "1"
+  OPENBLAS_NUM_THREADS: "1"
+  NUMEXPR_NUM_THREADS: "1"
+  VECLIB_MAXIMUM_THREADS: "1"
+  SHORT_GPT_DEVICE: cpu
+  MPLBACKEND: Agg
+
+jobs:
+  train:
+    name: SGDM seed ${{ matrix.seed }} · 20k to 100k
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        seed: [1340, 1341, 1342, 1343, 1344]
+    env:
+      SEED: ${{ matrix.seed }}
+    steps:
+      - name: Check out immutable launch source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          sparse-checkout: |
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/
+            !/short_test_adamw_graft/experiments/2026-11-24_five_seeds/runs/
+            !/short_test_adamw_graft/experiments/2026-11-24_five_seeds/analysis/
+            /short_test_adamw_graft/experiments/2026-11-28_sgdm_100k/
+          sparse-checkout-cone-mode: false
+      - name: Set up the original pinned Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.14"
+          cache: pip
+          cache-dependency-path: short_test_adamw_graft/experiments/2026-11-24_five_seeds/requirements.txt
+      - name: Install frozen CPU dependencies and unpack original inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
+          python -m pip install -r "$SOURCE/requirements.txt"
+          python -m zipfile -e "$SOURCE/experiment_inputs.zip" "$SOURCE"
+          mkdir -p "$EXP/runs/seed_$SEED"
+      - name: Restore this seed's latest verified progress when rerunning
+        shell: bash
+        run: |
+          set -euo pipefail
+          python "$EXP/archive_progress.py" --seed "$SEED" --restore
+      - name: Continue the same SGDM trajectory and publish every 10000 updates
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -u "$EXP/continue_run.py" --seed "$SEED" --target 100000 \
+            --max-session-minutes 300 --publish 2>&1 | tee -a "$EXP/runs/seed_$SEED/training.log"
+      - name: Preserve the latest checkpoint and diagnostics on failure or cancellation
+        if: ${{ failure() || cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: shakespeare-sgdm-100k-recovery-${{ matrix.seed }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.EXP }}/runs/seed_${{ matrix.seed }}/
+          include-hidden-files: false
+          if-no-files-found: warn
+          retention-days: 30
+          compression-level: 6
+      - name: Keep a final portable seed archive
+        if: ${{ success() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: shakespeare-sgdm-100k-seed-${{ matrix.seed }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ env.EXP }}/runs/seed_${{ matrix.seed }}/checkpoint_latest.zip
+            ${{ env.EXP }}/runs/seed_${{ matrix.seed }}/*.json
+            ${{ env.EXP }}/runs/seed_${{ matrix.seed }}/*.log
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+
+  analyze:
+    name: Analyze all saved seeds and archive the measured trajectories
+    needs: train
+    if: ${{ always() && !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out the latest extension results
+        uses: actions/checkout@v4
+        with:
+          ref: shakespeare-sgdm-100k-20261128
+          fetch-depth: 1
+          sparse-checkout: |
+            short_test_adamw_graft/experiments/2026-11-24_five_seeds/requirements.txt
+            short_test_adamw_graft/experiments/2026-11-24_five_seeds/frozen_source/short_test_adamw_graft/report.py
+            short_test_adamw_graft/experiments/2026-11-28_sgdm_100k
+          sparse-checkout-cone-mode: false
+      - name: Set up the pinned Python interpreter
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.14"
+      - name: Install the pinned analysis dependencies
+        run: python -m pip install numpy==2.3.5 scipy==1.17.0 matplotlib==3.10.8 pandas==2.2.3
+      - name: Validate, plot, and preserve available results
+        shell: bash
+        run: |
+          set -uo pipefail
+          python "$EXP/analyze.py"
+          analysis_status=$?
+          # The analyzer's completion gate remains authoritative. A partial
+          # report may be preserved without turning a failed analysis green.
+          python "$EXP/archive_progress.py" --analysis || exit $?
+          exit "$analysis_status"
+      - name: Retain the analysis and diagnostics
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: shakespeare-sgdm-100k-analysis-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.EXP }}/analysis/
+          if-no-files-found: warn
+          retention-days: 30
