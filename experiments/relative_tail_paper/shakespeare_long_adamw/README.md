@@ -2,6 +2,18 @@
 
 Five native AdamW runs and five modified AdamW runs continue from their original 20,000-update weights. Both optimizers use the same five seed IDs (1340–1344). Each run measures the same 161 checkpoints at 500-update intervals from 20,000 through 100,000. The ten runs contribute 1,610 evaluations and 28,980 matrix fits.
 
+## Mobile plots
+
+Each one-page portrait PDF pairs test perplexity versus the relative-tail mean exponent with test perplexity versus training step for the same optimizer. The PNG links open each chart separately.
+
+| Optimizer | One-page PDF | Perplexity vs. mean α | Perplexity vs. step |
+| --- | --- | --- | --- |
+| SGD with momentum | [PDF](mobile/Shakespeare_SGDM_perplexity.pdf?raw=true) | [PNG](mobile/Shakespeare_SGDM_perplexity_vs_alpha.png?raw=true) | [PNG](mobile/Shakespeare_SGDM_perplexity_vs_step.png?raw=true) |
+| Native AdamW | [PDF](mobile/Shakespeare_Native_AdamW_perplexity.pdf?raw=true) | [PNG](mobile/Shakespeare_Native_AdamW_perplexity_vs_alpha.png?raw=true) | [PNG](mobile/Shakespeare_Native_AdamW_perplexity_vs_step.png?raw=true) |
+| Modified AdamW | [PDF](mobile/Shakespeare_Modified_AdamW_perplexity.pdf?raw=true) | [PNG](mobile/Shakespeare_Modified_AdamW_perplexity_vs_alpha.png?raw=true) | [PNG](mobile/Shakespeare_Modified_AdamW_perplexity_vs_step.png?raw=true) |
+
+To reproduce these files, run `python plot_mobile.py` from the `mobile/` directory. [Plotting script](mobile/plot_mobile.py)
+
 ## Rebuild the analysis
 
 Run `python reproduce.py` in this directory, or run the parent directory's `reproduce.py` for the full paper. Both commands work on a CPU using the packages in [requirements.txt](../requirements.txt). The replay reads the thirty measurement files under `runs/` and the existing [SGDM seed table](../shakespeare/results/original_seeds.csv). It checks all input hashes and runs the training study's analysis script.
