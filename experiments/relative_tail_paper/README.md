@@ -38,15 +38,15 @@ At epoch 120, the matched central settings used five digit seeds, three original
 
 ## Read the Shakespeare result
 
-Figure 19 plots test cross-entropy and test perplexity against the relative-tail weighted mean α. The five-seed means reach their observed minima at 33,000 updates. The neighboring checkpoints have similar losses. Perplexity expresses the same next-character predictions on an exponential scale. Each seed contributes the exponential of its own mean test cross-entropy before we average across seeds. The uncertainties below give one standard error across seeds.
+Figure 19 plots the five-seed mean test perplexity against the relative-tail weighted mean α. Each seed contributes the exponential of its own mean test cross-entropy. Test perplexity reaches its lowest observed mean at 33,000 updates. At 32,500 and 33,500 updates the mean is 5.412 and 5.406, respectively. The uncertainties below give one standard error across seeds.
 
-| Update | Relative-tail mean α | Test loss (nats/character) | Test perplexity |
-| ---: | ---: | ---: | ---: |
-| 20,000 | 1.863 ± 0.017 | 1.6941 ± 0.0035 | 5.442 ± 0.019 |
-| 33,000 | 1.967 ± 0.036 | 1.6863 ± 0.0056 | 5.400 ± 0.030 |
-| 100,000 | 2.231 ± 0.031 | 1.7587 ± 0.0049 | 5.805 ± 0.029 |
+| Update | Relative-tail mean α | Test perplexity |
+| ---: | ---: | ---: |
+| 20,000 | 1.863 ± 0.017 | 5.442 ± 0.019 |
+| 33,000 | 1.967 ± 0.036 | 5.400 ± 0.030 |
+| 100,000 | 2.231 ± 0.031 | 5.805 ± 0.029 |
 
-The AdamW and modified AdamW plots cover separate pilot replays through 20,000 updates. The paper identifies further SGD-with-momentum runs as future work. See the [seed-level and aggregate results](shakespeare/results/) for all checkpoints and uncertainty estimates.
+The separate native and modified AdamW pilot plots cover 20,000 updates. The [seed-level and aggregate tables](shakespeare/results/) give all checkpoints and seed uncertainties.
 
 ## Find the source records
 

@@ -1,7 +1,7 @@
 % Include in the RG paper with its existing preamble, counters and references.
 \twocolumn[{
 \section{Testing spectral RG predictions across optimizers}\label{sxn:experiments}
-\noindent A layer can approach the predicted slope $\alpha=2$ even when the model average moves away. We test this distinction by changing how far a matrix moves at each update. On handwritten digits, the change brings both hidden-layer slopes close to their momentum baselines. The model average moves farther above two. Fashion-MNIST and a character-level language model let us ask whether the same average locates a minimum in test loss.\par\medskip
+\noindent A layer can approach the predicted slope $\alpha=2$ even when the model average moves away. We test this distinction by changing how far a matrix moves at each update. On handwritten digits, the change brings both hidden-layer slopes close to their momentum baselines. The model average moves farther above two. We compare the same average with test loss on Fashion-MNIST and test perplexity on Shakespeare.\par\medskip
 \begin{tabularx}{\linewidth}{@{}lXX@{}}\toprule
 Optimizer & Matrix update direction & Matrix step length\\\midrule
 SGD & Negative minibatch gradient & Learning rate times gradient norm\\
@@ -215,5 +215,5 @@ Fashion, continuation & 2 & 2.149 & 89.730 & .3765 & 2.057 & 89.810 & .3342 & 2.
 
 \noindent\textbf{A few images account for much of the loss increase.} In two unaugmented Fashion AdamW runs, the hardest tenth of test images accounts for $91\%$ of the rise in loss. Each run uses the other seed's epoch-60 scores to identify those images. This check ties the rising loss to increasingly costly errors on held-out examples.
 
-\noindent\textbf{The language experiment follows test loss through longer training.} On Shakespeare, we track the same weighted average at each checkpoint. We compare it with next-character test loss and report that loss on the perplexity scale as well.
+\noindent\textbf{The language experiment follows test perplexity through longer training.} On Shakespeare, we compare next-character test perplexity with the same weighted average at each checkpoint.
 \input{shakespeare_experiments}

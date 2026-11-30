@@ -1,36 +1,35 @@
 % Included at the end of the optimizer insert; the existing WW-PGD section follows.
 \twocolumn[{
 \subsection{Next-character prediction on Shakespeare}\label{sxn:rgopt_shakespeare}
-\noindent\textbf{Test loss and perplexity reach a shallow minimum near $\bar\alpha_{\rm w}=2$.} We train a character-level GPT with SGD and momentum (SGDM). Both five-seed means reach their lowest observed value at 33,000 updates. Further training lowers training loss while test loss rises.\par\smallskip
+\noindent\textbf{Test perplexity reaches a shallow minimum near $\bar\alpha_{\rm w}=2$.} We train a character-level GPT with SGD and momentum (SGDM) and follow five seeds through 100,000 updates. All five runs reach their lowest test perplexity within the first third of training.\par\smallskip
 \centering
-\includegraphics[width=.96\linewidth]{optimizer_images/figure19_shakespeare.pdf}
-\captionof{figure}{Shakespeare SGDM. Each dot pairs the five-seed mean exponent from Eq.~\eqref{eq:rgopt:126} with mean test loss (left) or perplexity (right). Color gives the update count. Stars mark both minima at 33,000 updates. Bars show one seed standard error on each axis at the stars and every 10,000 updates. Dashed lines mark $\bar\alpha_{\rm w}=2$.}\label{fig:rgopt_shakespeare}
+\includegraphics[width=.93\linewidth,height=.36\textheight,keepaspectratio]{optimizer_images/figure19_shakespeare.pdf}
+\captionof{figure}{Shakespeare SGDM. Each dot pairs mean test perplexity with the mean exponent from Eq.~\eqref{eq:rgopt:126} across five seeds at the same update. Color gives the update count. The star marks the lowest mean test perplexity at 33,000 updates. Bars show one standard error across seeds on each axis at the star and every 10,000 updates. The dashed line marks $\bar\alpha_{\rm w}=2$.}\label{fig:rgopt_shakespeare}
 \medskip
 }]
-\paragraph{The test-loss trough is shallow.} At 33,000 updates, the mean exponent reaches $1.967\pm0.036$. Mean test loss falls to $1.6863\pm0.0056$ nats per character and mean test perplexity to $5.400\pm0.030$. The neighboring checkpoints give losses of $1.6886$ and $1.6875$. Individual seeds reach their minima between 25,000 and 33,000 updates. The runs locate a low-loss region near two but leave its exact minimum uncertain.
+\paragraph{The minimum lies in a broad trough.} At 33,000 updates, mean test perplexity reaches $5.400\pm0.030$ at $\bar\alpha_{\rm w}=1.967\pm0.036$. The adjacent checkpoints give $5.412$ and $5.406$. Individual seeds reach their minima between 25,000 and 33,000 updates. The runs place the low-perplexity region near two while leaving its exact minimum uncertain.
 
-\paragraph{Later training raises the test loss.} By 100,000 updates, the mean exponent reaches $2.231\pm0.031$. Test loss rises to $1.7587\pm0.0049$ and test perplexity to $5.805\pm0.029$. From 33,000 to 100,000 updates, sampled training loss falls from $1.3339$ to $1.1952$. This divergence indicates overfitting to the training text.
+\paragraph{Longer training separates the training and test curves.} Between 33,000 and 100,000 updates, sampled training perplexity falls from $3.796$ to $3.304$. Over the same interval, test perplexity rises to $5.805\pm0.029$ and the mean exponent reaches $2.231\pm0.031$. The growing gap indicates overfitting to the training text.
 
-\begin{tcolorbox}[marginalbox,title=\textbf{Training and test performance across five seeds}]
+\begin{tcolorbox}[marginalbox,title=\textbf{Perplexity across five SGDM seeds}]
 \centering\small
-\begingroup\setlength{\tabcolsep}{2pt}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}\toprule
-Updates & Train loss & Test loss & Test perplexity\\\midrule
-20,000 & 1.3767 & 1.6941 & 5.442\\
-33,000 & 1.3339 & 1.6863 & 5.400\\
-51,000 & 1.2885 & 1.6954 & 5.449\\
-75,000 & 1.2411 & 1.7222 & 5.597\\
-100,000 & 1.1952 & 1.7587 & 5.805\\\bottomrule
-\end{tabular*}\endgroup\par\smallskip
-\raggedright The table gives seed means. Loss uses nats per character on sampled training text or the full test split.
+Updates & Training & Validation & Test\\\midrule
+20,000 & 3.962 & 4.609 & 5.442\\
+33,000 & 3.796 & 4.542 & 5.400\\
+51,000 & 3.627 & 4.484 & 5.449\\
+75,000 & 3.459 & 4.552 & 5.597\\
+100,000 & 3.304 & 4.661 & 5.805\\\bottomrule
+\end{tabular*}\par\smallskip
+\raggedright Each entry averages five seed perplexities. Training uses sampled text. Validation and test use their full splits.
 \end{tcolorbox}
 
 \newpage
-\paragraph{Perplexity puts log loss on an exponential scale.} Each seed's test loss $L$ averages the negative log probability of the observed next character. Its perplexity is $e^L$. We compute this value for each seed, then average the five perplexities. Both panels summarize the same predictions.
+\paragraph{Perplexity measures next-character prediction.} For each seed, we compute $\mathrm{PPL}=\exp(L)$, where $L$ is mean cross-entropy in nats per character on the chosen split. Its reciprocal gives the geometric mean probability of the observed next characters. We average the five perplexities at each update.
 
-\paragraph{Validation favors a later checkpoint.} Mean validation loss reaches its minimum at 51,000 updates. The stars in Fig.~\ref{fig:rgopt_shakespeare} describe the test trajectory retrospectively.
+\paragraph{Validation favors a later checkpoint.} Mean validation perplexity reaches its minimum of $4.484\pm0.010$ at 51,000 updates. By then, mean test perplexity has risen to $5.449$. The star in Fig.~\ref{fig:rgopt_shakespeare} marks the lowest observed value on the test text.
 
-\paragraph{The layers move at different rates.} From 20,000 to 100,000 updates, the mean exponent of the attention output matrices rises from 1.91 to 3.71. The feedforward output matrices move from 1.54 to 1.67. We apply the same weights within each matrix family.
+\paragraph{The layers move at different rates.} Between 20,000 and 100,000 updates, the mean exponent of the attention output matrices rises from 1.91 to 3.71. The feedforward output matrices move from 1.54 to 1.67. We apply the same weighting rule within each matrix family.
 
-\paragraph{AdamW supplies a short pilot comparison.} At 20,000 updates, mean \emph{validation} perplexity reaches 4.342 for native AdamW, 4.375 for modified AdamW and 4.609 for SGDM. Their relative-tail means reach 2.56, 2.52 and 1.86, respectively. Both AdamW trials stop there. Further SGDM runs will test whether the minimum recurs.
+\paragraph{AdamW supplies a short pilot comparison.} At 20,000 updates, mean \emph{validation} perplexity reaches 4.342 for native AdamW, 4.375 for modified AdamW and 4.609 for SGDM. Their relative-tail means reach 2.56, 2.52 and 1.86, respectively. Longer matched runs can test whether either AdamW variant reaches a similar minimum.
 \clearpage

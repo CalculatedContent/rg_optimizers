@@ -17,8 +17,8 @@ plt.rcParams.update({'font.size':9, 'font.family':'DejaVu Sans', 'axes.spines.to
                      'xtick.major.size':2.5,'ytick.major.size':2.5,'legend.frameon':False,
                      'pdf.fonttype':42, 'ps.fonttype':42, 'savefig.facecolor':'white'})
 COLORS=dict(zip(ARMS,['#126784','#805796','#ad5a21']))
-METR=[('test_loss','Test cross-entropy','Cross-entropy (nats/character)'),
-      ('test_ppl','Test perplexity','Perplexity per character')]
+ALPHA_LABEL = r'Relative-tail mean layer exponent $\bar{\alpha}_{\rm w}$'
+PPL_LABEL = 'Test perplexity per character'
 
 def finish(fig, stem):
     OUT.mkdir(exist_ok=True)
@@ -35,81 +35,86 @@ def colorbar(fig,pts,rect,ticks):
     c.ax.xaxis.set_major_formatter(FuncFormatter(formatk))
     c.set_label('Training updates',labelpad=0)
 
-def test_panel(ax, table, metric, best, bars, norm):
+def test_panel(ax, table, best, bars, norm):
     ax.set_axisbelow(True)
-    ax.grid(axis='y',lw=.55,color='#d8dfe2')
-    ax.axvline(2,color='#536b7c',lw=.95,ls=(0,(3,2)))
-    ax.plot(table.alpha,table[metric],lw=.7,color='#98aab3',zorder=1)
-    for _, point in bars.iterrows():
-        color = '#705135' if point.step == best.step else plt.get_cmap('viridis')(norm(point.step))
-        ax.errorbar(point.alpha, point[metric], xerr=point.alpha_sem, yerr=point[metric+'_sem'],
-                    fmt='none', ecolor=color, elinewidth=.85, capsize=2.25, capthick=.8, zorder=2)
-    dots=ax.scatter(table.alpha,table[metric],c=table.step,cmap='viridis',norm=norm,
-                    s=12,linewidths=.22,edgecolors='white',zorder=3)
-    ax.scatter(best.alpha, best[metric], marker='*',s=94,facecolor='#ef963d',edgecolor='#633c1b',lw=.8,zorder=4)
-    ax.xaxis.set_major_locator(MaxNLocator(5))
-    ax.yaxis.set_major_locator(MaxNLocator(5))
+    ax.grid(axis='both', linewidth=.55, color='#dbe3e8')
+    ax.axvline(2, color='#536b7c', linewidth=1.0, linestyle=(0, (3.5, 2.5)))
+    ax.plot(table.alpha, table.test_ppl, linewidth=.8, color='#b4c2ca', zorder=1)
+    palette = plt.get_cmap('viridis')
+    for point in bars.itertuples():
+        color = '#795434' if point.step == best.step else palette(norm(point.step))
+        ax.errorbar(point.alpha, point.test_ppl, xerr=point.alpha_sem, yerr=point.test_ppl_sem,
+                    fmt='none', ecolor=color, elinewidth=.85, capsize=2.5, capthick=.8, zorder=2)
+    dots = ax.scatter(table.alpha, table.test_ppl, c=table.step, cmap=palette, norm=norm,
+                      s=18, linewidths=.35, edgecolors='white', zorder=3)
+    ax.scatter(best.alpha, best.test_ppl, marker='*', s=112, facecolor='#efa142',
+               edgecolor='#68482c', linewidth=.85, zorder=4)
+    ax.set_xlabel(ALPHA_LABEL, labelpad=3)
+    ax.set_ylabel(PPL_LABEL, labelpad=4)
     return dots
 
-def main_sgdm(summary):
-    cohort=summary.query('optimizer=="SGDM" and step>=20000')
-    assert len(cohort)==161 and (cohort[['test_loss_n','test_ppl_n']]==5).all().all()
-    fig, axes=plt.subplots(1,2,figsize=(7.1,3.23))
-    fig.subplots_adjust(left=.093,right=.99,top=.89,bottom=.32,wspace=.37)
-    norm=Normalize(20000,100000)
-    for ax,(metric,title,units) in zip(axes,METR):
-        best=cohort.loc[cohort[metric].idxmin()]
-        bars=cohort[(cohort.step%10000==0)|(cohort.step==best.step)]
-        pts=test_panel(ax,cohort,metric,best,bars,norm)
-        ax.set_title(title,loc='left',pad=4)
-        ax.set_ylabel(units)
-        ax.set_xlabel(r'Relative-tail mean exponent $\bar{\alpha}$',labelpad=1)
-        label = f'Minimum at {best.step/1000:g}k updates'
-        if metric == 'test_ppl':
-            ax.yaxis.set_major_locator(MultipleLocator(.1))
-            label += (f'\n' + r'$\bar{\alpha}$' + f' = {best.alpha:.3f} ± {best.alpha_sem:.3f}'
-                      f'\nPPL = {best.test_ppl:.3f} ± {best.test_ppl_sem:.3f}')
-        else:
-            label += f'\n{best.test_loss:.4f} ± {best.test_loss_sem:.4f} nats/char'
-        ax.annotate(label, xy=(best.alpha,best[metric]), xytext=(.055,.72),textcoords='axes fraction',
-                    va='top',fontsize=7.6,color='#243d4e',linespacing=1.18,
-                    bbox=dict(boxstyle='round,pad=.23',fc='white',ec='#c9d3d8',lw=.6),
-                    arrowprops=dict(arrowstyle='-',lw=.85,color='#826850',shrinkA=2,shrinkB=7))
-    colorbar(fig,pts,[.315,.115,.38,.027],np.arange(20000,100001,20000))
-    finish(fig,'shakespeare_sgdm_relative_test')
 
-def pilot_test(replay,arm):
-    cohort=replay[(replay.optimizer==arm)&(replay.step>=500)]
-    all_arms=replay[replay.step>=500]
-    fig,axs=plt.subplots(2,2,figsize=(7.1,4.9))
-    fig.subplots_adjust(left=.093,right=.99,top=.87,bottom=.195,hspace=.67,wspace=.37)
-    fig.text(.093,.97,arm+' pilot',va='top',fontsize=12,weight='bold',color='#172e40')
-    norm=Normalize(500,20000)
-    for j,(metric,title,units) in enumerate(METR):
-        best=cohort.loc[cohort[metric].idxmin()]
-        for row,start in enumerate((500,10000)):
-            q=cohort[cohort.step>=start]
-            bars=q[(q.step%2500==0)|(q.step==best.step)|(q.step==start)]
-            ax=axs[row,j]; pts=test_panel(ax,q,metric,best,bars,norm)
-            # Use the same limits for the two, separately plotted optimizer pilots.
-            ref=all_arms[all_arms.step>=start]
-            minima = all_arms.groupby('optimizer')[metric].idxmin()
-            refbars=ref[(ref.step%2500==0)|(ref.step.isin(all_arms.loc[minima,'step']))|(ref.step==start)]
-            for metric_name,lows,highs in [('alpha',min(ref.alpha.min(),2),max(ref.alpha.max(),2)),
-                                            (metric,ref[metric].min(),ref[metric].max())]:
-                lo=min(lows, (refbars[metric_name]-refbars[metric_name+'_sem']).min())
-                hi=max(highs,(refbars[metric_name]+refbars[metric_name+'_sem']).max())
-                pad=.055*(hi-lo)
-                (ax.set_xlim if metric_name=='alpha' else ax.set_ylim)(lo-pad,hi+pad)
-            ax.set_ylabel(units)
-            ax.set_title(title if row==0 else '10k–20k updates',loc='left',size=9.5,pad=3)
-            if row:
-                ax.set_xlabel(r'Relative-tail mean exponent $\bar{\alpha}$',labelpad=1)
-                ax.text(.03,.96, f'Min. {best.step/1000:g}k',
-                        transform=ax.transAxes,fontsize=7.5,va='top',
-                        bbox=dict(facecolor='white',edgecolor='none',pad=1))
-    colorbar(fig,pts,[.32,.074,.37,.018],[500,5000,10000,15000,20000])
-    finish(fig, 'shakespeare_'+arm.lower().replace(' ','_')+'_relative_test')
+def mark_minimum(ax, best, position, fontsize=8.1, align='left'):
+    label = (f'Minimum at {best.step/1000:g}k updates\n'
+             + r'$\bar{\alpha}_{\rm w}$' + f' = {best.alpha:.3f} ± {best.alpha_sem:.3f}\n'
+             + f'Perplexity = {best.test_ppl:.3f} ± {best.test_ppl_sem:.3f}')
+    ax.annotate(label, xy=(best.alpha, best.test_ppl), xytext=position, textcoords='axes fraction',
+                va='top', ha=align, fontsize=fontsize, color='#243d4e', linespacing=1.24, zorder=5,
+                bbox=dict(boxstyle='round,pad=.30', facecolor='white', edgecolor='#cbd6df', linewidth=.65),
+                arrowprops=dict(arrowstyle='-', linewidth=.85, color='#795434', shrinkA=0, shrinkB=7))
+
+
+def main_sgdm(summary):
+    cohort = summary.query('optimizer == "SGDM" and step >= 20000').sort_values('step')
+    assert len(cohort) == 161 and (cohort[['alpha_n', 'test_ppl_n']] == 5).all().all()
+    best = cohort.loc[cohort.test_ppl.idxmin()]
+    bars = cohort[(cohort.step % 10000 == 0) | (cohort.step == best.step)]
+    fig, ax = plt.subplots(figsize=(7.1, 3.75))
+    fig.subplots_adjust(left=.11, right=.985, top=.90, bottom=.285)
+    dots = test_panel(ax, cohort, best, bars, Normalize(20000, 100000))
+    ax.set_title('Shakespeare GPT trained with SGDM', loc='left', fontsize=12, pad=8)
+    ax.xaxis.set_major_locator(MultipleLocator(.1))
+    ax.yaxis.set_major_locator(MultipleLocator(.1))
+    ax.margins(x=.05, y=.075)
+    mark_minimum(ax, best, (.095, .53))
+    colorbar(fig, dots, [.315, .099, .40, .021], np.arange(20000, 100001, 20000))
+    finish(fig, 'shakespeare_sgdm_relative_test')
+
+
+def pilot_test(replay, arm):
+    cohort = replay[(replay.optimizer == arm) & (replay.step >= 500)].sort_values('step')
+    assert len(cohort) == 40 and (cohort[['alpha_n', 'test_ppl_n']] == 5).all().all()
+    all_arms = replay[replay.step >= 500]
+    minima = all_arms.loc[all_arms.groupby('optimizer').test_ppl.idxmin()]
+    best = cohort.loc[cohort.test_ppl.idxmin()]
+    fig, axes = plt.subplots(1, 2, figsize=(7.1, 3.75))
+    fig.subplots_adjust(left=.087, right=.986, top=.81, bottom=.285, wspace=.26)
+    fig.text(.087, .96, arm + ' pilot', va='top', fontsize=12, weight='bold', color='#172e40')
+    for ax, start, title in zip(axes, (500, 10000), ('500–20,000 updates', '10,000–20,000 updates')):
+        q = cohort[cohort.step >= start]
+        bars = q[(q.step % 2500 == 0) | (q.step == best.step) | (q.step == start)]
+        dots = test_panel(ax, q, best, bars, Normalize(500, 20000))
+        ax.set_title(title, loc='left', fontsize=9.25, pad=4)
+        # The two pilot files use the same limits for each training window.
+        ref = all_arms[all_arms.step >= start]
+        ref_bars = ref[(ref.step % 2500 == 0) | (ref.step == start) | (ref.step.isin(minima.step))]
+        for name, set_limits in [('alpha', ax.set_xlim), ('test_ppl', ax.set_ylim)]:
+            low = min(ref[name].min(), (ref_bars[name] - ref_bars[name + '_sem']).min())
+            high = max(ref[name].max(), (ref_bars[name] + ref_bars[name + '_sem']).max())
+            if name == 'alpha':
+                low, high = min(low, 2), max(high, 2)
+            pad = .065 * (high - low)
+            set_limits(low - pad, high + pad)
+        ax.xaxis.set_major_locator(MaxNLocator(5))
+        ax.yaxis.set_major_locator(MaxNLocator(5))
+    axes[1].set_ylabel('')
+    for ax in axes:
+        ax.set_xlabel('')
+    fig.text(.54, .195, ALPHA_LABEL, va='center', ha='center', color='#1e2b36')
+    mark_minimum(axes[1], best, (.985, .95), fontsize=7.25, align='right')
+    colorbar(fig, dots, [.315, .099, .40, .021], [500, 5000, 10000, 15000, 20000])
+    finish(fig, 'shakespeare_' + arm.lower().replace(' ', '_') + '_relative_test')
+
 
 def early_trajectories(table):
     fig,axs=plt.subplots(3,2,figsize=(7.1,5.95),sharex=True,sharey='col')
