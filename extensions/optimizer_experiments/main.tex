@@ -140,7 +140,6 @@
 \small \texttt{charles@calculationconsulting.com}}
 \date{November 5, 2026}
 
-\hypersetup{pdftitle={A Spectral Renormalization-Group View of Learning},pdfauthor={Charles H. Martin}}
 \begin{document}
 \maketitle
 
@@ -159,7 +158,7 @@
   to remove arbitrary layer scale along the proposed RG flow.
    The resulting spectral RG flow connects the HTSR and SETOL theories to optimizers
    such as SGD with momentum, AdamW, and Muon, and motivates a new optimizer extension, WW-PGD.
-   On digit MNIST and a Fashion-MNIST continuation, matching AdamW's matrix step length to momentum SGD moves the relative-tail mean farther above two at the central settings. At minimum Shakespeare test perplexity, the unclipped mean is near two for momentum SGD. Testing every layer with Fix-Fingers puts modified AdamW near two. Across both image datasets, the ERG rank gap takes both signs below two.
+   On digit MNIST, substituting the momentum step length for AdamW's matrix step length raises the fitted model exponent in 27 of 40 matched comparisons. Fashion-MNIST tests when this change carries the spectrum past two. Across both datasets, the ERG rank gap takes both signs below two.
    Together, these results point toward a spectral Renormalization-Group view of learning,
    in which NNs may approach shared spectral structure in the settings studied here.
 \end{abstract}
@@ -1150,7 +1149,7 @@ The plotted curves report the mean and standard deviation for each layer across 
 
 Figure~\ref{fig:wwpgd_alpha_per_layer} shows the layerwise results.
 AdamW alone lets the $\alpha_\ell(t)$ exponents separate by layer.
-The FC1 exponent satisfies $\alpha_\ell(t)<2$ throughout most of training, while the FC2 exponent satisfies $\alpha_\ell(t)\geq2$.
+As in the Muon comparison, the FC1 exponent satisfies $\alpha_\ell(t)<2$ throughout most of training, while the FC2 exponent satisfies $\alpha_\ell(t)\geq2$.
 FC3  satisfies $\alpha_\ell(t)\gg2$; however, this does not materially change the results.
 
 WW-PGD improves the layer $\alpha_\ell(t)$ for all layers, while keeping the training and test accuracies close to, or only slightly below, the baseline AdamW results.
@@ -1165,7 +1164,7 @@ A three-layer MNIST MLP is trained with AdamW alone or AdamW plus WW-PGD. Top: l
 \label{fig:wwpgd_alpha_per_layer}
 \end{figure}
 
-WW-PGD brings the individual layer exponents closer to two early in this experiment. The Muon runs use different architectures, update rules and schedules, which prevents a matched estimate of relative speed.
+WW-PGD reaches a near-two mean early in this experiment. The Muon runs use different architectures, update rules and schedules, which prevents a matched estimate of relative speed.
 This makes WW-PGD a direct finite-step test of the spectral-RG optimizer hypothesis.
 
 

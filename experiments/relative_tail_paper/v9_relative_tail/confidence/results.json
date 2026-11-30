@@ -1,0 +1,59 @@
+{
+  "confidence_pairs": 292,
+  "high_confidence": [
+    {
+      "dataset": "Digits",
+      "optimizer": "adamw",
+      "widened": 45,
+      "eligible": 45
+    },
+    {
+      "dataset": "Digits",
+      "optimizer": "magnitude_graft",
+      "widened": 21,
+      "eligible": 40
+    },
+    {
+      "dataset": "Digits",
+      "optimizer": "sgdm",
+      "widened": 15,
+      "eligible": 46
+    },
+    {
+      "dataset": "Fashion",
+      "optimizer": "adamw",
+      "widened": 32,
+      "eligible": 32
+    },
+    {
+      "dataset": "Fashion",
+      "optimizer": "magnitude_graft",
+      "widened": 23,
+      "eligible": 23
+    },
+    {
+      "dataset": "Fashion",
+      "optimizer": "sgdm",
+      "widened": 20,
+      "eligible": 20
+    }
+  ],
+  "paired_fashion_adamw": {
+    "hardest_tenth_pct": 91.26,
+    "validation_logit_scales": [
+      1.4124,
+      1.4248
+    ],
+    "log_loss_rise_reproduced_pct": 57.84,
+    "top8_trace_shares_pct_at_60_120": {
+      "fc1": [
+        28.124,
+        26.462
+      ],
+      "fc2": [
+        49.439,
+        47.873
+      ]
+    }
+  }
+}

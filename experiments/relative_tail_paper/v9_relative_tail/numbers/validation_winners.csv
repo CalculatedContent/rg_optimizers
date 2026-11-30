@@ -1,0 +1,7 @@
+cohort,seed,batch,rate,arm,epoch,model,test_accuracy_pct,test_loss,validation_loss,validation_accuracy_pct,dist,dataset,n_correct,rule
+Digits sweep,31004,128,1,magnitude_graft,120,1.98629816,98.45,0.131444215,0.146305794,98.42,0.0137018393,Digit MNIST,9845,square_root_k
+Fashion original,31003,128,0.5,sgdm,120,2.00856914,89.77,0.845108337,0.659321118,91.06,0.00856913502,Fashion-MNIST,8977,square_root_k
+Fashion continuation,31001,256,1,magnitude_graft,120,2.10200473,89.54,0.476264136,0.407909149,90.88,0.10200473,Fashion-MNIST,8954,square_root_k
+Digits sweep,31004,128,1,magnitude_graft,120,2.33677488,98.45,0.131444215,0.146305794,98.42,0.336774882,Digit MNIST,9845,relative_k_over_N
+Fashion original,31003,128,0.5,sgdm,120,1.96692676,89.77,0.845108337,0.659321118,91.06,0.0330732369,Fashion-MNIST,8977,relative_k_over_N
+Fashion continuation,31001,256,1,magnitude_graft,120,2.34927996,89.54,0.476264136,0.407909149,90.88,0.349279957,Fashion-MNIST,8954,relative_k_over_N
