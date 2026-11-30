@@ -1,0 +1,74 @@
+% Standalone experimental section. Compile twice with pdfLaTeX.
+\documentclass[10pt,twocolumn]{article}
+\usepackage[letterpaper,margin=0.68in,columnsep=0.23in]{geometry}
+\usepackage{amsmath,amssymb,graphicx,booktabs,caption,microtype}
+\usepackage[hidelinks]{hyperref}
+\captionsetup{font=small,labelfont=bf,labelsep=period}
+\begin{document}
+\setcounter{page}{32}
+\setcounter{section}{7}
+\setcounter{subsection}{7}
+\setcounter{figure}{18}
+\setcounter{table}{7}
+% Two-page alternative. The parent paper supplies the counters and preamble.
+\twocolumn[{
+\subsection{Next-character prediction on Shakespeare}\label{sxn:rgopt_shakespeare}
+\noindent\textbf{Test accuracy peaks after test perplexity reaches its minimum.}
+We extend the MNIST and Fashion-MNIST comparison to next-character prediction. With SGD and momentum (SGDM), perplexity reaches a broad minimum near $\bar\alpha_{\rm w}=2$. Later checkpoints predict more characters correctly even as their test loss rises.\par\medskip
+\noindent\textbf{Learning the next character, 0--20,000 updates}\par\smallskip
+\begin{minipage}[t]{.492\linewidth}\centering\textbf{Original tail weight $\sqrt{k}$}\par\smallskip\includegraphics[width=\linewidth]{optimizer_images/early_sgdm_original.pdf}\end{minipage}\hfill
+\begin{minipage}[t]{.492\linewidth}\centering\textbf{Relative tail weight $k/N$}\par\smallskip\includegraphics[width=\linewidth]{optimizer_images/sgdm_early_accuracy.pdf}\end{minipage}\par
+\smallskip
+\noindent\textbf{Training past minimum test perplexity, 20,000--100,000 updates}\par\smallskip
+{\centering\includegraphics[width=.986\linewidth]{optimizer_images/late_test_trajectory.pdf}\par}
+\captionof{figure}{SGDM on Tiny Shakespeare. Upper panels share five seeds and validation predictions. The original (left) weights tail size by $\sqrt{k}$. The reconstruction (right) uses the fitted fraction $k/N$. Both show 95\% pointwise intervals. Lower panels use $k/N$ and the same test checkpoints every 500 updates. Bars give one standard error across seeds on both axes at selected steps.}\label{fig:rgopt_shakespeare}
+\smallskip
+}]
+\noindent\textbf{The benchmark fits on a CPU.}
+\href{https://huggingface.co/datasets/karpathy/tiny_shakespeare}{Tiny Shakespeare} contains 1.1 million characters from Shakespeare's plays. Our four-block GPT predicts the next character from up to 64 preceding ones. We reserve the final $5\%$ for testing and the preceding $5\%$ for validation. Accuracy counts correct first choices. Perplexity exponentiates the average negative log probability of the observed character.
+
+\par\smallskip\noindent\textbf{Early learning carries the mean below two.}
+Under the relative-tail rule, the mean falls from $2.706$ at 500 updates to $1.805$ at 10,000. It then rises to $1.863$ at 20,000. Validation accuracy rises from $29.09\%$ to $51.47\%$ to $54.21\%$. The turn in the curve survives the change of averaging rule. A mean below $2$ during early learning thus occurs alongside better validation predictions.
+\newpage
+\noindent\textbf{Higher test accuracy can accompany overfitting.}
+At 33,000 updates, SGDM gives test perplexity $5.400\pm0.030$, test accuracy $51.83\%$ and $\bar\alpha_{\rm w}=1.967\pm0.036$. The neighboring perplexities, 5.412 and 5.406, show how flat the minimum is. Accuracy peaks much later, at $52.68\%$ after 97,500 updates, when perplexity has risen to $5.746$.
+
+\par\smallskip\noindent\textbf{The divergence persists above two.}
+From 33k to 100k, all five seeds reduce their training loss while both test accuracy and test perplexity rise. Sampled training cross-entropy falls from $1.334$ to $1.195$ nats per character. Mean test perplexity ends at $5.805$, accuracy at $52.59\%$ and the mean exponent at $2.231$. The five-seed mean exponent stays above $2$ at every measured checkpoint from 37,000 onward. Overfitting thus persists above $2$.
+
+\twocolumn[{
+\subsubsection*{What changes with AdamW?}
+\noindent\textbf{The step-length correction and the tail refit act at different stages.}
+Corrected AdamW keeps AdamW's update direction and takes the matrix step length from SGDM. All three optimizers train for 100,000 updates on the same five seeds. A tail refit changes how we estimate a layer exponent from saved weights. Every fitting rule leaves the model's predictions intact.\par\medskip
+{\centering\includegraphics[width=.98\linewidth]{optimizer_images/adamw_comparison.pdf}\par}
+\captionof*{figure}{\textbf{Figure~\ref{fig:rgopt_shakespeare} (continued).} The two AdamW variants share axes. Each curve connects the five checkpoints with complete spectra in both runs (20k, 40k, 60k, 80k, 100k). Filled markers identify 20k. At any checkpoint the raw and refitted points have identical perplexity. Bars give one standard error across five seeds on both axes. All 161 perplexity measurements enter the search for the minimum.}\par\medskip
+
+}]
+\noindent\textbf{What a tail refit changes.}
+Each layer supplies a spectrum of squared singular values. WeightWatcher fits a power law above a lower cutoff. Its exponent measures how quickly large values become rare. The model mean weights each layer by $(k/N)/(D+0.02)$, where $k/N$ is the fitted share of its spectrum and $D$ is the Kolmogorov--Smirnov fit distance.
+
+\par\smallskip\noindent\textbf{Some layers admit very different fits.}
+At 20k, corrected AdamW's first feedforward output ranges from $1.80$ to $12.57$ across seeds. Fix-Fingers tests omitting two through six of the largest eigenvalues. It estimates the lower cutoff again and accepts the first exponent drop greater than one. For the first feedforward input, the mean fitted tail grows from 13.8 to 125.4 of 128 eigenvalues. Its exponent falls from 5.06 to 1.33 and its weight increases.
+
+\par\smallskip
+{\centering\includegraphics[width=.94\columnwidth,trim=0 0 0 136bp,clip]{optimizer_images/shakespeare_modified.pdf}\par}
+{\small Layer exponents at 20k (mean $\pm$ one seed standard error). T/P denote embeddings for tokens and positions, Q/A the query--key--value projection and attention output, and I/O the feedforward input and output.}\par
+\newpage
+\noindent\textbf{Corrected AdamW at 20,000 updates.}
+Its lowest mean test perplexity in the 20k--100k comparison is $5.111\pm0.016$. At that checkpoint, the original fits give $2.520\pm0.105$. Testing every matrix for a refit gives $1.977\pm0.021$. Of the 36 accepted refits, 30 began with $\hat\alpha\leq6$. Restricting refits to the steeper slopes gives $2.445\pm0.077$. By 100k, mean perplexity reaches $6.520$ and the refitted mean reaches $2.390$.\par\medskip
+{\centering\footnotesize\setlength{\tabcolsep}{.5pt}
+\noindent\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lccc@{}}\toprule
+Optimizer & Raw fits & Raw $\hat\alpha>6$ & All eligible\\\midrule
+SGDM & $1.967\,{\pm}\,0.036$ & $1.959\,{\pm}\,0.033$ & $1.673\,{\pm}\,0.012$\\
+AdamW & $2.557\,{\pm}\,0.102$ & $2.394\,{\pm}\,0.069$ & $1.746\,{\pm}\,0.025$\\
+Corrected AdamW & $2.520\,{\pm}\,0.105$ & $2.445\,{\pm}\,0.077$ & $1.977\,{\pm}\,0.021$\\\bottomrule
+\end{tabular*}\par}
+\captionof{table}{Relative-tail mean at minimum mean test perplexity in the 20k--100k window. Values give means $\pm$ one standard error across five seeds.}\label{tab:rgopt:shakespeare_fits}
+
+\par\smallskip\noindent\textbf{The lower cutoff drives the shift.}
+Keeping the old cutoffs and removing the same upper eigenvalues gives a corrected AdamW mean of $2.543$. Keeping the new cutoffs and restoring the top eigenvalues gives $1.958$. Across the 36 fits that change, the median $D$ rises from 0.095 to 0.143. Fitting a broader range changes the estimated exponent even as the fit distance increases.
+\par\smallskip\noindent\textbf{Standard AdamW gives the lowest perplexity.}
+Its mean test perplexity is $5.052\pm0.011$ at 20k. By 100k, its refitted mean approaches $2.008$ while perplexity worsens to $6.038$. The fits therefore help interpret a training trajectory, but perplexity remains the direct comparison of predictive performance across optimizers. The \href{https://github.com/CalculatedContent/rg_optimizers/tree/paper/relative-tail-extension/experiments/relative_tail_paper/v9_relative_tail}{experiment archive} supplies the data and CPU reproduction scripts.
+\clearpage
+
+\end{document}
