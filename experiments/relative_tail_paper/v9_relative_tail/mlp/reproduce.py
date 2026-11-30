@@ -1,4 +1,4 @@
-"""Recompute relative-tail MLP averages and replace only Figure 15 in the v9 plates."""
+"""Recompute relative-tail MLP averages and redraw Figure 15, and relabel the archived Figure 16."""
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -6,6 +6,7 @@ import pymupdf
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
+from matplotlib.font_manager import FontProperties, findfont
 from matplotlib.lines import Line2D
 import numpy as np
 import pandas as pd
@@ -15,7 +16,7 @@ DATA, RESULTS, FIGURES = (ROOT/name for name in ('data','results','figures'))
 KEY = ['cohort','seed','batch','rate','arm','epoch']
 SETTING = [field for field in KEY if field != 'seed']
 DATASETS = ['Digit MNIST','Fashion-MNIST']
-ARMS = {'sgdm':'SGD + momentum','adamw':'AdamW','magnitude_graft':'Modified AdamW'}
+ARMS = {'sgdm':'SGD + momentum','adamw':'AdamW','magnitude_graft':'Corrected AdamW'}
 COLORS = {20:'#70aed4',30:'#24649a',60:'#8256a1',90:'#d17a17',120:'#933a28'}
 
 def estimates():
@@ -157,10 +158,40 @@ def draw_figure15(checkpoints, means, winners):
     plt.close(fig)
 
 
+def retitle_gap_plate(page):
+    """Retitle the archived vector panel in place without redrawing its data."""
+    old_title = 'Modified AdamW'
+    new_title = ARMS['magnitude_graft']
+    spans = [span for block in page.get_text('dict')['blocks'] for line in block.get('lines', [])
+             for span in line['spans'] if span['text'] == old_title]
+    assert len(spans) == 2 and all(s['font'] == 'DejaVuSans-Bold' for s in spans)
+    font_file = findfont(FontProperties(family='DejaVu Sans', weight='bold'))
+    font = pymupdf.Font(fontfile=font_file)
+    for span in spans:
+        page.add_redact_annot(span['bbox'], fill=False)
+    page.apply_redactions(images=0, graphics=0)
+    for span in spans:
+        old_box = pymupdf.Rect(span['bbox'])
+        width = font.text_length(new_title, fontsize=span['size'])
+        x = (old_box.x0 + old_box.x1 - width) / 2
+        page.insert_text((x, span['origin'][1]), new_title, fontsize=span['size'],
+                         fontname='OptimizerHeading', fontfile=font_file)
+
+
 def assemble_plates():
     with pymupdf.open(FIGURES/'figure15_accuracy.pdf') as updated:
         with pymupdf.open(DATA/'v9_figures16_18.pdf') as preserved:
             assert len(updated)==1 and len(preserved)==3
+            retitle_gap_plate(preserved[0])
+            with pymupdf.open() as gap_figure:
+                gap_figure.insert_pdf(preserved, from_page=0, to_page=0)
+                gap_figure.save(FIGURES/'figure16_erg_gap.pdf',garbage=4,deflate=True,no_new_id=True)
+                gap_page = gap_figure[0]
+                # Match the width of the original 175-dpi Matplotlib preview.
+                scale = int(gap_page.rect.width * 175 / 72) / gap_page.rect.width
+                preview = gap_page.get_pixmap(matrix=pymupdf.Matrix(scale, scale))
+                preview.set_dpi(175, 175)
+                preview.save(FIGURES/'figure16_erg_gap.png')
             updated.insert_pdf(preserved)
         updated.save(FIGURES/'optimizer_figures.pdf',garbage=4,deflate=True,no_new_id=True)
 

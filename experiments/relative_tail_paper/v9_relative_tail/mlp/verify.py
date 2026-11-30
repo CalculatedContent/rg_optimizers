@@ -89,10 +89,24 @@ def check_plates(original_zip):
         with compare:
             for j in range(3):
                 a,b=compare[j+offset],new[j+1]
-                assert a.rect==b.rect and a.get_text()==b.get_text()
-                np.testing.assert_array_equal(
-                    np.frombuffer(a.get_pixmap(matrix=pymupdf.Matrix(2,2),alpha=False).samples,dtype='uint8'),
-                    np.frombuffer(b.get_pixmap(matrix=pymupdf.Matrix(2,2),alpha=False).samples,dtype='uint8'))
+                assert a.rect == b.rect
+                assert a.get_text(sort=True).replace('Modified AdamW','Corrected AdamW') == b.get_text(sort=True)
+                scale = pymupdf.Matrix(2, 2)
+                pixels = []
+                for page in (a,b):
+                    pixmap = page.get_pixmap(matrix=scale, alpha=False)
+                    pixels.append(np.frombuffer(pixmap.samples, dtype=np.uint8).reshape(
+                        pixmap.height, pixmap.width, 3).copy())
+                if j == 0:
+                    original = a.search_for('Modified AdamW')
+                    updated = b.search_for('Corrected AdamW')
+                    assert len(original) == len(updated) == 2
+                    for before, after in zip(original, updated):
+                        box = ((before | after) + (-1,-1,1,1)) * scale
+                        x0,y0,x1,y1 = box.irect
+                        for image in pixels:
+                            image[y0:y1,x0:x1] = 0
+                np.testing.assert_array_equal(*pixels)
 
 
 if __name__=='__main__':
@@ -104,5 +118,5 @@ if __name__=='__main__':
         assert hashlib.sha256(args.original_rows.read_bytes()).hexdigest()=='c61b593342c0da5e0f60755eb60077230ff62bf5623489196859fdf4c2f7a25f'
     n,lo,hi=check_outputs(args.original_rows)
     check_plates(args.original_zip)
-    print(f'Checked 1,170 model means, {n} plotted means and their seed SEMs, and three unchanged plates. '
+    print(f'Checked 1,170 model means, {n} plotted means and their seed SEMs, and all v9 plate pixels outside the two renamed headings. '
           f'The 1,153 noncollapsed points cover {lo:.6f} to {hi:.6f}.')

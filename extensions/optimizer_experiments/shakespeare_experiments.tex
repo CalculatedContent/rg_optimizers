@@ -1,34 +1,77 @@
-% The preceding MLP section ends on its original page.
+% Start the language experiment on a fresh page.
 \twocolumn[{
 \subsection{Next-character prediction on Shakespeare}\label{sxn:rgopt_shakespeare}
-\noindent\textbf{Does the RG prediction carry over from images to text?}
-We extend the MNIST and Fashion-MNIST test to a language model. Its layer exponents vary widely. At the lowest observed test perplexity, SGD with momentum (SGDM) gives a confidence-weighted, relative-tail mean near the predicted value of $2$. Modified AdamW uses the same step-length correction as in the MLPs. Its mean comes near $2$ only when we test every matrix for a tail refit. Standard AdamW misses $2$ under all three rules.\par\smallskip
-\noindent\textbf{Tiny Shakespeare makes this test small enough to run on a CPU.}
-\href{https://huggingface.co/datasets/karpathy/tiny_shakespeare}{Karpathy's corpus} contains 1.1 million characters from Shakespeare's plays. Our four-block GPT reads up to 64 characters to predict the next one. Perplexity, $\exp(L_{\rm test})$, expresses mean cross-entropy in nats as an effective number of next-character choices. Lower is better. Each optimizer ran for 100,000 updates on the same five seeds. We evaluated every 500 updates from 20,000 onward. Modified AdamW's \href{https://github.com/CalculatedContent/rg_optimizers/blob/5703e5f10c2551ee6164fad7498c0162216ddc1d/short_test_adamw_graft/experiments/2026-11-30_adamw_long100k/results/runs/modified/seed_1340/design.json}{base learning rate} reached its floor of $10^{-4}$ at 17,000 and stayed there.\par\smallskip
-\centering\includegraphics[width=.485\linewidth]{optimizer_images/shakespeare_sgdm.pdf}\hfill
-\includegraphics[width=.485\linewidth]{optimizer_images/shakespeare_modified.pdf}\par
-\captionof{figure}{Upper panels follow five-seed means from early (purple) to late (yellow) updates. Stars mark the lowest mean perplexity in the window. Dashes mark $2$. SGDM shows every 500th update, with errors on both axes every 10k and at the star. Modified AdamW shows all seven refitted checkpoints with errors. Lower panels give layer means at the stars. All bars show one standard error across seeds. T/P denote token/position embeddings, Q/A the combined query--key--value projection and attention output, and I/O the feedforward input and output.}\label{fig:rgopt_shakespeare}
-\smallskip
+\noindent\textbf{Does the RG prediction carry over from image classification to language?}
+On MNIST and Fashion-MNIST we compared the average layer exponent with classification accuracy. On Tiny Shakespeare we ask whether that mean approaches the RG prediction of $2$ when a language model best predicts unseen text. SGD with momentum gives a mean near $2$ even though individual layers differ widely. Step-length-corrected AdamW gives a similar result only when we reconsider which eigenvalues enter each layer's fit.\par\medskip
 }]
-\textbf{SGDM reaches a broad minimum.} At 33k updates, perplexity reaches $5.400\pm0.030$ and $\bar\alpha_{\rm w}=1.967\pm0.036$. Adjacent checkpoints give 5.412 and 5.406. By 100k, perplexity rises to 5.805 and the raw mean to 2.231.
+\noindent\textbf{A language model small enough for a CPU.}
+\href{https://huggingface.co/datasets/karpathy/tiny_shakespeare}{Karpathy's Tiny Shakespeare corpus} contains 1.1 million characters from several plays. A four-block GPT reads up to 64 preceding characters and predicts the next one, including spaces and punctuation. We split the text in reading order, using the first 90\% for training, the next 5\% for validation and the final 5\% for testing.
 
-\textbf{Steep fits prompted a refit.} At 20k, modified AdamW's first feedforward output spans $1.80$ to $12.57$ across seeds. WeightWatcher's Fix-Fingers tests dropping two to six leading eigenvalues. It refits the lower cutoff and accepts the first exponent drop greater than one.
+\par\smallskip\noindent\textbf{What perplexity measures.}
+The model assigns a probability to each possible next character. A confident mistake assigns little probability to the character that actually follows and raises the test loss. The loss $L_{\rm test}$ averages the negative log of that probability over the test text. We report $\exp(L_{\rm test})$, the test perplexity. A perplexity of five gives the same average loss as a model that assigns equal probability to five choices at each step. Lower values mean better predictions.
 
-\textbf{Refits change the layer weights.} The first feedforward input's mean tail grows from 13.8 to 125.4 of 128 eigenvalues. Its mean exponent falls from 5.06 to 1.33 and its weight rises under Eq.~\eqref{eq:rgopt:126}. Of 36 changed fits, 30 began with $\hat\alpha\leq6$.
+\par\smallskip\noindent\textbf{The same training horizon for all three optimizers.}
+SGD with momentum (SGDM), standard AdamW and corrected AdamW each ran for 100,000 updates on the same five seeds. We measured perplexity every 500 updates from 20,000 onward, giving 161 checkpoints per run. At each checkpoint we first computed perplexity and the model exponent for each seed. We then averaged those values across seeds. The test minimum identifies the lowest of these mean perplexities.
 
-\textbf{SGDM favors the original fits.} Refitting lowers its mean to $1.673$. The modified AdamW result depends on this choice of estimator.
+\par\smallskip\noindent\textbf{What a layer exponent measures.}
+For a weight matrix $W$, the eigenvalues of $W^{\mathsf T}W$ are its squared singular values. Each measures how strongly $W$ stretches one of a set of orthogonal input directions. The largest eigenvalues form the upper tail of that spectrum. WeightWatcher chooses a lower cutoff and fits a power law to the eigenvalues above it. The exponent $\hat\alpha$ describes how rapidly large values become rare. A short tail may cover only a handful of eigenvalues. To test its sensitivity, a \emph{tail refit} leaves out a few of the largest values, selects a new lower cutoff and fits the slope again. The model keeps its trained weights and predictions throughout.
+
+\par\smallskip\noindent\textbf{How we combine the layers.}
+Equation~\eqref{eq:rgopt:126} gives more weight to a fit that covers a larger fraction $k/N$ of its layer's spectrum or follows the fitted power law more closely. Here $k$ counts fitted eigenvalues, $N$ counts the full spectrum and $D$ measures the largest gap between the empirical and fitted cumulative distributions. WeightWatcher chooses the lower cutoff that minimizes $D$ for each original fit. We weight each fitted exponent by $(k/N)/(D+0.02)$ and normalize the weights to sum to one within each run. The GPT supplies 18 distinct matrices. Its token embedding and output share weights and contribute once.
 
 \newpage
-\noindent\textbf{The fitting rule changes the comparison.}\par\smallskip
+\noindent\includegraphics[width=\linewidth]{optimizer_images/shakespeare_sgdm.pdf}\par
+\captionof{figure}{Tiny Shakespeare with SGDM. The upper panel follows the five-seed mean every 500 updates from 20k (purple) to 100k (yellow). The star marks the lowest mean test perplexity. The dashed line marks $\bar\alpha_{\rm w}=2$. Bars show one standard error across seeds on both axes every 10k updates and at the star. The lower panel shows each matrix at the star. T/P denote token/position embeddings, Q/A the combined query--key--value projection and attention output, and I/O the feedforward input and output.}\label{fig:rgopt_shakespeare}
+
+\par\smallskip\noindent\textbf{SGDM at 33,000 updates.}
+Test perplexity reaches $5.400\pm0.030$ and the original layer fits give $\bar\alpha_{\rm w}=1.967\pm0.036$. The adjacent checkpoints give perplexities of 5.412 and 5.406. Those differences are small beside the seed uncertainty. By 100,000 updates, perplexity has risen to $5.805\pm0.029$ and the mean exponent to $2.231\pm0.031$.
+
+\par\smallskip\noindent\textbf{A mean near two allows large differences between layers.}
+At 33k the position embedding gives $\hat\alpha=1.41$ averaged over seeds. The first attention block's output gives $7.48$. Both contribute to the same model mean. The model mean starts at 1.863 at 20k, reaches 1.967 at the minimum and later passes $2$. Figure~\ref{fig:rgopt_shakespeare} shows how much more widely the individual layers vary.
+
+\par\smallskip\noindent\textbf{Reproducing the comparison.}
+The \href{https://github.com/CalculatedContent/rg_optimizers/tree/paper/relative-tail-extension/experiments/relative_tail_paper/v9_relative_tail/reproduce_shakespeare}{Shakespeare supplement} includes the test measurements and layer fits. Running \texttt{python reproduce.py} in that directory regenerates the plots and the table on a CPU. Appendix~\ref{app:rgopt_reproduction} links the training and replay scripts.
+
+\twocolumn[{
+\subsubsection*{Corrected AdamW and the choice of spectral tail}
+\noindent\textbf{The optimizer and the spectral fit enter at different stages.}
+Corrected AdamW keeps AdamW's update direction and takes the SGDM step length for each weight matrix [Eq.~\eqref{eq:rgopt:131}]. Its \href{https://github.com/CalculatedContent/rg_optimizers/blob/5703e5f10c2551ee6164fad7498c0162216ddc1d/short_test_adamw_graft/experiments/2026-11-30_adamw_long100k/results/runs/modified/seed_1340/design.json}{base learning rate} warms up for 100 updates, then decays from $10^{-3}$ to $10^{-4}$ by 17,000. It holds that rate through 100,000. Several layers give steep, variable exponents. We compare fits on the same saved weights, so all three fitting rules give identical test predictions.\par\medskip
+}]
+\noindent\includegraphics[width=\linewidth]{optimizer_images/shakespeare_modified.pdf}\par
+\captionof*{figure}{\textbf{Figure~\ref{fig:rgopt_shakespeare} (continued).} Corrected AdamW. Seven checkpoints supply complete spectra for the upper panel. The line joins them in training order. All 161 perplexity measurements enter the minimum search. The lower panel compares original and refitted exponents at 20k. Bars in both panels give one standard error across five seeds.}
+
+\par\smallskip\noindent\textbf{Corrected AdamW at 20,000 updates.}
+Mean test perplexity reaches $5.111\pm0.016$ at the start of the 20k--100k window. The raw fits give $2.520\pm0.105$ there. Allowing a refit for every matrix gives $1.977\pm0.021$. By 100k, perplexity rises to $6.520\pm0.029$ and the refitted mean to $2.390\pm0.023$.
+
+\par\smallskip\noindent\textbf{Validation selects earlier checkpoints.}
+Selecting each seed's checkpoint by validation loss through 20k gives test perplexity $5.092\pm0.015$ and a refitted mean of $1.964\pm0.017$. Four of the five validation-selected checkpoints precede 20k. Selecting each seed's own test minimum within the 20k--100k window gives $1.994\pm0.025$. The 20k result therefore describes the minimum in the long-run comparison.
+
+\par\smallskip\noindent\textbf{Several good checkpoints lie near two.}
+At 21k the refitted mean moves closer to two, from 1.977 to 1.992, while perplexity rises slightly from 5.111 to 5.116. Longer training shows a larger change. By 60k the refitted mean reaches 2.220 and perplexity reaches 5.664. Resolving an exact stopping step calls for a validation measurement.
+
+\newpage
+\noindent\textbf{Which fits change?}
+At 20k the first feedforward block's output exponent ranges from 1.80 to 12.57 across seeds. A narrow cluster of large eigenvalues can give a steep fit. WeightWatcher's \href{https://github.com/CalculatedContent/WeightWatcher/blob/28dcb9700f7d9dce0888daafa6b3ffc5b92add91/weightwatcher/RMT_Util.py#L1002-L1073}{Fix-Fingers procedure} tests how the largest values affect the fitted range. It omits the largest two eigenvalues, chooses the lower cutoff again and estimates a new slope. It repeats the test with up to six omissions and accepts the first exponent drop greater than one. If a trial reaches $2$ or lower before acceptance, the search stops. The original fit stands whenever no trial qualifies. Six counts omitted eigenvalues. The exponent itself can exceed six.
+
+\par\smallskip\noindent\textbf{The choice of lower cutoff matters.}
+For the first feedforward input, the refit expands the mean fitted count from 13.8 to 125.4 of 128 eigenvalues. Its mean exponent falls from 5.06 to 1.33. The new $k$ and $D$ also change its weight. Keeping the original lower cutoffs while omitting the same top values gives a model mean of 2.543. Using the new lower cutoffs with every top value restored gives 1.958. Most of the shift comes from fitting farther down the spectrum.
+
+\par\smallskip\noindent\textbf{Three fitting rules.}
+Table~\ref{tab:rgopt:shakespeare_fits} compares original fits, refits restricted to raw $\hat\alpha>6$, and refits open to every matrix. The last rule changes 36 of 90 matrix--seed pairs for corrected AdamW. Thirty of those 36 began at $\hat\alpha\leq6$. The threshold therefore misses most of the changes that bring the average near $2$.
+
+\par\medskip
 {\centering\footnotesize\setlength{\tabcolsep}{.5pt}%
-\noindent\begin{tabular*}{.995\columnwidth}{@{\extracolsep{\fill}}lccc@{}}\toprule
-Optimizer & Raw & Raw $\hat\alpha>6$ & All eligible\\\midrule
+\noindent\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lccc@{}}\toprule
+Optimizer & Original & $\hat\alpha>6$ & All eligible\\\midrule
 SGDM & $1.967\,{\pm}\,0.036$ & $1.959\,{\pm}\,0.033$ & $1.673\,{\pm}\,0.012$\\
 AdamW & $2.557\,{\pm}\,0.102$ & $2.394\,{\pm}\,0.069$ & $1.746\,{\pm}\,0.025$\\
-Modified AdamW & $2.520\,{\pm}\,0.105$ & $2.445\,{\pm}\,0.077$ & $1.977\,{\pm}\,0.021$\\\bottomrule
+Corrected AdamW & $2.520\,{\pm}\,0.105$ & $2.445\,{\pm}\,0.077$ & $1.977\,{\pm}\,0.021$\\\bottomrule
 \end{tabular*}\par}
-\captionof{table}{Weighted mean $\pm$ one seed standard error at minimum mean perplexity in the 20k--100k window (SGDM at 33k, both AdamW variants at 20k). The refit columns test raw $\hat\alpha>6$ or all matrices.}\label{tab:rgopt:shakespeare_fits}
+\captionof{table}{Weighted model exponent at minimum mean test perplexity in the 20k--100k window. SGDM reaches its minimum at 33k, both AdamW variants at 20k. Values give means $\pm$ one standard error across five seeds.}\label{tab:rgopt:shakespeare_fits}
 
-\textbf{Modified AdamW reaches its plotted minimum at 20k.} Perplexity rises from $5.111\pm0.016$ at 20k to 6.520 at 100k. Its refitted mean rises from 1.977 to 2.390. Selecting each seed's checkpoint by validation loss through 20k gives a lower test perplexity, $5.092\pm0.015$, and a refitted mean of $1.964\pm0.017$. At each seed's own test minimum in the plotted window, the refitted mean is $1.994\pm0.025$.
+\par\smallskip\noindent\textbf{How well does the wider tail fit?}
+Among the 36 changed fits, the median tail grows from 13 to 50 eigenvalues. The median $D$ rises from 0.095 to 0.143. All 36 distances increase. A broader tail gives more coverage at the cost of a larger discrepancy. The \href{https://github.com/CalculatedContent/rg_optimizers/tree/c723ca4bca90edf40ba93828fa87a3a3470f2d7c/experiments/relative_tail_paper/shakespeare_clip_xmax6/trajectories/why_modified_20k}{checkpoint diagnostics} give the fits and cutoff comparisons.
 
+\par\smallskip\noindent\textbf{Standard AdamW gives the lowest perplexity.}
+At 20k, standard AdamW reaches $5.052\pm0.011$, the lowest mean perplexity across optimizers. Refitting moves its exponent from 2.557 to 1.746 and SGDM's from 1.967 to 1.673. Proximity to $2$ marks good checkpoints within SGDM and corrected AdamW. It cannot rank the three optimizers here.
 \clearpage

@@ -39,7 +39,7 @@ def make_plot(arm,best,points,layer,output):
     fig=plt.figure(figsize=(3.44,3.58))
     ax=fig.add_axes([.145,.585,.814,.290])
     bx=fig.add_axes([.145,.105,.814,.248])
-    fig.text(.12,.945,{"sgdm":"SGD with momentum","modified":"Modified AdamW"}[arm],
+    fig.text(.12,.945,{"sgdm":"SGD with momentum","modified":"Corrected AdamW"}[arm],
              fontsize=10.3,fontweight="bold",color=FONT,ha="left")
     fig.text(.12,.895,"Original layer fits" if arm=="sgdm" else "Fix-Fingers reconstruction",fontsize=7.5,color=GRAY)
     valid=points[points.arm==arm].sort_values("step")
