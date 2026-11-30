@@ -1,15 +1,15 @@
 % Included at the end of the optimizer insert; the existing WW-PGD section follows.
 \twocolumn[{
 \subsection{Next-character prediction on Shakespeare}\label{sxn:rgopt_shakespeare}
-\noindent\textbf{Test perplexity reaches a shallow minimum near $\bar\alpha_{\rm w}=2$.} We train a character-level GPT with SGD and momentum (SGDM) and follow five seeds through 100,000 updates. All five runs reach their lowest test perplexity within the first third of training.\par\smallskip
+\noindent\textbf{SGDM reaches its lowest test perplexity near $\bar\alpha_{\rm w}=2$.} We follow five Shakespeare GPT runs through 100,000 updates. Each reaches its lowest observed test perplexity within the first third of training.\par\smallskip
 \centering
-\includegraphics[width=.93\linewidth,height=.36\textheight,keepaspectratio]{optimizer_images/figure19_shakespeare.pdf}
-\captionof{figure}{Shakespeare SGDM. Each dot pairs mean test perplexity with the mean exponent from Eq.~\eqref{eq:rgopt:126} across five seeds at the same update. Color gives the update count. The star marks the lowest mean test perplexity at 33,000 updates. Bars show one standard error across seeds on each axis at the star and every 10,000 updates. The dashed line marks $\bar\alpha_{\rm w}=2$.}\label{fig:rgopt_shakespeare}
+\includegraphics[width=.93\linewidth,height=.33\textheight,keepaspectratio]{optimizer_images/figure19_shakespeare.pdf}
+\captionof{figure}{Shakespeare SGDM. Each dot pairs five-seed means at one update. Color gives the update count. The star marks minimum mean test perplexity. Bars give one standard error on each axis at the star and every 10,000 updates. The dashed line marks $\bar\alpha_{\rm w}=2$ under Eq.~\eqref{eq:rgopt:126}.}\label{fig:rgopt_shakespeare}
 \medskip
 }]
-\paragraph{The minimum lies in a broad trough.} At 33,000 updates, mean test perplexity reaches $5.400\pm0.030$ at $\bar\alpha_{\rm w}=1.967\pm0.036$. The adjacent checkpoints give $5.412$ and $5.406$. SGDM reaches its validation minimum later, at 51,000 updates. Individual seeds reach their test minima between 25,000 and 33,000 updates. The runs place the low-perplexity region near two while leaving its exact minimum uncertain.
+\paragraph{The minimum lies in a broad trough.} At 33,000 updates, mean test perplexity reaches $5.400\pm0.030$ at $\bar\alpha_{\rm w}=1.967\pm0.036$. Neighboring checkpoints give 5.412 and 5.406. Individual seeds reach their test minima between 25,000 and 33,000 updates. Mean validation perplexity bottoms later, at 51,000.
 
-\paragraph{Longer training separates the training and test curves.} Between 33,000 and 100,000 updates, sampled training perplexity falls from $3.796$ to $3.304$. Over the same interval, test perplexity rises to $5.805\pm0.029$ and the mean exponent reaches $2.231\pm0.031$. The growing gap indicates overfitting to the training text.
+\paragraph{Longer training opens a gap.} Between 33,000 and 100,000 updates, sampled training perplexity falls from 3.796 to 3.304. Test perplexity rises to $5.805\pm0.029$ and the mean exponent to $2.231\pm0.031$. The growing gap indicates overfitting.
 
 \begin{tcolorbox}[marginalbox,title=\textbf{Perplexity across five SGDM seeds}]
 \centering\small
@@ -21,15 +21,16 @@ Updates & Training & Validation & Test\\\midrule
 75,000 & 3.459 & 4.552 & 5.597\\
 100,000 & 3.304 & 4.661 & 5.805\\\bottomrule
 \end{tabular*}\par\smallskip
-\raggedright Each entry averages five seed perplexities. Training uses sampled text. Validation and test use their full splits.
+\raggedright Each seed gives $\mathrm{PPL}=\exp(L)$ for mean next-character cross-entropy $L$ in nats. Entries average five seeds on sampled training text or the full held-out splits.
 \end{tcolorbox}
 
+\paragraph{SGDM layers change at different rates.} From 20,000 to 100,000 updates, the mean exponent rises from 1.91 to 3.71 for attention output matrices and from 1.54 to 1.67 for feedforward output matrices.
+
 \newpage
-\paragraph{Perplexity scores the observed characters.} For each seed, $\mathrm{PPL}=\exp(L)$, where $L$ is mean next-character cross-entropy in nats. Its reciprocal gives the geometric mean probability of the observed characters. We average perplexities across seeds.
+\paragraph{The AdamW minima fall at the window boundary.} Both test curves bottom at the first checkpoint in the 20,000--100,000 window. Native AdamW gives 5.052 at $\bar\alpha_{\rm w}=2.557$ and modified AdamW gives 5.111 at 2.520. Validation selection within each seed gives 5.042 and 5.092 at mean exponents 2.458 and 2.507.
 
-\paragraph{SGDM layers move at different rates.} Between 20,000 and 100,000 updates, the mean exponent of the attention output matrices rises from 1.91 to 3.71. The feedforward output matrices move from 1.54 to 1.67. We apply the same weighting rule within each matrix family.
+\paragraph{The AdamW variants change order.} At 2,000 updates, native and modified AdamW give mean test perplexities of 6.945 and 6.753. At 100,000 they give 6.038 and 6.520, at mean exponents 2.883 and 2.943. The five paired differences (modified minus native) average $+0.482$ (95\% interval, $+0.298$ to $+0.667$).
 
-\paragraph{The AdamW minima fall at the window boundary.} From 20,000 through 100,000 updates, both mean test curves reach their lowest value at 20,000. Native AdamW gives 5.052 at $\bar\alpha_{\rm w}=2.557$ and modified AdamW gives 5.111 at 2.520. Selecting by validation within each seed gives mean test perplexities of 5.042 and 5.092 at exponents 2.458 and 2.507.
-
-\paragraph{The AdamW variants change order over training.} Across five matched seeds, native and modified AdamW give mean test perplexities of 6.945 and 6.753 at 2,000 updates. At 100,000 updates they give 6.038 and 6.520, at mean exponents 2.883 and 2.943. The paired difference (modified minus native) averages \(+0.482\) (95\% interval, \(+0.298\) to \(+0.667\)).
+\paragraph{One layer prompted a clipping check.} At 20,000 updates, modified AdamW's first feedforward output gave exponents from 1.80 to 12.57 across the five seeds. This spread led us to test whether the largest eigenvalues influenced the fit. The primary comparison uses unclipped fits for every optimizer. We then applied the same clipping rule to all three. At the same modified AdamW checkpoint, the mean moved from $2.520$ to $1.977\pm0.021$. Its test perplexity stayed at 5.111. The same refit gave 1.746 for native AdamW and 1.673 for SGDM.
+\par\smallskip\noindent\textbf{Fits below six also changed.} Testing only raw $\hat\alpha>6$ gave 2.445 for modified AdamW (Appendix~\ref{app:rgopt_reproduction}). Testing all layers changed 30 of its 83 sub-six fits across 11 matrices. The first feedforward input changed in all five seeds, from mean 5.06 to 1.33.
 \clearpage

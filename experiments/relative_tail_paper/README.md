@@ -26,6 +26,16 @@ For layer $i$, let $k_i$ count the fitted tail eigenvalues and $N_i$ denote the 
 
 The original screen compared twelve candidate rules across nine dataset–optimizer cells. It selected the relative tail fraction by its mean absolute distance from two at the lowest seed-mean validation loss. The same datasets informed the choice and therefore do not independently confirm it. [Selection data, code and the frozen decision](selection/)
 
+## Check sensitivity to clipping
+
+The [Shakespeare clipping study](shakespeare_clip_xmax6/) refits all 18 matrices at each optimizer’s observed minimum mean test perplexity in the 20k–100k window. It compares the original fit with WeightWatcher's public clipping setting and with a cap of six actual removals. The [modified AdamW layer table](shakespeare_clip_xmax6/results/modified_below6_by_layer.csv) lists the matrices and seeds that the six-removal rule clips even though their original exponents are below six. The [original study revision](https://github.com/CalculatedContent/rg_optimizers/tree/f0a39ae2fb4a593968e0d2a97561c155bf94d673/experiments/relative_tail_paper/shakespeare_clip_xmax6) preserves the archived comparison.
+
+For this optional CPU replay, activate the Python 3.12 environment and run the following from the experiment folder. The clipping study lists its own [dependencies](shakespeare_clip_xmax6/requirements.txt).
+
+```sh
+(cd shakespeare_clip_xmax6 && python -m pip install -r requirements.txt && python reproduce.py && python plot.py && python summarize_modified_layers.py)
+```
+
 ## Read the image-classifier results
 
 At epoch 120, the matched central settings used five digit seeds, three original Fashion seeds, and two Fashion continuation seeds. The table gives the relative-tail exponent for batch 256 at the baseline learning rate. The underlying tables also report accuracy, cross-entropy, and seed uncertainty. [Central seed means](mlp/results/central_seed_means.csv)

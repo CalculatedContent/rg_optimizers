@@ -51,3 +51,20 @@ At 100,000 updates the mean exponents are 2.883 (native) and 2.943 (modified). S
 - [Native AdamW figure](https://github.com/CalculatedContent/rg_optimizers/blob/5703e5f10c2551ee6164fad7498c0162216ddc1d/short_test_adamw_graft/experiments/2026-11-30_adamw_long100k/results/analysis/native_test_vs_relative_alpha.pdf)
 - [Modified AdamW figure](https://github.com/CalculatedContent/rg_optimizers/blob/5703e5f10c2551ee6164fad7498c0162216ddc1d/short_test_adamw_graft/experiments/2026-11-30_adamw_long100k/results/analysis/modified_test_vs_relative_alpha.pdf)
 - [CPU analysis command and checkpoint-selection rules](https://github.com/CalculatedContent/rg_optimizers/blob/5703e5f10c2551ee6164fad7498c0162216ddc1d/short_test_adamw_graft/experiments/2026-11-30_adamw_long100k/ANALYSIS.md)
+
+## Check the Shakespeare layer fits
+
+Section 7.8 reports the same unclipped layer fit for all three optimizers. Several modified AdamW layers gave quite different exponents across seeds at 20,000 updates. We therefore tested how much the estimated model mean depends on a few large eigenvalues. Appendix B gives the clipping rule and the comparison at the same checkpoints for native AdamW and SGDM. Refitting a spectrum changes its estimated exponent. The model weights and perplexity stay fixed.
+
+To repeat the check on a CPU, open `reproduction/shakespeare_clip_xmax6/` in the ZIP. Run the commands below from that folder in a Python 3.12 environment. The last command identifies which modified AdamW matrices received an accepted correction despite an original exponent below six. Its before and after columns average the same affected seeds.
+
+```sh
+python -m pip install -r requirements.txt
+python reproduce.py
+python summarize_modified_layers.py
+```
+
+The fitted data include all 18 matrices from each of five seeds per optimizer. The first block's MLP input changed in all five modified AdamW runs. Its mean exponent fell from 5.06 to 1.33. Removing the top two or three eigenvalues shifted the fitted region from 13.8 eigenvalues on average to all 125 or 126 that remained. The KS distance increased on the new support in each of the 30 affected fits with an original exponent below six. The 11-matrix table lists the affected seed IDs, both exponents and both KS distances.
+
+- [Clipping study, full spectra and settings](https://github.com/CalculatedContent/rg_optimizers/tree/f0a39ae2fb4a593968e0d2a97561c155bf94d673/experiments/relative_tail_paper/shakespeare_clip_xmax6)
+- [Modified AdamW layers with accepted corrections below six](https://github.com/CalculatedContent/rg_optimizers/blob/paper/relative-tail-extension/experiments/relative_tail_paper/shakespeare_clip_xmax6/results/modified_below6_by_layer.csv)
