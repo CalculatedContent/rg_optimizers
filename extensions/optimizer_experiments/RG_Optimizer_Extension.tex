@@ -371,10 +371,10 @@ Fashion, continuation & 2 & 2.149 & 89.730 & .3765 & 2.057 & 89.810 & .3342 & 2.
 % Included at the end of the optimizer insert; the existing WW-PGD section follows.
 \twocolumn[{
 \subsection{Next-character prediction on Shakespeare}\label{sxn:rgopt_shakespeare}
-\noindent\textbf{SGDM reaches its lowest test perplexity near $\bar\alpha_{\rm w}=2$.} We follow five Shakespeare GPT runs through 100,000 updates. Each reaches its lowest observed test perplexity within the first third of training.\par\smallskip
+\noindent\textbf{SGDM reaches its lowest test perplexity near an unclipped $\bar\alpha_{\rm w}=2$.} We follow five Shakespeare GPT runs through 100,000 updates. Each reaches its lowest observed test perplexity within the first third of training.\par\smallskip
 \centering
-\includegraphics[width=.93\linewidth,height=.33\textheight,keepaspectratio]{optimizer_images/figure19_shakespeare.pdf}
-\captionof{figure}{Shakespeare SGDM. Each dot pairs five-seed means at one update. Color gives the update count. The star marks minimum mean test perplexity. Bars give one standard error on each axis at the star and every 10,000 updates. The dashed line marks $\bar\alpha_{\rm w}=2$ under Eq.~\eqref{eq:rgopt:126}.}\label{fig:rgopt_shakespeare}
+\includegraphics[width=.93\linewidth,height=.29\textheight,keepaspectratio]{optimizer_images/figure19_shakespeare.pdf}
+\captionof{figure}{Shakespeare SGDM. Each dot pairs five-seed means using the original layer fits. Color gives the update count. The star marks minimum mean test perplexity. Bars give one standard error on each axis at the star and every 10,000 updates. The dashed line marks $\bar\alpha_{\rm w}=2$ under Eq.~\eqref{eq:rgopt:126}.}\label{fig:rgopt_shakespeare}
 \medskip
 }]
 \paragraph{The minimum lies in a broad trough.} At 33,000 updates, mean test perplexity reaches $5.400\pm0.030$ at $\bar\alpha_{\rm w}=1.967\pm0.036$. Neighboring checkpoints give 5.412 and 5.406. Individual seeds reach their test minima between 25,000 and 33,000 updates. Mean validation perplexity bottoms later, at 51,000.
@@ -397,17 +397,28 @@ Updates & Training & Validation & Test\\\midrule
 \paragraph{SGDM layers change at different rates.} From 20,000 to 100,000 updates, the mean exponent rises from 1.91 to 3.71 for attention output matrices and from 1.54 to 1.67 for feedforward output matrices.
 
 \newpage
-\paragraph{The AdamW minima fall at the window boundary.} Both test curves bottom at the first checkpoint in the 20,000--100,000 window. Native AdamW gives 5.052 at $\bar\alpha_{\rm w}=2.557$ and modified AdamW gives 5.111 at 2.520. Validation selection within each seed gives 5.042 and 5.092 at mean exponents 2.458 and 2.507.
+\paragraph{Both AdamW minima occur at the boundary.} In the 20,000--100,000 window, mean test perplexity is lowest at 20,000 for native AdamW (5.052) and modified AdamW (5.111). Validation selection within each seed gives 5.042 and 5.092 at mean exponents 2.458 and 2.507.
 
-\paragraph{The AdamW variants change order.} At 2,000 updates, native and modified AdamW give mean test perplexities of 6.945 and 6.753. At 100,000 they give 6.038 and 6.520, at mean exponents 2.883 and 2.943. The five paired differences (modified minus native) average $+0.482$ (95\% interval, $+0.298$ to $+0.667$).
+\paragraph{The AdamW variants change order.} Native and modified AdamW give mean test perplexities of 6.945 and 6.753 at 2,000 updates. At 100,000 they give 6.038 and 6.520 at mean exponents 2.883 and 2.943. The paired difference is $+0.482$ (modified minus native, 95\% interval $+0.298$ to $+0.667$).
 
-\paragraph{One layer prompted a clipping check.} At 20,000 updates, modified AdamW's first feedforward output gave exponents from 1.80 to 12.57 across the five seeds. This spread led us to test whether the largest eigenvalues influenced the fit. The primary comparison uses unclipped fits for every optimizer. We then applied the same clipping rule to all three. At the same modified AdamW checkpoint, the mean moved from $2.520$ to $1.977\pm0.021$. Its test perplexity stayed at 5.111. The same refit gave 1.746 for native AdamW and 1.673 for SGDM.
-\par\smallskip\noindent\textbf{Fits below six also changed.} Testing only raw $\hat\alpha>6$ gave 2.445 for modified AdamW (Appendix~\ref{app:rgopt_reproduction}). Testing all layers changed 30 of its 83 sub-six fits across 11 matrices. The first feedforward input changed in all five seeds, from mean 5.06 to 1.33.
+\paragraph{Fix-Fingers reconstructs the layer exponents.} At 20k, modified AdamW's first feedforward output ranged from 1.80 to 12.57 across seeds. We tested eligible fits for a broader tail.
+
+\par\smallskip
+{\centering\footnotesize\setlength{\tabcolsep}{0.5pt}%
+\noindent\begin{tabular*}{.99\columnwidth}{@{\extracolsep{\fill}}lccc@{}}\toprule
+Optimizer & Raw & Raw $\hat\alpha>6$ & All eligible\\\midrule
+SGDM & $1.967\,{\pm}\,0.036$ & $1.959\,{\pm}\,0.033$ & $1.673\,{\pm}\,0.012$\\
+Native AdamW & $2.557\,{\pm}\,0.102$ & $2.394\,{\pm}\,0.069$ & $1.746\,{\pm}\,0.025$\\
+Modified AdamW & $2.520\,{\pm}\,0.105$ & $2.445\,{\pm}\,0.077$ & $1.977\,{\pm}\,0.021$\\\bottomrule
+\end{tabular*}\par}
+\captionof{table}{Relative-tail mean $\bar\alpha_{\rm w}\pm$ one standard error across five seeds at minimum mean test perplexity (SGDM at 33k, both AdamW variants at 20k). Fix-Fingers tests raw $\hat\alpha>6$ or all layers. Only accepted fits change.}\label{tab:rgopt:shakespeare_fits}
+
+\smallskip\noindent\textbf{The rule changes which mean lies near two.} Raw fits put SGDM near two. Testing all layers puts modified AdamW near two and SGDM below it. At 21k, modified AdamW moves closer (1.992) as test perplexity rises to 5.116. The refits leave predictions unchanged.
 \clearpage
 
 \appendix
 \setcounter{section}{1}
-\setcounter{table}{8}
+\setcounter{table}{9}
 \setcounter{page}{39}
 % The main text inserts this section after Appendix A.
 \begingroup
@@ -440,13 +451,7 @@ Shakespeare, AdamW & Every 500 updates, 20k--100k & 1,610 & Five paired seeds fo
 
 \par\smallskip\noindent\textbf{Repeat the clipping check.} The \href{https://github.com/CalculatedContent/rg_optimizers/tree/f0a39ae2fb4a593968e0d2a97561c155bf94d673/experiments/relative_tail_paper/shakespeare_clip_xmax6}{sensitivity study} supplies the spectra, code and settings for WeightWatcher 0.7.7. Install its requirements and run \texttt{python reproduce.py}. The public \texttt{clip\_xmax} wrapper can remove nine eigenvalues here even with \texttt{max\_fingers=6}. The supplied adapter tests removal of two through six leading eigenvalues. It accepts an exponent decrease greater than one. Equation~\eqref{eq:rgopt:126} uses $k$ from the retained tail, its new KS distance $D$, and the original size $N$.
 
-\smallskip\noindent{\small\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrr@{}}\toprule
-Five-seed mean $\bar\alpha_{\rm w}$ & Unclipped & All layers & Raw $\hat\alpha>6$\\\midrule
-SGDM & 1.967 & 1.673 & 1.959\\
-Native AdamW & 2.557 & 1.746 & 2.394\\
-Modified AdamW & 2.520 & 1.977 & 2.445\\\bottomrule
-\end{tabular*}}\par\smallskip
-At each perplexity minimum, the last two columns test every layer or only layers whose raw exponent exceeds six.
+\smallskip\noindent Table~\ref{tab:rgopt:shakespeare_fits} compares the three eligibility rules at identical checkpoints. Each seed contributes one relative-tail mean. Divide the standard deviation of the five means by $\sqrt5$ for its standard error. At the modified AdamW minimum, restoring the removed eigenvalues and keeping the broader cutoffs gives 1.958.
 
 \par\smallskip\noindent\textbf{Check the image diagnostics.} Figures~\ref{fig:rgopt_average} and \ref{fig:rgopt_layerplots} use 1,153 noncollapsed checkpoints and all 1,170 checkpoints, respectively. The sign table counts 536 hidden layers in 268 epoch-120 models. The \href{https://github.com/CalculatedContent/rg_optimizers/tree/3c311af2a36cc11c324c3dd11a2c1931435c3178/experiments/adamw_modified/comparisons/rg_paper}{confidence audit} compares saved class scores on the same 10,000 test images across 292 paired runs at epochs 60 and 120.
 
@@ -454,7 +459,7 @@ At each perplexity minimum, the last two columns test every layer or only layers
 
 \par\smallskip\noindent\textbf{Repeat the language experiment.} The \href{https://github.com/CalculatedContent/rg_optimizers/tree/c9c527a272440658eda89c83e15ac9747f9bbc24/short_test_adamw_graft/experiments/2026-11-28_sgdm_100k}{SGDM folder} records seeds 1340--1344. Continuing from 20,000 to 100,000 updates took 49--92 minutes per seed on one CPU thread, including evaluation. The width-128 GPT has four blocks, four heads and a 64-character context. Tiny Shakespeare supplies contiguous 90/5/5\% training, validation and test splits. Count the tied token and output matrix once. Exponentiate each seed's mean cross-entropy before averaging perplexities. The \href{https://github.com/CalculatedContent/rg_optimizers/blob/5703e5f10c2551ee6164fad7498c0162216ddc1d/short_test_adamw_graft/experiments/2026-11-30_adamw_long100k/README.md}{AdamW continuations} resume the original states at zero decay and a $10^{-4}$ base rate. For the 16 attention and feedforward matrices, modified AdamW keeps AdamW's direction and matches the length SGDM would take on the same gradients at rate $0.04$. The \href{https://github.com/CalculatedContent/rg_optimizers/blob/5703e5f10c2551ee6164fad7498c0162216ddc1d/short_test_adamw_graft/experiments/2026-11-30_adamw_long100k/results/analysis/paired_modified_minus_native_summary.csv}{paired table} gives the fixed 100,000-update difference.
 
-\par\smallskip\noindent\textbf{Check the fits that changed below six.} In modified AdamW's first feedforward input, removing two or three leading eigenvalues raised the mean fitted tail count from 13.8 to 125.4. The position embedding changed in three seeds. Its five exponents ranged from 1.375 to 4.379 before clipping and from 1.375 to 1.429 afterward. All 30 changed sub-six fits gave larger KS distances on their new fitted intervals. The \href{https://github.com/CalculatedContent/rg_optimizers/blob/f0a39ae2fb4a593968e0d2a97561c155bf94d673/experiments/relative_tail_paper/shakespeare_clip_xmax6/results/layer_fits.csv}{layer records} show each matrix and seed.
+\par\smallskip\noindent\textbf{Check the fits that changed below six.} In modified AdamW, 30 of 83 fits below six changed across 11 matrices. The first feedforward input changed in all five seeds. Removing two or three leading eigenvalues moved its mean exponent from 5.06 to 1.33 and its mean fitted count from 13.8 to 125.4. The position embedding changed in three seeds. Its five exponents ranged from 1.375 to 4.379 before clipping and from 1.375 to 1.429 afterward. All 30 changed sub-six fits gave larger KS distances on their new fitted intervals. The \href{https://github.com/CalculatedContent/rg_optimizers/blob/f0a39ae2fb4a593968e0d2a97561c155bf94d673/experiments/relative_tail_paper/shakespeare_clip_xmax6/results/layer_fits.csv}{layer records} show each matrix and seed.
 \clearpage
 \endgroup
 \onecolumn

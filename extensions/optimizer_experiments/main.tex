@@ -159,7 +159,7 @@
   to remove arbitrary layer scale along the proposed RG flow.
    The resulting spectral RG flow connects the HTSR and SETOL theories to optimizers
    such as SGD with momentum, AdamW, and Muon, and motivates a new optimizer extension, WW-PGD.
-   On digit MNIST and a Fashion-MNIST continuation, matching AdamW's matrix step length to momentum SGD moves the relative-tail mean farther above two at the central settings. On Shakespeare, mean test perplexity reaches its minimum near two under momentum SGD and rises with further training. Across both image datasets, the ERG rank gap takes both signs below two.
+   On digit MNIST and a Fashion-MNIST continuation, matching AdamW's matrix step length to momentum SGD moves the relative-tail mean farther above two at the central settings. At minimum Shakespeare test perplexity, the unclipped mean is near two for momentum SGD. Testing every layer with Fix-Fingers puts modified AdamW near two. Across both image datasets, the ERG rank gap takes both signs below two.
    Together, these results point toward a spectral Renormalization-Group view of learning,
    in which NNs may approach shared spectral structure in the settings studied here.
 \end{abstract}
