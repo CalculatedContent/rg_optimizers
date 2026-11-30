@@ -1,0 +1,15 @@
+{
+  "branch": "shakespeare-adamw-graft-long100k-20261130",
+  "parent_sgdm_design_commit": "c9c527a272440658eda89c83e15ac9747f9bbc24",
+  "arms": ["native", "modified"],
+  "seeds": [1340,1341,1342,1343,1344],
+  "resume_step": 20000,
+  "target_step": 100000,
+  "measure_every": 500,
+  "matrix_fits_per_seed_checkpoint": 18,
+  "primary_contrast": "Within-seed modified minus native test perplexity, evaluated at the fixed 100000-update endpoint",
+  "secondary_contrast": "Within-seed modified minus native test perplexity at each run's minimum validation cross-entropy on its full measured horizon (includes saved pre-20k validation best)",
+  "exploratory": "Hindsight minima of held-out test quantities on the common 20000..100000 grid",
+  "perplexity_aggregation": "Exponentiate each seed's per-character cross-entropy before averaging or pairing.",
+  "layer_weight": "(fitted_tail_count/full_spectrum_size)/(KS_distance+0.02)"
+}

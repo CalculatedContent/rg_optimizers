@@ -144,6 +144,11 @@ jobs:
         with:
           pattern: shakespeare-*-100000-attempt-*
           path: collected
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.14'
+      - name: Install pinned analysis dependencies
+        run: python -m pip install numpy==2.3.5 scipy==1.17.0 pandas==2.2.3 matplotlib==3.10.8
       - name: Validate all seeds and assemble compact results
         run: python "$EXP/collect.py" --artifacts collected --output "$EXP/results"
       - name: Publish validated measurements to this experiment branch
