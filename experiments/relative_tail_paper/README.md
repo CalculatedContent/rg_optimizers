@@ -16,7 +16,7 @@ python3 -m venv .venv
 .venv/bin/python reproduce.py
 ```
 
-The integrated replay took 11.4 seconds in a CPU session after installing dependencies. All numerical tables and rendered figures matched the release files byte for byte.
+The replay reads the included measurements and requires no network after dependency installation. The long AdamW step uses the SGDM seed table written by the preceding Shakespeare step.
 
 The same Python commands work in a hosted coding session with the extracted experiment folder. Each study also has its own entry point. From the study folder, run `python reproduce.py` with the environment active. The study README files identify the input columns, measurement units, and the outputs.
 
@@ -46,7 +46,7 @@ Figure 19 plots the five-seed mean test perplexity against the relative-tail wei
 | 33,000 | 1.967 ± 0.036 | 5.400 ± 0.030 |
 | 100,000 | 2.231 ± 0.031 | 5.805 ± 0.029 |
 
-The separate native and modified AdamW pilot plots cover 20,000 updates. The [seed-level and aggregate tables](shakespeare/results/) give all checkpoints and seed uncertainties.
+The native and modified AdamW pilot plots cover 20,000 updates. The [long AdamW comparison](shakespeare_long_adamw/) continues both optimizers from those checkpoints to 100,000 updates and reports the five paired seeds at a fixed training budget. Each optimizer has its own perplexity plot. The [original Shakespeare tables](shakespeare/results/) preserve the measured pilot and SGDM results.
 
 ## Find the source records
 
