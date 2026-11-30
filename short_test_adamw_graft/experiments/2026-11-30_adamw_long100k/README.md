@@ -6,6 +6,8 @@ The primary comparison pairs seed-matched test perplexities at the fixed 100,000
 
 Starting at update 20,000, all ten runs record train, validation and test measurements every 500 updates. At each evaluation the 18 unique matrices supply fitted exponent, tail count, spectral size, and KS distance. The model-level average uses `(k/N)/(D+0.02)` within a seed. Seed-level summaries preserve paired comparisons and uncertainty across seeds. The five prior SGDM runs used the same Shakespeare split, architecture, evaluation cadence, and observable definitions.
 
+The independent [parent checks](ten_parent_rechecks.csv) verify one real resumed update and compare measured held-out losses with the archive for every original checkpoint. Each branch of the optimizer comparison has a separate perplexity figure. The [analysis notes](ANALYSIS.md) give the paired estimates and selection rules.
+
 ## Run one seed
 
 Use Python 3.12.14 and the CPU packages pinned in the sibling `2026-11-24_five_seeds/requirements.txt`. From this repository's root directory, run

@@ -180,34 +180,50 @@ def curve_optima(summary):
     return pd.DataFrame(out)
 
 def make_figures(summary,output):
+    """One held-out perplexity panel per arm, with matched scales for the paired AdamWs."""
     plt.rcParams.update({'font.size':9,'axes.spines.top':False,'axes.spines.right':False,
                          'axes.linewidth':.7,'pdf.fonttype':42})
     cmap=plt.get_cmap('viridis')
     norm=Normalize(STEPS[0],STEPS[-1])
     for arm,q in summary.groupby('arm'):
         q=q.sort_values('step')
-        fig,axes=plt.subplots(1,2,figsize=(7.1,3.18))
-        fig.subplots_adjust(left=.09,right=.98,bottom=.30,top=.86,wspace=.38)
-        fig.suptitle(f'Shakespeare GPT with {NAMES[arm]}',x=.09,ha='left',fontsize=11,weight='bold',y=.995)
-        for ax,metric,title,unit in zip(axes,['test_loss','test_ppl'],['Test cross-entropy','Test perplexity'],
-                                       ['Cross-entropy (nats/character)','Perplexity per character']):
-            best=q.loc[q[metric].idxmin()]
-            show=q[(q.step%10000==0)|(q.step==best.step)]
-            ax.grid(axis='y',color='#dee3e8',lw=.55)
-            ax.axvline(2,color='#546c7d',ls='--',lw=.8)
-            ax.plot(q.alpha,q[metric],lw=.65,color='#a7b5be',zorder=1)
-            ax.errorbar(show.alpha,show[metric],xerr=show.alpha_sem,yerr=show[metric+'_sem'],
-                        fmt='none',ecolor='#6b8493',elinewidth=.7,capsize=2,zorder=2)
-            dots=ax.scatter(q.alpha,q[metric],c=q.step,cmap=cmap,norm=norm,s=11,
-                            lw=.2,edgecolors='white',zorder=3)
-            ax.scatter(best.alpha,best[metric],marker='*',s=100,lw=.8,edgecolors='#694120',
-                       facecolor='#f0a24d',zorder=4)
-            ax.set_title(title,loc='left',fontsize=9,weight='bold',pad=3)
-            ax.set_xlabel(r'Relative-tail mean exponent $\bar{\alpha}$',labelpad=2)
-            ax.set_ylabel(unit,labelpad=3)
-            ax.xaxis.set_major_locator(MaxNLocator(5))
-            ax.yaxis.set_major_locator(MaxNLocator(5))
-        bar=fig.colorbar(dots,cax=fig.add_axes([.325,.101,.37,.024]),orientation='horizontal',
+        best=q.loc[q.test_ppl.idxmin()]
+        shown=q[(q.step%10000==0)|(q.step==best.step)]
+        fig,ax=plt.subplots(figsize=(6.2,3.62))
+        fig.subplots_adjust(left=.13,right=.975,bottom=.28,top=.815)
+        fig.text(.13,.966,f'Shakespeare GPT with {NAMES[arm]}',va='top',fontsize=12,
+                 color='#192f40',weight='bold')
+        label=(f'Minimum at {best.step/1000:g}k updates  ·  PPL {best.test_ppl:.3f} ± {best.test_ppl_sem:.3f}'
+               f'  ·  ' + r'$\bar{\alpha}$' + f' {best.alpha:.3f} ± {best.alpha_sem:.3f}')
+        fig.text(.13,.890,label,va='top',fontsize=8.4,color='#344e60')
+        ax.set_axisbelow(True)
+        ax.grid(color='#e0e6e9',lw=.55)
+        ax.axvline(2,color='#546c7d',ls='--',lw=.85)
+        ax.plot(q.alpha,q.test_ppl,lw=.75,color='#a7b5be',zorder=1)
+        for row in shown.itertuples():
+            color='#765034' if row.step==best.step else cmap(norm(row.step))
+            ax.errorbar(row.alpha,row.test_ppl,xerr=row.alpha_sem,yerr=row.test_ppl_sem,
+                        fmt='none',ecolor=color,elinewidth=.85,capsize=2.25,capthick=.85,zorder=2)
+        dots=ax.scatter(q.alpha,q.test_ppl,c=q.step,cmap=cmap,norm=norm,s=14,
+                        lw=.25,edgecolors='white',zorder=3)
+        ax.scatter(best.alpha,best.test_ppl,marker='*',s=100,lw=.8,edgecolors='#694120',
+                   facecolor='#f0a24d',zorder=4)
+        ax.set_xlabel(r'Relative-tail mean layer exponent $\bar{\alpha}$',labelpad=3)
+        ax.set_ylabel('Test perplexity per character',labelpad=3)
+        # Include the displayed bars, all measurements and the alpha=2 reference.
+        peers=q if arm=='sgdm' else summary[summary.arm.isin(['native','modified'])]
+        best_indices=peers.groupby('arm').test_ppl.idxmin()
+        bars=peers[(peers.step%10000==0)|peers.index.isin(best_indices)]
+        for metric,set_limits in [('alpha',ax.set_xlim),('test_ppl',ax.set_ylim)]:
+            lower=min(peers[metric].min(),(bars[metric]-bars[metric+'_sem']).min())
+            upper=max(peers[metric].max(),(bars[metric]+bars[metric+'_sem']).max())
+            if metric=='alpha':
+                lower,upper=min(lower,2),max(upper,2)
+            pad=.055*(upper-lower)
+            set_limits(lower-pad,upper+pad)
+        ax.xaxis.set_major_locator(MaxNLocator(7))
+        ax.yaxis.set_major_locator(MaxNLocator(6))
+        bar=fig.colorbar(dots,cax=fig.add_axes([.305,.105,.43,.024]),orientation='horizontal',
                          ticks=[20000,40000,60000,80000,100000])
         bar.ax.set_xticklabels(['20k','40k','60k','80k','100k'])
         bar.set_label('Training updates',labelpad=0)

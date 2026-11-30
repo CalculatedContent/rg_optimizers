@@ -21,7 +21,7 @@ Omit the optional `--sgdm-seeds` flag for the native/modified-only comparison. W
 
 Both validation and test selections take the earliest checkpoint if a minimum ties. Each minimum chosen using test values describes that recorded trajectory. Validation-selected test values evaluate a choice made on separate text. Fixed 100k results compare the two arms at the same training budget.
 
-The two panels within each optimizer figure show the same held-out predictions on the cross-entropy and perplexity scales. Stars identify their respective lowest observed means in the common interval. Horizontal and vertical bars give one standard error across five seeds at multiples of 10k and at the star. The smaller stored figures and CSVs require no model checkpoints to inspect. The analysis manifest lists the input file checksums.
+Each optimizer figure shows test perplexity against the relative-tail mean exponent. The native and modified AdamW figures use common scales. Each star marks that optimizer’s lowest observed five-seed mean test perplexity between 20k and 100k updates. Horizontal and vertical bars give one standard error across five seeds at multiples of 10k and at the star. The smaller stored figures and CSVs require no model checkpoints to inspect. The analysis manifest lists the input file checksums.
 
 ## Independent check
 
