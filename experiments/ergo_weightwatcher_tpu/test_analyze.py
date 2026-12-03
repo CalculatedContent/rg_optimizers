@@ -2,7 +2,7 @@ import hashlib
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import numpy as np
 import pandas as pd
@@ -13,6 +13,41 @@ import analyze
 
 
 class ShardRunTest(unittest.TestCase):
+    def test_moe_benchmark_times_experts_first_and_resumes(self):
+        prefix = "layers.1.feed_forward."
+        names = ["layers.1.attention.wo", prefix + "up_proj.expert_000",
+                 prefix + "up_proj.expert_001", prefix + "down_proj.expert_000"]
+        description = pd.DataFrame({"name": names, "layer_id": range(1, 5)})
+        watcher = Mock()
+        watcher.describe.return_value = description
+        calls = []
+
+        def analyze_layer(*, layers, include_moe_experts, randomize, ERG, svd_method):
+            self.assertTrue(include_moe_experts and randomize and ERG)
+            self.assertEqual(svd_method, "fast")
+            layer_id, = layers
+            if len(calls) == 1 and not resume:
+                raise InterruptedError
+            calls.append(layer_id)
+            return description[description.layer_id == layer_id]
+
+        watcher.analyze.side_effect = analyze_layer
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "moe-shard-00003"
+            with patch.object(analyze, "inventory", return_value=[None, None, {}]), \
+                    patch.object(analyze, "stage_shard") as stage:
+                resume = False
+                with self.assertRaises(InterruptedError):
+                    analyze.benchmark_moe_shard(Path(directory), output, lambda path: watcher)
+                self.assertTrue((output / "details.00003.partial.df").exists())
+                resume = True
+                analyze.benchmark_moe_shard(Path(directory), output, lambda path: watcher)
+                analyze.benchmark_moe_shard(Path(directory), output, lambda path: watcher)
+            self.assertEqual(stage.call_count, 2)
+            self.assertEqual(calls, [2, 4, 1, 3])
+            self.assertEqual(pd.read_csv(output / "details.00003.csv").layer_id.tolist(), calls)
+            self.assertFalse((output / "details.00003.partial.df").exists())
+
     def test_interrupted_run_resumes_and_merges_once_all_shards_finish(self):
         rng = np.random.default_rng(42)
         with tempfile.TemporaryDirectory() as directory:

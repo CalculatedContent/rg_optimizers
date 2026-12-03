@@ -113,3 +113,23 @@ Press Ctrl-C to leave the log viewer. The worker continues across SSH disconnect
 - The worker writes `details.df` and `details.csv` after every shard has a completed checkpoint. It keeps the first analyzed shard's layer IDs. Each later shard begins at the preceding maximum plus one. The `shard` and `source_layer_id` columns identify each original WeightWatcher row.
 
 Read the final dataframe with `pandas.read_pickle("/mnt/disks/rg-data/ergo-results/ww-ergo-pr403/details.df")`.
+
+## Time one shard with expert projections
+
+After the attention-only worker exits, install the expert reader and run the shard 3 benchmark from the experiment directory on the TPU:
+
+```bash
+"$HOME/.local/bin/uv" pip install --python "$HOME/.local/bin/python3.11" \
+  --prefix "$HOME/.local" --no-deps \
+  'weightwatcher @ git+https://github.com/CalculatedContent/WeightWatcher.git@6281edf7210060a3e0d3686b3f19b54801e3a728' &&
+mkdir -p /mnt/disks/rg-data/ergo-results/ww-ergo-pr403/moe-shard-00003
+```
+
+```bash
+out=/mnt/disks/rg-data/ergo-results/ww-ergo-pr403/moe-shard-00003
+nohup "$HOME/.local/bin/python3.11" -u analyze.py --benchmark-moe-shard \
+  >>"$out/run.log" 2>&1 </dev/null &
+tail -f "$out/run.log"
+```
+
+The benchmark times one up projection and one down projection first and logs an early estimate for the routed experts. It checkpoints each completed matrix, retains the staged shard for resuming, and exports the completed dataframe and CSV in `moe-shard-00003`.
