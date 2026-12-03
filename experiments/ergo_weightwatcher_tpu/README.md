@@ -119,13 +119,13 @@ Read the final dataframe with `pandas.read_pickle("/mnt/disks/rg-data/ergo-resul
 After setup, run this from the experiment directory on the TPU. It analyzes both projections for shard 3 experts 000–004, saving the CSV after every matrix. The ten-matrix run and the full run have separate checkpoints and share the single-TPU worker lock.
 
 ```bash
-out=/mnt/disks/rg-data/ergo-results/ww-ergo-pr403/benchmark-10
+out=/mnt/disks/rg-data/ergo-results/ww-ergo-pr403/benchmark-10-reuse-esd
 mkdir -p "$out"
 nohup "$HOME/.local/bin/python3.11" -u analyze.py --benchmark-10 >>"$out/run.log" 2>&1 </dev/null &
 tail -f "$out/run.log"
 ```
 
-Read `details.00003.csv` in that directory for all saved columns and per-matrix `analysis_seconds`. Individual TPU SVD times appear in `run.log`. Repeating the command resumes this benchmark.
+Read `details.00003.csv` in that directory for all saved columns and per-matrix `analysis_seconds`. The pinned solver uses one original and one shuffled SVD per routed projection. Individual TPU SVD times appear in `run.log`. Repeating the command resumes this benchmark. Earlier three-SVD timings remain in their original directories.
 
 ## Time one shard with expert projections
 

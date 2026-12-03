@@ -254,7 +254,7 @@ def main():
         else:
             staging = Path(os.environ.get("ERGO_STAGING_DIR", Path.home() / ".cache" / "ww-ergo")) / REVISION
             if args.benchmark == "ten":
-                benchmark_moe_shard(data, output / "benchmark-10", make_watcher, "ten", staging / "00003")
+                benchmark_moe_shard(data, output / "benchmark-10-reuse-esd", make_watcher, "ten", staging / "00003")
             else:
                 full = output / "full-moe"
                 full.mkdir(exist_ok=True)

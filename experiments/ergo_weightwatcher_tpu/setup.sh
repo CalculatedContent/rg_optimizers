@@ -138,7 +138,7 @@ UV_PYTHON_BIN_DIR="$HOME/.local/bin" uv python install 3.11
 python_bin="$HOME/.local/bin/python3.11"
 uv pip install --python "$python_bin" --prefix "$HOME/.local" --torch-backend cpu \
     'torch==2.15.0+cpu' 'torch_tpu==0.3.0' 'libtpu==0.0.54' \
-    'weightwatcher @ git+https://github.com/CalculatedContent/WeightWatcher.git@6281edf7210060a3e0d3686b3f19b54801e3a728'
+    'weightwatcher @ git+https://github.com/CalculatedContent/WeightWatcher.git@ed0ea2a308ca052588c700d2a4b774934111c2b1'
 
 "$python_bin" - <<'PY'
 import sys
