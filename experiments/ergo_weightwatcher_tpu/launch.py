@@ -14,7 +14,7 @@ ZONE = "us-west4-a"
 NODE = "ww-ergo-followup-72h"
 PILOT = "ww-ergo-queued-1day"
 # Pin the VM scripts that were tested together in rg_optimizers PR 188.
-CODE = "b88b43534707b9b9dd1049cd411f094491f35622"
+CODE = "db4ccbb44efb65de0b644a301a5bdc181196cabc"
 RAW = f"https://raw.githubusercontent.com/CalculatedContent/rg_optimizers/{CODE}/experiments/ergo_weightwatcher_tpu"
 SNAPSHOT = Path.home() / f"{PILOT}.json"
 SCOPE = [f"--project={PROJECT}", f"--zone={ZONE}"]
@@ -32,10 +32,14 @@ def basename(resource):
     return resource.rsplit("/", 1)[-1]
 
 
+def writable_disks(spec):
+    return [basename(entry.get("sourceDisk") or entry["source"]) for entry in spec.get("dataDisks", [])
+            if entry.get("mode") != "READ_ONLY"]
+
+
 def source_disk(spec):
     """Use the pilot's attached disk even when its GCE name differs from its mount point."""
-    attached = [basename(entry["source"]) for entry in spec.get("dataDisks", [])
-                if entry.get("mode") != "READ_ONLY"]
+    attached = writable_disks(spec)
     selected = os.environ.get("RG_DATA_DISK")
     if selected:
         if attached and selected not in attached:
@@ -43,7 +47,9 @@ def source_disk(spec):
         return selected
     if len(attached) == 1:
         return attached[0]
-    if not attached or "rg-data" in attached:
+    if not attached or "ww-ergo-1day-work" in attached:
+        return "ww-ergo-1day-work"
+    if "rg-data" in attached:
         return "rg-data"
     raise SystemExit(f"Select the results disk with RG_DATA_DISK from {attached}")
 
@@ -78,7 +84,7 @@ def prepare(queues):
                                          *SCOPE, "--format=json"])
     source = json.loads(disk_json)["selfLink"].split("/projects/", 1)[1]
     if old:
-        if disk not in [basename(d["source"]) for d in old.get("dataDisks", [])]:
+        if disk not in writable_disks(old):
             raise SystemExit(f"Could not verify that {disk} is attached to {PILOT}.")
         with tempfile.NamedTemporaryFile("w", dir=SNAPSHOT.parent, delete=False) as f:
             json.dump(old, f)
@@ -113,16 +119,7 @@ for file in setup.sh analyze.py; do
     mv "$tmp" "$file"
 done
 
-if ! mountpoint -q /mnt/disks/rg-data; then
-    export DATA_DEVICE=/dev/disk/by-id/google-DISK_NAME
-    if [[ ! -b "$DATA_DEVICE" && SINGLE_DISK == yes ]]; then
-        # TPU guests may use a generic guest device name. Exclude the root disk.
-        root_disk=$(lsblk -snrpo NAME,TYPE "$(findmnt -enro SOURCE /)" | awk '$2=="disk"{print $1}')
-        [[ -n "$root_disk" ]]
-        mapfile -t others < <(lsblk -dnrpo NAME,TYPE | awk -v boot="$root_disk" '$2=="disk" && $1!=boot {print $1}')
-        if (( ${#others[@]} == 1 )); then export DATA_DEVICE="${others[0]}"; fi
-    fi
-fi
+export RG_DATA_DISK=DISK_NAME
 ticket=$(mktemp -d "$work/start.XXXXXX")
 export ticket
 nohup flock -n "$work/launch.lock" bash -ec '
@@ -150,7 +147,8 @@ echo "TPU SVD check passed. Launched WeightWatcher. Log: $out/run.log"
 
 
 def main():
-    prepare(records("queued-resources"))
+    queues = records("queued-resources")
+    prepare(queues)
     previous = None
     while True:
         raw = subprocess.check_output(gcloud("queued-resources", "describe", NODE, "--format=json"))
@@ -166,12 +164,9 @@ def main():
         time.sleep(30)
 
     node = json.loads(subprocess.check_output(gcloud("tpu-vm", "describe", NODE, "--format=json")))
-    disks = node.get("dataDisks", [])
-    disk = source_disk(node)
-    if disk not in [basename(d["source"]) for d in disks]:
-        raise SystemExit(f"Data disk {disk} is not attached to {NODE}.")
+    disk = source_disk(node if node.get("dataDisks") else pilot_settings(queues))
     remote = (REMOTE.replace("CODE_REV", CODE[:12]).replace("GITHUB_RAW", RAW)
-              .replace("DISK_NAME", shlex.quote(disk)).replace("SINGLE_DISK", "yes" if len(disks) == 1 else "no"))
+              .replace("DISK_NAME", shlex.quote(disk)))
     ssh = ["gcloud", "compute", "tpus", "tpu-vm", "ssh", NODE, *SCOPE, "--worker=0",
            "--command", "bash -c " + shlex.quote(remote)]
     for attempt in range(3):
