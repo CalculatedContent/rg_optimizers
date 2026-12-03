@@ -1,6 +1,6 @@
 # ERGO WeightWatcher on one Cloud TPU VM
 
-Run the BF16 ERGO checkpoint one safetensors file at a time on the same persistent disk as the pilot. The setup uses Python 3.11 and the TorchTPU backend from [WeightWatcher PR #403](https://github.com/CalculatedContent/WeightWatcher/pull/403).
+Run the BF16 ERGO checkpoint one safetensors file at a time and save expert-level results on the persistent disk. The setup uses Python 3.11 and the TorchTPU backend from [WeightWatcher PR #403](https://github.com/CalculatedContent/WeightWatcher/pull/403).
 
 ## Launch from Cloud Shell
 
@@ -18,7 +18,7 @@ Enter the SSH key passphrase if prompted. Once setup starts on the TPU, both set
 ```bash
 gcloud compute tpus tpu-vm ssh ww-ergo-followup-72h \
   --project=tpu-builders-504820 --zone=us-west4-a --worker=0 \
-  --command='tail -n 20 -f /mnt/disks/rg-data/ergo-results/ww-ergo-pr403/run.log'
+  --command='tail -n 20 -f /mnt/disks/rg-data/ergo-results/ww-ergo-pr403/full-moe/run.log'
 ```
 
 The following sections provide the individual commands for manual operation.
@@ -83,7 +83,7 @@ git sparse-checkout set experiments/ergo_weightwatcher_tpu
 cd experiments/ergo_weightwatcher_tpu
 ```
 
-Run setup directly from the TPU prompt. It attaches the existing pilot working disk `ww-ergo-1day-work` to `ww-ergo-followup-72h` if needed, mounts its filesystem at `/mnt/disks/rg-data`, installs Python 3.11 and the pinned WeightWatcher PR, and runs a small SVD on the TPU. Setup finishes after checking the two singular values.
+Run setup directly from the TPU prompt. It attaches the existing pilot working disk `ww-ergo-1day-work` to `ww-ergo-followup-72h` if needed, mounts its filesystem at `/mnt/disks/rg-data`, installs Python 3.11 and the pinned WeightWatcher PR, and runs a small SVD on the TPU. Setup verifies the two singular values and checks that the installed reader discovers two projections in a small packed MoE fixture.
 
 ```bash
 bash setup.sh
@@ -96,7 +96,7 @@ The `gcloud` identity on the VM needs access to describe the TPU and attach the 
 Run these commands from this directory on the TPU VM after the setup check passes.
 
 ```bash
-out=/mnt/disks/rg-data/ergo-results/ww-ergo-pr403
+out=/mnt/disks/rg-data/ergo-results/ww-ergo-pr403/full-moe
 nohup "$HOME/.local/bin/python3.11" -u analyze.py >>"$out/run.log" 2>&1 </dev/null &
 echo "Worker PID $!   Log $out/run.log"
 tail -f "$out/run.log"
@@ -106,30 +106,36 @@ Press Ctrl-C to leave the log viewer. The worker continues across SSH disconnect
 
 ## Data and results
 
-- The runner verifies all 65 filenames against a pinned revision of [Amazon-FMR/Ergo-bf16](https://huggingface.co/Amazon-FMR/Ergo-bf16/tree/173c7520f36aca27fd694aeb5835c42b1a182827). Each staged shard is checked against its published SHA-256. Each new download is released after its results are saved. Existing weights in the data root are reused and preserved. Pass `--keep-shards` only to retain downloads on a disk large enough for the full model.
-- Shard 1 gets an empty checkpoint. It contains the vocabulary embedding, output head and a 1-D norm. Shard 2 excludes `layers.0.attention.wo` to reproduce the three-layer pilot. Subsequent shards use every matrix returned by WeightWatcher's native `describe()`. The pinned reader discovers `.weight` layers. Packed mixture-of-experts tensors in shards 3–65 use other key names and fall outside this analysis.
+- The runner verifies all 65 filenames against a pinned revision of [Amazon-FMR/Ergo-bf16](https://huggingface.co/Amazon-FMR/Ergo-bf16/tree/173c7520f36aca27fd694aeb5835c42b1a182827). Each staged shard is checked against its published SHA-256. Each new download is released after its results are saved. The full run stages weights under `$HOME/.cache/ww-ergo` on the VM. Set `ERGO_STAGING_DIR` to use another filesystem. The runner reuses verified weights in the data root and the existing shard 3 download in `$HOME/ergo-describe/shard-00003`. It uses `HF_TOKEN` for Hugging Face requests when set. Pass `--keep-shards` only to retain downloads on a disk large enough for the full model.
+- Shard 1 gets an empty checkpoint. It contains the vocabulary embedding, output head and a 1-D norm. Shard 2 excludes `layers.0.attention.wo` to reproduce the three-layer pilot. Subsequent shards use every matrix returned by WeightWatcher's native `describe()`. Both `describe()` and `analyze()` enable `include_moe_experts=True`, exposing each routed expert projection as a separate matrix. Full-model checkpoints live in `ww-ergo-pr403/full-moe`, separate from earlier attention-only results.
 - Every selected layer runs with `randomize=True`, `ERG=True` and `svd_method="fast"`. The log records progress and the backend's SVD timing. Each row records wall time for the layer's complete analysis in `analysis_seconds`.
 - `details.00001.df` through `details.00065.df` are per-shard pandas pickles. `first-details.csv` preserves the first analyzed shard. Files ending in `.partial.df` hold individual layers while a shard is in progress.
 - The worker writes `details.df` and `details.csv` after every shard has a completed checkpoint. It keeps the first analyzed shard's layer IDs. Each later shard begins at the preceding maximum plus one. The `shard` and `source_layer_id` columns identify each original WeightWatcher row.
 
-Read the final dataframe with `pandas.read_pickle("/mnt/disks/rg-data/ergo-results/ww-ergo-pr403/details.df")`.
+Read the final dataframe with `pandas.read_pickle("/mnt/disks/rg-data/ergo-results/ww-ergo-pr403/full-moe/details.df")`.
 
-## Time one shard with expert projections
+## Time ten expert projections
 
-After the attention-only worker exits, install the expert reader and run the shard 3 benchmark from the experiment directory on the TPU:
-
-```bash
-"$HOME/.local/bin/uv" pip install --python "$HOME/.local/bin/python3.11" \
-  --prefix "$HOME/.local" --no-deps \
-  'weightwatcher @ git+https://github.com/CalculatedContent/WeightWatcher.git@6281edf7210060a3e0d3686b3f19b54801e3a728' &&
-mkdir -p /mnt/disks/rg-data/ergo-results/ww-ergo-pr403/moe-shard-00003
-```
+After setup, run this from the experiment directory on the TPU. It analyzes both projections for shard 3 experts 000–004, saving the CSV after every matrix. The ten-matrix run and the full run have separate checkpoints and share the single-TPU worker lock.
 
 ```bash
-out=/mnt/disks/rg-data/ergo-results/ww-ergo-pr403/moe-shard-00003
-nohup "$HOME/.local/bin/python3.11" -u analyze.py --benchmark-moe-shard \
-  >>"$out/run.log" 2>&1 </dev/null &
+out=/mnt/disks/rg-data/ergo-results/ww-ergo-pr403/benchmark-10
+mkdir -p "$out"
+nohup "$HOME/.local/bin/python3.11" -u analyze.py --benchmark-10 >>"$out/run.log" 2>&1 </dev/null &
 tail -f "$out/run.log"
 ```
 
-The benchmark times one up projection and one down projection first and logs an early estimate for the routed experts. It checkpoints each completed matrix, retains the staged shard for resuming, and exports the completed dataframe and CSV in `moe-shard-00003`.
+Read `details.00003.csv` in that directory for all saved columns and per-matrix `analysis_seconds`. Individual TPU SVD times appear in `run.log`. Repeating the command resumes this benchmark.
+
+## Time one shard with expert projections
+
+To benchmark the whole of shard 3, run:
+
+```bash
+out=/mnt/disks/rg-data/ergo-results/ww-ergo-pr403/moe-shard-00003
+mkdir -p "$out"
+nohup "$HOME/.local/bin/python3.11" -u analyze.py --benchmark-moe-shard >>"$out/run.log" 2>&1 </dev/null &
+tail -f "$out/run.log"
+```
+
+The benchmark times one up projection and one down projection first and logs an early estimate for the routed experts. It checkpoints each completed matrix and reuses its existing persistent staging directory on resume.

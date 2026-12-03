@@ -20,6 +20,17 @@ PILOT_EXCLUSION = "layers.0.attention.wo"
 ID_COLUMNS = ["layer_id", "name", "source_layer_id", "shard"]
 
 
+def hub_request(args, **kwargs):
+    # Keep the optional HF credential out of process arguments and logs.
+    token = os.environ.get("HF_TOKEN")
+    if token:
+        if "\r" in token or "\n" in token:
+            raise ValueError("HF_TOKEN contains a line break")
+        return subprocess.run(["curl", "-H", "@-", *args], input=f"Authorization: Bearer {token}\n".encode(),
+                              **kwargs)
+    return subprocess.run(["curl", *args], **kwargs)
+
+
 def atomic_frame(frame, target):
     tmp = target.with_name(target.name + ".tmp")
     if target.suffix == ".csv":
@@ -31,7 +42,7 @@ def atomic_frame(frame, target):
 
 def inventory():
     url = f"https://huggingface.co/api/models/{REPO}/revision/{REVISION}?blobs=true"
-    data = json.loads(subprocess.check_output(["curl", "-fsSL", "--retry", "5", url]))
+    data = json.loads(hub_request(["-fsSL", "--retry", "5", url], stdout=subprocess.PIPE, check=True).stdout)
     files = {x["rfilename"]: x for x in data["siblings"] if x["rfilename"].endswith(".safetensors")}
     if data["sha"] != REVISION or sorted(files) != SHARDS:
         raise ValueError("Unexpected model revision or shard inventory")
@@ -52,10 +63,10 @@ def stage_shard(data, target, entry):
     if target.exists() or target.is_symlink():
         print(f"Replacing invalid staging file {target}", flush=True)
         target.unlink()  # Only remove the runner's staging entry, even for a broken symlink.
-    existing = data / target.name
-    if valid_shard(existing, entry):
-        target.symlink_to(existing)
-        return
+    for existing in (data / target.name, Path.home() / "ergo-describe" / "shard-00003" / target.name):
+        if valid_shard(existing, entry):
+            target.symlink_to(existing)
+            return
 
     part = target.with_suffix(".part")
     for attempt in range(1, 5):
@@ -69,7 +80,7 @@ def stage_shard(data, target, entry):
             raise OSError(f"Insufficient space for {target.name} on {target.parent}")
         url = f"https://huggingface.co/{REPO}/resolve/{REVISION}/{target.name}?download=true&t={time.time_ns()}"
         print(f"Downloading {target.name}, attempt {attempt}", flush=True)
-        result = subprocess.run(["curl", "-fLsS", "--connect-timeout", "30", "--speed-time", "180",
+        result = hub_request(["-fLsS", "--connect-timeout", "30", "--speed-time", "180",
                                  "--speed-limit", "1024", "-C", "-", "-o", str(part), url])
         if result.returncode == 0 and valid_shard(part, entry):
             part.replace(target)
@@ -81,19 +92,28 @@ def stage_shard(data, target, entry):
     raise RuntimeError(f"Could not verify {target.name}. Rerun to resume.")
 
 
-def analyze_shard(watcher, filename, partial, include_moe_experts=False):
-    options = {"include_moe_experts": True} if include_moe_experts else {}
-    description = watcher.describe(**options)
+def analyze_shard(watcher, filename, partial, benchmark=None):
+    description = watcher.describe(include_moe_experts=True)
     if description.empty:
         raise RuntimeError(f"WeightWatcher described no layers in {filename}")
     layers = description[["layer_id", "name"]].drop_duplicates()
     if filename == SHARDS[1]:
         layers = layers[layers.name != PILOT_EXCLUSION]
-    if include_moe_experts:
+    if benchmark == "ten":
+        selected = []
+        for expert in range(5):
+            for projection in ("down_proj", "up_proj"):
+                suffix = f".{projection}.expert_{expert:03d}"
+                match = layers[layers.name.str.endswith(suffix)]
+                if len(match) != 1:
+                    raise ValueError(f"Expected one {suffix} projection in {filename}, found {len(match)}")
+                selected.append(match)
+        layers = pd.concat(selected)
+    elif benchmark == "shard":
         # Measure both routed projection shapes before the longer shard run.
         priority = layers.name.str.endswith((".up_proj.expert_000", ".down_proj.expert_000"))
         layers = pd.concat([layers[priority], layers[~priority]])
-        print(f"{filename}: {len(layers)} matrices to analyze", flush=True)
+    print(f"{filename}: {len(layers)} matrices to analyze", flush=True)
     if layers.empty or layers.layer_id.duplicated().any() or layers.name.duplicated().any():
         raise ValueError(f"Missing or ambiguous layers in {filename}")
 
@@ -107,7 +127,8 @@ def analyze_shard(watcher, filename, partial, include_moe_experts=False):
     for local_id, name in expected[len(rows):]:
         print(f"Starting {filename} / {name}", flush=True)
         start = time.monotonic()
-        row = watcher.analyze(layers=[int(local_id)], randomize=True, ERG=True, svd_method="fast", **options)
+        row = watcher.analyze(layers=[int(local_id)], randomize=True, ERG=True, svd_method="fast",
+                              include_moe_experts=True)
         if (row is None or len(row) != 1 or row.name.iat[0] != name
                 or row.layer_id.iat[0] != local_id):
             raise RuntimeError(f"Unexpected analysis result for {filename} / {name}")
@@ -115,21 +136,23 @@ def analyze_shard(watcher, filename, partial, include_moe_experts=False):
                          analysis_seconds=round(time.monotonic() - start, 2))
         rows = pd.concat([rows, row], ignore_index=True)
         atomic_frame(rows, partial)
+        if benchmark == "ten":
+            atomic_frame(rows, partial.parent / "details.00003.csv")
         print(f"Saved layer {local_id} in {row.analysis_seconds.iat[0]} s ({len(rows)}/{len(layers)})", flush=True)
-        if include_moe_experts and priority.sum() == len(rows) == 2:
+        if benchmark == "shard" and priority.sum() == len(rows) == 2:
             routed = layers.name.str.contains(".expert_", regex=False).sum()
             hours = rows.analysis_seconds.mean() * routed / 3600
             print(f"First two expert projections suggest {hours:.1f} h for this shard's "
                   f"{routed} routed matrices (early estimate)", flush=True)
 
 
-def process_shards(data, output, entries, make_watcher, keep_shards=False):
+def process_shards(data, output, entries, make_watcher, keep_shards=False, staging=None):
     frames = []
     for number, entry in enumerate(entries, 1):
         filename = entry["rfilename"]
         final = output / f"details.{number:05d}.df"
         partial = output / f"details.{number:05d}.partial.df"
-        model = output / "staging" / f"{number:05d}" / filename
+        model = (staging or output / "staging") / f"{number:05d}" / filename
         if not final.exists():
             if number == 1:
                 # This pinned shard contains only the two vocabulary matrices and a 1-D norm.
@@ -172,30 +195,35 @@ def process_shards(data, output, entries, make_watcher, keep_shards=False):
     print(f"COMPLETE: {len(merged)} layers in {output / 'details.df'}", flush=True)
 
 
-def benchmark_moe_shard(data, output, make_watcher):
-    """Time shard 3 separately from the attention-only run."""
+def benchmark_moe_shard(data, output, make_watcher, benchmark="shard", staging=None):
+    """Time selected shard 3 matrices and resume their own checkpoint."""
     output.mkdir(parents=True, exist_ok=True)
     final = output / "details.00003.df"
     partial = output / "details.00003.partial.df"
     start = time.monotonic()
     if not final.exists():
         filename = SHARDS[2]
-        model = output / "staging" / filename
+        model = (staging or output / "staging") / filename
         stage_shard(data, model, inventory()[2])
         print(f"Shard ready after {time.monotonic() - start:.1f} s", flush=True)
-        analyze_shard(make_watcher(model.parent), filename, partial, include_moe_experts=True)
+        analyze_shard(make_watcher(model.parent), filename, partial, benchmark=benchmark)
         partial.replace(final)
     frame = pd.read_pickle(final)
     atomic_frame(frame, output / "details.00003.csv")
     print(f"COMPLETE: {len(frame)} matrices, {frame.analysis_seconds.sum() / 3600:.2f} h summed "
           f"analysis, {(time.monotonic() - start) / 3600:.2f} h wall time this invocation", flush=True)
+    if benchmark == "ten":
+        print(f"Mean analyze() time: {frame.analysis_seconds.mean():.2f} s per matrix", flush=True)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--keep-shards", action="store_true", help="Retain downloaded weights on disk.")
-    parser.add_argument("--benchmark-moe-shard", action="store_true",
-                        help="Time shard 3 with all experts and save a separate checkpoint.")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--benchmark-moe-shard", dest="benchmark", action="store_const", const="shard",
+                       help="Time shard 3 with all experts and save a separate checkpoint.")
+    modes.add_argument("--benchmark-10", dest="benchmark", action="store_const", const="ten",
+                       help="Time the up and down projections of experts 000–004 on shard 3.")
     args = parser.parse_args()
     mount = Path(os.environ.get("DATA_MOUNT", "/mnt/disks/rg-data"))
     if not os.path.ismount(mount):
@@ -220,10 +248,17 @@ def main():
         def make_watcher(path):
             return ww.WeightWatcher(model=str(path), log_level=logging.INFO)
 
-        if args.benchmark_moe_shard:
+        if args.benchmark == "shard":
+            # Keep the original single-shard benchmark resumable, including its staged download.
             benchmark_moe_shard(data, output / "moe-shard-00003", make_watcher)
         else:
-            process_shards(data, output, inventory(), make_watcher, args.keep_shards)
+            staging = Path(os.environ.get("ERGO_STAGING_DIR", Path.home() / ".cache" / "ww-ergo")) / REVISION
+            if args.benchmark == "ten":
+                benchmark_moe_shard(data, output / "benchmark-10", make_watcher, "ten", staging / "00003")
+            else:
+                full = output / "full-moe"
+                full.mkdir(exist_ok=True)
+                process_shards(data, full, inventory(), make_watcher, args.keep_shards, staging)
 
 
 if __name__ == "__main__":

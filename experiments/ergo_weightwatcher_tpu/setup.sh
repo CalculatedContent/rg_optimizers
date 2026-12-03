@@ -128,7 +128,7 @@ results="$data_mount/ergo-results"
 if [[ ! -d $results ]]; then
     sudo install -d -o "$(id -u)" -g "$(id -g)" "$results"
 fi
-mkdir -p "$results/ww-ergo-pr403"
+mkdir -p "$results/ww-ergo-pr403/full-moe"
 
 export PATH="$HOME/.local/bin:$PATH"
 if ! command -v uv >/dev/null; then
@@ -138,11 +138,15 @@ UV_PYTHON_BIN_DIR="$HOME/.local/bin" uv python install 3.11
 python_bin="$HOME/.local/bin/python3.11"
 uv pip install --python "$python_bin" --prefix "$HOME/.local" --torch-backend cpu \
     'torch==2.15.0+cpu' 'torch_tpu==0.3.0' 'libtpu==0.0.54' \
-    'weightwatcher @ git+https://github.com/CalculatedContent/WeightWatcher.git@3a94743b2c14f70b9b0aa7f8f62ef7a0c930f707'
+    'weightwatcher @ git+https://github.com/CalculatedContent/WeightWatcher.git@6281edf7210060a3e0d3686b3f19b54801e3a728'
 
 "$python_bin" - <<'PY'
 import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import numpy as np
+from safetensors.numpy import save_file
+from weightwatcher import WeightWatcher
 from weightwatcher import RMT_Util as rmt
 
 if getattr(rmt._tpu_device, "type", None) != "tpu":
@@ -151,4 +155,10 @@ matrix = np.array([[0, 0, 3], [2, 0, 0]], dtype=np.float32)
 s = rmt.svd_vals(matrix, method="fast")
 np.testing.assert_allclose(s, [3, 2], atol=1e-5)
 print(f"Python {sys.version.split()[0]} | WeightWatcher SVD on {rmt._tpu_device}: {s}")
+with TemporaryDirectory() as folder:
+    key = "layers.1.feed_forward.down_proj"
+    save_file({key: np.zeros((2, 64, 96), dtype=np.float32)}, str(Path(folder) / "model.safetensors"))
+    layers = WeightWatcher(model=folder).describe(include_moe_experts=True)
+    assert layers.name.tolist() == [f"{key}.expert_000", f"{key}.expert_001"], layers
+    print("WeightWatcher discovered both packed MoE expert projections.")
 PY

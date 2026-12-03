@@ -1,5 +1,7 @@
 import hashlib
+import os
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
@@ -13,6 +15,44 @@ import analyze
 
 
 class ShardRunTest(unittest.TestCase):
+    def test_default_cli_skips_legacy_results_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "ergo-results" / "ww-ergo-pr403"
+            root.mkdir(parents=True)
+            old = root / "details.00003.df"
+            old.write_bytes(b"attention-only")
+            with patch.dict(os.environ, DATA_MOUNT=directory), patch.object(os.path, "ismount", return_value=True), \
+                    patch.object(sys, "argv", ["analyze.py"]), patch("weightwatcher.RMT_Util._tpu_device", Mock(type="tpu")), \
+                    patch.object(analyze, "inventory", return_value=[]), patch.object(analyze, "process_shards") as full:
+                analyze.main()
+            self.assertEqual(full.call_args.args[1], root / "full-moe")
+            self.assertEqual(old.read_bytes(), b"attention-only")
+
+    def test_ten_projection_benchmark_selects_pairs_and_checkpoints_csv(self):
+        names = [f"layers.1.feed_forward.{proj}.expert_{expert:03d}"
+                 for proj in ("down_proj", "up_proj") for expert in range(6)]
+        description = pd.DataFrame({"name": names, "layer_id": range(8, 20)})
+        watcher = Mock()
+        watcher.describe.return_value = description
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "benchmark-10"
+            csv = output / "details.00003.csv"
+            called = []
+            def analyze_one(*, layers, include_moe_experts, randomize, ERG, svd_method):
+                self.assertTrue(include_moe_experts and randomize and ERG)
+                self.assertEqual(svd_method, "fast")
+                if called:
+                    self.assertEqual(pd.read_csv(csv).layer_id.tolist(), called)
+                called.extend(layers)
+                return description[description.layer_id.isin(layers)]
+            watcher.analyze.side_effect = analyze_one
+            with patch.object(analyze, "inventory", return_value=[None, None, {}]), patch.object(analyze, "stage_shard"):
+                for _ in range(2):
+                    analyze.benchmark_moe_shard(Path(directory), output, lambda path: watcher, benchmark="ten")
+            watcher.describe.assert_called_once_with(include_moe_experts=True)
+            self.assertEqual(called, [8, 14, 9, 15, 10, 16, 11, 17, 12, 18])
+            self.assertEqual(pd.read_csv(csv).layer_id.tolist(), called)
+
     def test_moe_benchmark_times_experts_first_and_resumes(self):
         prefix = "layers.1.feed_forward."
         names = ["layers.1.attention.wo", prefix + "up_proj.expert_000",
@@ -61,10 +101,12 @@ class ShardRunTest(unittest.TestCase):
                 ["layers.1.attention.wo", "layers.1.attention.wqkv"],
             ]
             entries = []
-            for filename, layers in zip(analyze.SHARDS, names):
+            for number, (filename, layers) in enumerate(zip(analyze.SHARDS, names), 1):
                 path = root / filename
-                save_file({n + ".weight": rng.standard_normal((100, 96), dtype=np.float32)
-                           for n in layers}, str(path))
+                tensors = {n + ".weight": rng.standard_normal((100, 96), dtype=np.float32) for n in layers}
+                if number == 3:
+                    tensors["layers.1.feed_forward.down_proj"] = rng.standard_normal((2, 100, 96), dtype=np.float32)
+                save_file(tensors, str(path))
                 entries.append({"rfilename": filename, "size": path.stat().st_size,
                                 "lfs": {"sha256": hashlib.sha256(path.read_bytes()).hexdigest()}})
 
@@ -101,7 +143,8 @@ class ShardRunTest(unittest.TestCase):
             analyze.process_shards(root, output, entries, watcher)
             merged = pd.read_pickle(output / "details.df")
             self.assertEqual(merged.name.tolist(), completed)
-            self.assertEqual(len(set(completed)), 5)
+            self.assertEqual(len(set(completed)), 7)
+            self.assertIn("layers.1.feed_forward.down_proj.expert_001", completed)
             self.assertNotIn(analyze.PILOT_EXCLUSION, completed)
             self.assertTrue({"alpha", "ERG_gap", "num_traps", "analysis_seconds"} <= set(merged.columns))
             self.assertTrue((merged.analysis_seconds >= 0).all())
@@ -109,7 +152,7 @@ class ShardRunTest(unittest.TestCase):
             shard_three = pd.read_pickle(output / "details.00003.df")
             self.assertEqual(merged.layer_id[:3].tolist(), shard_two.layer_id.tolist())
             self.assertEqual(merged.layer_id[3:].tolist(),
-                             [shard_two.layer_id.max() + 1, shard_two.layer_id.max() + 2])
+                             list(range(shard_two.layer_id.max() + 1, shard_two.layer_id.max() + 5)))
             self.assertEqual(merged.source_layer_id[3:].tolist(), shard_three.layer_id.tolist())
             self.assertEqual(pd.read_csv(output / "details.csv").name.tolist(), completed)
             self.assertTrue(all((root / e["rfilename"]).is_file() for e in entries))
@@ -118,7 +161,7 @@ class ShardRunTest(unittest.TestCase):
             analyze.process_shards(root, output, entries, watcher)
             pd.testing.assert_frame_equal(pd.read_pickle(output / "details.df"), merged)
             self.assertEqual((output / "first-details.csv").read_bytes(), first)
-            self.assertEqual(len(completed), 5)
+            self.assertEqual(len(completed), len(merged))
 
     def test_partial_download_resumes_and_verifies_hash(self):
         data = b"download fixture"
@@ -137,11 +180,17 @@ class ShardRunTest(unittest.TestCase):
                     handle.write(data[4:])
                 return analyze.subprocess.CompletedProcess(command, 0)
 
-            with patch.object(analyze.subprocess, "run", side_effect=transfer) as curl:
+            with patch.dict(os.environ, HF_TOKEN=""), patch.object(analyze.subprocess, "run", side_effect=transfer) as curl:
                 analyze.stage_shard(root, destination, entry)
             curl.assert_called_once()
             self.assertEqual(destination.read_bytes(), data)
             self.assertFalse(part.exists())
+
+    def test_authenticated_download_keeps_token_off_command_line(self):
+        with patch.dict(os.environ, HF_TOKEN="fixture-token"), patch.object(analyze.subprocess, "run") as curl:
+            analyze.hub_request(["https://huggingface.co/example"])
+        self.assertNotIn("fixture-token", str(curl.call_args.args))
+        self.assertEqual(curl.call_args.kwargs["input"], b"Authorization: Bearer fixture-token\n")
 
 
 if __name__ == "__main__":
