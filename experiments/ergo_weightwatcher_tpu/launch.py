@@ -14,7 +14,7 @@ ZONE = "us-west4-a"
 NODE = "ww-ergo-followup-72h"
 PILOT = "ww-ergo-queued-1day"
 # Pin the VM scripts that were tested together in rg_optimizers PR 188.
-CODE = "9385dfec7905cae79f063dda4d5d495dfdefa49e"
+CODE = "ba6027c794b4ac4cb678b96851c058e18903dae0"
 RAW = f"https://raw.githubusercontent.com/CalculatedContent/rg_optimizers/{CODE}/experiments/ergo_weightwatcher_tpu"
 SNAPSHOT = Path.home() / f"{PILOT}.json"
 SCOPE = [f"--project={PROJECT}", f"--zone={ZONE}"]
