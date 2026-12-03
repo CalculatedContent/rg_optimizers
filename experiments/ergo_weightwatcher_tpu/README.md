@@ -11,7 +11,7 @@ curl -fsSL --retry 3 https://raw.githubusercontent.com/CalculatedContent/rg_opti
 python3 "$HOME/ww-ergo-launch.py"
 ```
 
-If the pilot still has the disk, the launcher saves its settings and prompts to release `ww-ergo-queued-1day`. It reuses an existing `ww-ergo-followup-72h` request. A fresh request uses the pilot's disk and accelerator when available, with `rg-data` and `v5litepod-1` as defaults. If the pilot configuration is gone and the disk has a different name, set `RG_DATA_DISK` to that existing disk's name.
+If the pilot still has the disk, the launcher saves its settings and prompts to release `ww-ergo-queued-1day`. It reuses an existing `ww-ergo-followup-72h` request. A fresh request uses the pilot's disk and accelerator when available, with `ww-ergo-1day-work` and `v5litepod-1` as defaults. If the pilot configuration is gone and the disk has a different name, set `RG_DATA_DISK` to that existing disk's name.
 
 Enter the SSH key passphrase if prompted. Once setup starts on the TPU, both setup and the calculations continue across disconnects. If Cloud Shell closes while the request is still queued, run the same command again. To watch the calculations from Cloud Shell:
 
@@ -51,7 +51,7 @@ snapshot="$HOME/ww-ergo-queued-1day.json"
   accelerator=$(jq -er '.acceleratorType' "$snapshot")
   runtime=$(jq -er '.runtimeVersion' "$snapshot")
   disks=$(jq -er '
-    [.dataDisks[] | (.source | sub("^https?://[^/]+/compute/(v1|beta)/"; "")) as $src
+    [.dataDisks[] | ((.sourceDisk // .source) | sub("^https?://[^/]+/compute/(v1|beta)/"; "")) as $src
      | "--data-disk=source=" + $src + ",mode=" +
        (if .mode == "READ_ONLY" then "read-only" else "read-write" end)]
     | select(length > 0) | .[]' "$snapshot")
@@ -83,15 +83,13 @@ git sparse-checkout set experiments/ergo_weightwatcher_tpu
 cd experiments/ergo_weightwatcher_tpu
 ```
 
-From this directory, run `bash setup.sh`. It mounts an existing filesystem at `/mnt/disks/rg-data`, installs Python and packages under your home directory, and checks that the fast WeightWatcher SVD returns singular values 3 and 2 on the TPU. Use `DATA_DEVICE` if the disk's guest device name differs from `/dev/disk/by-id/google-rg-data`. Use the disk that held the pilot's `ergo-results` directory. Additional previously formatted disks can be mounted by passing pairs of device paths and mount points to the same script.
+Run setup directly from the TPU prompt. It attaches the existing pilot working disk `ww-ergo-1day-work` to `ww-ergo-followup-72h` if needed, mounts its filesystem at `/mnt/disks/rg-data`, installs Python 3.11 and the pinned WeightWatcher PR, and runs a small SVD on the TPU. Setup finishes after checking the two singular values.
 
 ```bash
-lsblk -o NAME,SIZE,FSTYPE,LABEL,MOUNTPOINTS
-ls -l /dev/disk/by-id/google-*
 bash setup.sh
-# Example if lsblk identifies /dev/sdb as the existing 295 GiB data filesystem:
-# DATA_DEVICE=/dev/sdb bash setup.sh
 ```
+
+The `gcloud` identity on the VM needs access to describe the TPU and attach the data disk. If Google reports insufficient credentials or permissions, sign in from that same terminal with `gcloud auth login --no-launch-browser` using an account authorized for the project, then rerun setup. If you have a different VM or persistent disk, set `TPU_PROJECT`, `TPU_ZONE`, `TPU_NAME` or `RG_DATA_DISK`. To use an already attached filesystem explicitly, pass its local path with `DATA_DEVICE`. Additional formatted disks can be mounted by passing device and mount-point pairs.
 
 ## Start, disconnect and resume
 
