@@ -2,6 +2,27 @@
 
 Run the BF16 ERGO checkpoint one safetensors file at a time on the same persistent disk as the pilot. The setup uses Python 3.11 and the TorchTPU backend from [WeightWatcher PR #403](https://github.com/CalculatedContent/WeightWatcher/pull/403).
 
+## Launch from Cloud Shell
+
+Paste this into the signed-in Cloud Shell. It requests one TPU for 72 hours, waits for it to become active, downloads the tested setup and analysis files from GitHub on worker 0, runs the setup and SVD check, and starts WeightWatcher.
+
+```bash
+curl -fsSL --retry 3 https://raw.githubusercontent.com/CalculatedContent/rg_optimizers/ergo-single-tpu-weightwatcher/experiments/ergo_weightwatcher_tpu/launch.py -o "$HOME/ww-ergo-launch.py" &&
+python3 "$HOME/ww-ergo-launch.py"
+```
+
+If the pilot still has the disk, the launcher saves its settings and prompts to release `ww-ergo-queued-1day`. It reuses an existing `ww-ergo-followup-72h` request. A fresh request uses the pilot's disk and accelerator when available, with `rg-data` and `v5litepod-1` as defaults. If the pilot configuration is gone and the disk has a different name, set `RG_DATA_DISK` to that existing disk's name.
+
+Enter the SSH key passphrase if prompted. Once setup starts on the TPU, both setup and the calculations continue across disconnects. If Cloud Shell closes while the request is still queued, run the same command again. To watch the calculations from Cloud Shell:
+
+```bash
+gcloud compute tpus tpu-vm ssh ww-ergo-followup-72h \
+  --project=tpu-builders-504820 --zone=us-west4-a --worker=0 \
+  --command='tail -n 20 -f /mnt/disks/rg-data/ergo-results/ww-ergo-pr403/run.log'
+```
+
+The following sections provide the individual commands for manual operation.
+
 ## Replace the pilot VM from Cloud Shell
 
 Only run this first block if the pilot VM is still allocated. It saves its settings and releases the VM and its boot disk. Keep the separately attached data disk for the next request.
