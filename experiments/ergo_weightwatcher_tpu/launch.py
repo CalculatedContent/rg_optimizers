@@ -14,7 +14,7 @@ ZONE = "us-west4-a"
 NODE = "ww-ergo-followup-72h"
 PILOT = "ww-ergo-queued-1day"
 # Pin the VM scripts that were tested together in rg_optimizers PR 188.
-CODE = "db4ccbb44efb65de0b644a301a5bdc181196cabc"
+CODE = "898e983c41693cbb1d79738cf27db3dd6db591ce"
 RAW = f"https://raw.githubusercontent.com/CalculatedContent/rg_optimizers/{CODE}/experiments/ergo_weightwatcher_tpu"
 SNAPSHOT = Path.home() / f"{PILOT}.json"
 SCOPE = [f"--project={PROJECT}", f"--zone={ZONE}"]
@@ -108,9 +108,10 @@ set -euo pipefail
 work="$HOME/.local/share/ww-ergo-CODE_REV"
 mkdir -p "$work"
 cd "$work"
-out=/mnt/disks/rg-data/ergo-results/ww-ergo-pr403
-if ! flock -n "$work/launch.lock" true || { [[ -f "$out/run.lock" ]] && ! flock -n "$out/run.lock" true; }; then
-    echo "ERGO worker already running. Log: $out/run.log"
+base=/mnt/disks/rg-data/ergo-results/ww-ergo-pr403
+export out="$base/full-moe"
+if ! flock -n "$work/launch.lock" true || { [[ -f "$base/run.lock" ]] && ! flock -n "$base/run.lock" true; }; then
+    echo "ERGO worker already running. Full-model log: $out/run.log"
     exit 0
 fi
 for file in setup.sh analyze.py; do
@@ -124,7 +125,6 @@ ticket=$(mktemp -d "$work/start.XXXXXX")
 export ticket
 nohup flock -n "$work/launch.lock" bash -ec '
     bash setup.sh
-    out=/mnt/disks/rg-data/ergo-results/ww-ergo-pr403
     touch "$ticket/setup-ok"
     exec "$HOME/.local/bin/python3.11" -u analyze.py >>"$out/run.log" 2>&1
 ' >>"$work/setup.log" 2>&1 </dev/null &
