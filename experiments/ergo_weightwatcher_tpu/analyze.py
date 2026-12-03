@@ -31,13 +31,24 @@ def hub_request(args, **kwargs):
     return subprocess.run(["curl", *args], **kwargs)
 
 
-def atomic_frame(frame, target):
+def atomic_csv(frame, target):
     tmp = target.with_name(target.name + ".tmp")
-    if target.suffix == ".csv":
-        frame.to_csv(tmp, index=False)
-    else:
-        frame.to_pickle(tmp)
+    frame.to_csv(tmp, index=False)
     tmp.replace(target)
+
+
+def read_csv(path):
+    return pd.read_csv(path, float_precision="round_trip", keep_default_na=False, na_values=[""],
+                       dtype={"name": str, "longname": str, "shard": str})
+
+
+def restore_csv(path):
+    # Earlier runners saved trusted local checkpoints under the same stem.
+    legacy = path.with_suffix(".df")
+    if not path.exists() and legacy.is_file():
+        atomic_csv(pd.read_pickle(legacy), path)
+        print(f"Converted {legacy.name} to {path.name}", flush=True)
+    return path
 
 
 def inventory():
@@ -117,7 +128,7 @@ def analyze_shard(watcher, filename, partial, benchmark=None):
     if layers.empty or layers.layer_id.duplicated().any() or layers.name.duplicated().any():
         raise ValueError(f"Missing or ambiguous layers in {filename}")
 
-    rows = pd.read_pickle(partial) if partial.exists() else pd.DataFrame()
+    rows = read_csv(partial) if partial.exists() else pd.DataFrame()
     expected = list(layers.itertuples(index=False, name=None))
     if not rows.empty:
         saved = list(rows[["source_layer_id", "name"]].itertuples(index=False, name=None))
@@ -135,9 +146,7 @@ def analyze_shard(watcher, filename, partial, benchmark=None):
         row = row.assign(source_layer_id=int(local_id), shard=filename,
                          analysis_seconds=round(time.monotonic() - start, 2))
         rows = pd.concat([rows, row], ignore_index=True)
-        atomic_frame(rows, partial)
-        if benchmark == "ten":
-            atomic_frame(rows, partial.parent / "details.00003.csv")
+        atomic_csv(rows, partial)
         print(f"Saved layer {local_id} in {row.analysis_seconds.iat[0]} s ({len(rows)}/{len(layers)})", flush=True)
         if benchmark == "shard" and priority.sum() == len(rows) == 2:
             routed = layers.name.str.contains(".expert_", regex=False).sum()
@@ -150,15 +159,15 @@ def process_shards(data, output, entries, make_watcher, keep_shards=False, stagi
     frames = []
     for number, entry in enumerate(entries, 1):
         filename = entry["rfilename"]
-        final = output / f"details.{number:05d}.df"
-        partial = output / f"details.{number:05d}.partial.df"
+        final = restore_csv(output / f"details.{number:05d}.csv")
         model = (staging or output / "staging") / f"{number:05d}" / filename
         if not final.exists():
             if number == 1:
                 # This pinned shard contains only the two vocabulary matrices and a 1-D norm.
                 print(f"Skipping {filename}: embeddings/output head", flush=True)
-                atomic_frame(pd.DataFrame(columns=ID_COLUMNS), final)
+                atomic_csv(pd.DataFrame(columns=ID_COLUMNS), final)
             else:
+                partial = restore_csv(output / f"details.{number:05d}.partial.csv")
                 stage_shard(data, model, entry)
                 watcher = make_watcher(model.parent)
                 analyze_shard(watcher, filename, partial)
@@ -166,7 +175,7 @@ def process_shards(data, output, entries, make_watcher, keep_shards=False, stagi
                 del watcher
                 print(f"Finished {filename}: {final}", flush=True)
 
-        frame = pd.read_pickle(final)
+        frame = read_csv(final)
         if number == 1:
             if not frame.empty:
                 raise ValueError(f"Unexpected rows in the embedding checkpoint {final}")
@@ -175,7 +184,7 @@ def process_shards(data, output, entries, make_watcher, keep_shards=False, stagi
                     or not frame.source_layer_id.is_unique or not frame.layer_id.equals(frame.source_layer_id)):
                 raise ValueError(f"Invalid shard checkpoint: {final}")
             if number == 2 and not (output / "first-details.csv").exists():
-                atomic_frame(frame, output / "first-details.csv")
+                atomic_csv(frame, output / "first-details.csv")
             frames.append(frame)
         if not keep_shards:
             model.unlink(missing_ok=True)  # An existing input in the data root is only symlinked.
@@ -190,26 +199,36 @@ def process_shards(data, output, entries, make_watcher, keep_shards=False, stagi
     merged = pd.concat(frames, ignore_index=True)
     if not merged.layer_id.is_unique:
         raise ValueError("Duplicate model-wide layer IDs")
-    atomic_frame(merged, output / "details.df")
-    atomic_frame(merged, output / "details.csv")
-    print(f"COMPLETE: {len(merged)} layers in {output / 'details.df'}", flush=True)
+    atomic_csv(merged, output / "details.csv")
+    print(f"COMPLETE: {len(merged)} layers in {output / 'details.csv'}", flush=True)
 
 
 def benchmark_moe_shard(data, output, make_watcher, benchmark="shard", staging=None):
     """Time selected shard 3 matrices and resume their own checkpoint."""
     output.mkdir(parents=True, exist_ok=True)
-    final = output / "details.00003.df"
-    partial = output / "details.00003.partial.df"
+    final = restore_csv(output / "details.00003.csv")
     start = time.monotonic()
-    if not final.exists():
+    frame = read_csv(final) if final.exists() else pd.DataFrame()
+    if not final.exists() or (benchmark == "ten" and len(frame) != 10):
+        if benchmark == "ten":
+            # The live ten-row CSV is itself the checkpoint. An older run may have
+            # stopped between saving its partial pickle and refreshing its live CSV.
+            legacy = output / "details.00003.partial.df"
+            if legacy.is_file() and (not final.exists() or legacy.stat().st_mtime_ns >= final.stat().st_mtime_ns):
+                recovered = pd.read_pickle(legacy)
+                if len(recovered) > len(frame):
+                    atomic_csv(recovered, final)
+            partial = final
+        else:
+            partial = restore_csv(output / "details.00003.partial.csv")
         filename = SHARDS[2]
         model = (staging or output / "staging") / filename
         stage_shard(data, model, inventory()[2])
         print(f"Shard ready after {time.monotonic() - start:.1f} s", flush=True)
         analyze_shard(make_watcher(model.parent), filename, partial, benchmark=benchmark)
-        partial.replace(final)
-    frame = pd.read_pickle(final)
-    atomic_frame(frame, output / "details.00003.csv")
+        if partial != final:
+            partial.replace(final)
+        frame = read_csv(final)
     print(f"COMPLETE: {len(frame)} matrices, {frame.analysis_seconds.sum() / 3600:.2f} h summed "
           f"analysis, {(time.monotonic() - start) / 3600:.2f} h wall time this invocation", flush=True)
     if benchmark == "ten":

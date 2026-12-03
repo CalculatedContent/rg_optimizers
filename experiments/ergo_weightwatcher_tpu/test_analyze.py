@@ -38,20 +38,41 @@ class ShardRunTest(unittest.TestCase):
             output = Path(directory) / "benchmark-10"
             csv = output / "details.00003.csv"
             called = []
+            interrupted = False
             def analyze_one(*, layers, include_moe_experts, randomize, ERG, svd_method):
+                nonlocal interrupted
                 self.assertTrue(include_moe_experts and randomize and ERG)
                 self.assertEqual(svd_method, "fast")
                 if called:
                     self.assertEqual(pd.read_csv(csv).layer_id.tolist(), called)
+                if len(called) == 3 and not interrupted:
+                    interrupted = True
+                    raise InterruptedError
                 called.extend(layers)
                 return description[description.layer_id.isin(layers)]
             watcher.analyze.side_effect = analyze_one
             with patch.object(analyze, "inventory", return_value=[None, None, {}]), patch.object(analyze, "stage_shard"):
+                with self.assertRaises(InterruptedError):
+                    analyze.benchmark_moe_shard(Path(directory), output, lambda path: watcher, benchmark="ten")
+                self.assertFalse(list(output.glob("*.df")))
                 for _ in range(2):
                     analyze.benchmark_moe_shard(Path(directory), output, lambda path: watcher, benchmark="ten")
-            watcher.describe.assert_called_once_with(include_moe_experts=True)
+            self.assertEqual(watcher.describe.call_count, 2)
+            watcher.describe.assert_called_with(include_moe_experts=True)
             self.assertEqual(called, [8, 14, 9, 15, 10, 16, 11, 17, 12, 18])
             self.assertEqual(pd.read_csv(csv).layer_id.tolist(), called)
+            self.assertEqual([p.name for p in output.iterdir()], [csv.name])
+
+    def test_existing_shard_checkpoints_export_to_csv_once(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for stem in ("details.00002", "details.00003.partial"):
+                frame = pd.DataFrame({"name": ["001", "NA"], "alpha": [2.123456789012345, 3.1]})
+                frame.to_pickle(root / f"{stem}.df")
+                csv = analyze.restore_csv(root / f"{stem}.csv")
+                pd.testing.assert_frame_equal(analyze.read_csv(csv), frame)
+                with patch.object(pd, "read_pickle", side_effect=AssertionError("CSV already exists")):
+                    analyze.restore_csv(csv)
 
     def test_moe_benchmark_times_experts_first_and_resumes(self):
         prefix = "layers.1.feed_forward."
@@ -79,14 +100,14 @@ class ShardRunTest(unittest.TestCase):
                 resume = False
                 with self.assertRaises(InterruptedError):
                     analyze.benchmark_moe_shard(Path(directory), output, lambda path: watcher)
-                self.assertTrue((output / "details.00003.partial.df").exists())
+                self.assertTrue((output / "details.00003.partial.csv").exists())
                 resume = True
                 analyze.benchmark_moe_shard(Path(directory), output, lambda path: watcher)
                 analyze.benchmark_moe_shard(Path(directory), output, lambda path: watcher)
             self.assertEqual(stage.call_count, 2)
             self.assertEqual(calls, [2, 4, 1, 3])
             self.assertEqual(pd.read_csv(output / "details.00003.csv").layer_id.tolist(), calls)
-            self.assertFalse((output / "details.00003.partial.df").exists())
+            self.assertFalse((output / "details.00003.partial.csv").exists())
 
     def test_interrupted_run_resumes_and_merges_once_all_shards_finish(self):
         rng = np.random.default_rng(42)
@@ -133,33 +154,33 @@ class ShardRunTest(unittest.TestCase):
 
             with self.assertRaises(InterruptedError):
                 analyze.process_shards(root, output, entries, watcher)
-            self.assertTrue(pd.read_pickle(output / "details.00001.df").empty)
-            self.assertEqual(len(pd.read_pickle(output / "details.00002.df")), 3)
-            self.assertEqual(len(pd.read_pickle(output / "details.00003.partial.df")), 1)
-            self.assertFalse((output / "details.df").exists())
+            self.assertTrue(pd.read_csv(output / "details.00001.csv").empty)
+            self.assertEqual(len(pd.read_csv(output / "details.00002.csv")), 3)
+            self.assertEqual(len(pd.read_csv(output / "details.00003.partial.csv")), 1)
+            self.assertFalse(list(output.rglob("*.df")))
             self.assertFalse((output / "details.csv").exists())
             first = (output / "first-details.csv").read_bytes()
 
             analyze.process_shards(root, output, entries, watcher)
-            merged = pd.read_pickle(output / "details.df")
+            merged = pd.read_csv(output / "details.csv")
             self.assertEqual(merged.name.tolist(), completed)
             self.assertEqual(len(set(completed)), 7)
             self.assertIn("layers.1.feed_forward.down_proj.expert_001", completed)
             self.assertNotIn(analyze.PILOT_EXCLUSION, completed)
             self.assertTrue({"alpha", "ERG_gap", "num_traps", "analysis_seconds"} <= set(merged.columns))
             self.assertTrue((merged.analysis_seconds >= 0).all())
-            shard_two = pd.read_pickle(output / "details.00002.df")
-            shard_three = pd.read_pickle(output / "details.00003.df")
+            shard_two = pd.read_csv(output / "details.00002.csv")
+            shard_three = pd.read_csv(output / "details.00003.csv")
             self.assertEqual(merged.layer_id[:3].tolist(), shard_two.layer_id.tolist())
             self.assertEqual(merged.layer_id[3:].tolist(),
                              list(range(shard_two.layer_id.max() + 1, shard_two.layer_id.max() + 5)))
             self.assertEqual(merged.source_layer_id[3:].tolist(), shard_three.layer_id.tolist())
-            self.assertEqual(pd.read_csv(output / "details.csv").name.tolist(), completed)
+            self.assertFalse(list(output.rglob("*.df")))
             self.assertTrue(all((root / e["rfilename"]).is_file() for e in entries))
             self.assertFalse(list((output / "staging").rglob("*.safetensors")))
 
             analyze.process_shards(root, output, entries, watcher)
-            pd.testing.assert_frame_equal(pd.read_pickle(output / "details.df"), merged)
+            pd.testing.assert_frame_equal(pd.read_csv(output / "details.csv"), merged)
             self.assertEqual((output / "first-details.csv").read_bytes(), first)
             self.assertEqual(len(completed), len(merged))
 
