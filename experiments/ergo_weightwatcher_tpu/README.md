@@ -93,6 +93,17 @@ The `gcloud` identity on the VM needs access to describe the TPU and attach the 
 
 ## Start, disconnect and resume
 
+For an eight-hour trial on the current TPU, run the following from the experiment directory. The supervisor stops the current user's earlier ERGO workers, runs setup, then gives the full-model analysis eight hours. Each finished matrix is checkpointed on the data disk. An interrupted matrix is retried on resume.
+
+```bash
+base=/mnt/disks/rg-data/ergo-results/ww-ergo-pr403
+mountpoint -q /mnt/disks/rg-data && mkdir -p "$base" && {
+  log=$(mktemp "$base/overnight-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX.log")
+  nohup bash overnight.sh >"$log" 2>&1 </dev/null &
+  echo "PID $!   Log $log"
+}
+```
+
 Run these commands from this directory on the TPU VM after the setup check passes.
 
 ```bash
