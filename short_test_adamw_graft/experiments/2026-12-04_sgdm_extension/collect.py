@@ -6,6 +6,8 @@ import json
 from pathlib import Path
 import shutil
 
+import trajectory
+
 SEEDS = list(range(1340, 1345))
 
 
@@ -61,6 +63,8 @@ def collect(artifacts, dest, target):
         elif status["step"] == target:
             raise ValueError("Endpoint step marked incomplete")
     summary = dict(target=target, seed_steps=steps, complete=all(steps.get(s) == target for s in SEEDS))
+    if summary["complete"]:
+        trajectory.build(dest, target)
     (dest / "coverage.json").write_text(json.dumps(summary, indent=2) + "\n")
 
 
