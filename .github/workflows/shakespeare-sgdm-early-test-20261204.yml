@@ -1,0 +1,159 @@
+name: Shakespeare SGDM early test replay
+
+on:
+  push:
+    branches: [shakespeare-sgdm-early-test-20261204]
+    paths:
+      - .github/workflows/shakespeare-sgdm-early-test-20261204.yml
+      - short_test_adamw_graft/experiments/2026-12-04_sgdm_early_test/replay.py
+
+permissions:
+  contents: read
+
+env:
+  SOURCE: short_test_adamw_graft/experiments/2026-11-24_five_seeds
+  EXP: short_test_adamw_graft/experiments/2026-12-04_sgdm_early_test
+  OMP_NUM_THREADS: "1"
+  MKL_NUM_THREADS: "1"
+  OPENBLAS_NUM_THREADS: "1"
+  NUMEXPR_NUM_THREADS: "1"
+  SHORT_GPT_DEVICE: cpu
+
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        seed: [1340, 1341, 1342, 1343, 1344]
+    env:
+      SEED: ${{ matrix.seed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/requirements.txt
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/experiment_inputs.zip
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/run_additional_seed.py
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/frozen_source/
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/data/
+            /short_test_adamw_graft/experiments/2026-11-24_sgdm_replay/runs/seed_${{ matrix.seed }}/checkpoints.zip
+            /short_test_adamw_graft/experiments/2026-11-24_sgdm_replay/runs/seed_${{ matrix.seed }}/sgdm/seed_${{ matrix.seed }}/result.json
+            /short_test_adamw_graft/experiments/2026-11-28_sgdm_100k/parent_manifest.json
+            /short_test_adamw_graft/experiments/2026-12-04_sgdm_early_test/replay.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.14"
+      - name: Install the archived CPU environment
+        run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
+          python -m pip install -r "$SOURCE/requirements.txt"
+          python -m zipfile -e "$SOURCE/experiment_inputs.zip" "$SOURCE"
+      - name: Replay to 20000 and evaluate every 500 updates
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$EXP/runs/seed_$SEED"
+          mkdir -p "$out"
+          python -u "$EXP/replay.py" --seed "$SEED" --output "$out" 2>&1 | tee "$out/replay.log"
+          for item in metrics.csv matrices.csv audit.json; do
+            test -s "$out/$item"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sgdm-early-seed-${{ matrix.seed }}
+          overwrite: true
+          if-no-files-found: error
+          path: |
+            ${{ env.EXP }}/runs/seed_${{ matrix.seed }}/metrics.csv
+            ${{ env.EXP }}/runs/seed_${{ matrix.seed }}/matrices.csv
+            ${{ env.EXP }}/runs/seed_${{ matrix.seed }}/audit.json
+            ${{ env.EXP }}/runs/seed_${{ matrix.seed }}/replay.log
+
+  archive:
+    needs: replay
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /short_test_adamw_graft/experiments/2026-12-04_sgdm_early_test/
+            /short_test_adamw_graft/experiments/2026-11-28_sgdm_100k/analysis/per_matrix.csv
+            /short_test_adamw_graft/experiments/2026-11-28_sgdm_100k/analysis/per_seed.csv
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sgdm-early-seed-*
+          path: ${{ runner.temp }}/sgdm-early
+      - name: Collect available seed outputs
+        id: collect
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          for input in "$RUNNER_TEMP"/sgdm-early/sgdm-early-seed-*; do
+            seed=${input##*-}
+            dest="$EXP/runs/seed_$seed"
+            mkdir -p "$dest"
+            cp -a "$input/." "$dest/"
+          done
+          test -d "$EXP/runs"
+      - name: Verify the grid of completed seed results
+        if: needs.replay.result == 'success'
+        run: |
+          python - <<'PY'
+          import csv
+          import os
+          from collections import Counter
+          from pathlib import Path
+
+          root = Path(os.environ["EXP"]) / "runs"
+          for seed in range(1340, 1345):
+              for name, count in (("metrics", 1), ("matrices", 18)):
+                  path = root / f"seed_{seed}" / (name + ".csv")
+                  with path.open(newline="") as f:
+                      grid = Counter(int(row["step"]) for row in csv.DictReader(f))
+                  assert grid == {step: count for step in range(0, 20001, 500)}, (path, grid)
+          PY
+
+      - uses: actions/setup-python@v5
+        if: needs.replay.result == 'success'
+        with:
+          python-version: "3.12.14"
+      - name: Summarize the early replay and archived continuation
+        if: needs.replay.result == 'success'
+        env:
+          MPLBACKEND: Agg
+        run: |
+          python -m pip install matplotlib==3.10.8
+          python "$EXP/summarize.py"
+          test -d "$EXP/analysis"
+      - uses: actions/upload-artifact@v4
+        if: ${{ success() && needs.replay.result == 'success' }}
+        with:
+          name: sgdm-early-five-seed-analysis
+          overwrite: true
+          if-no-files-found: error
+          path: ${{ env.EXP }}/analysis/
+      - name: Archive measurements and analysis on the experiment branch
+        if: ${{ !cancelled() && steps.collect.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git add --sparse -f "$EXP/runs"
+          if [ -d "$EXP/analysis" ]; then git add --sparse -f "$EXP/analysis"; fi
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Archive SGDM early test results for Actions run $GITHUB_RUN_ID"
+          git fetch --no-tags --filter=blob:none origin "$GITHUB_REF_NAME"
+          git rebase FETCH_HEAD
+          git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
