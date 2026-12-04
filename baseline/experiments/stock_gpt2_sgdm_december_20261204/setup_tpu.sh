@@ -2,10 +2,19 @@
 set -euo pipefail
 
 action=${1:-plan}
-case "$action" in plan|install|start|resume|status|verify) ;; *) echo 'Usage: setup_tpu.sh [plan|install|start|resume|status|verify]' >&2; exit 2 ;; esac
+case "$action" in plan|install|start|resume|status|verify|single|grid) ;; *) echo 'Usage: setup_tpu.sh [plan|install|start|resume|status|verify|single|grid]' >&2; exit 2 ;; esac
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 mount_root=${SGDM_MOUNT_ROOT:-/mnt/disks/rg-data}
 work_dir=${SGDM_WORK_DIR:-$mount_root/gpt2small/stock_gpt2_sgdm_december_20261204}
+if [[ "$action" == single || "$action" == grid ]]; then
+  if (( $# > 2 )) || [[ "${2:-start}" != start && "${2:-start}" != status ]]; then
+    echo "Usage: setup_tpu.sh $action [start|status]" >&2
+    exit 2
+  fi
+  unset PYTHONPATH PYTHONHOME PYTHONUSERBASE
+  export PYTHONNOUSERSITE=1
+  exec "$work_dir/venv-tpu-xla26/bin/python" -u "$script_dir/scripts/restart_sgdm.py" "$action" "${2:-start}" "$work_dir"
+fi
 args=(--work-dir "$work_dir")
 if [[ "$action" == verify ]]; then
   exec "${PYTHON:-python3}" "$script_dir/scripts/live_campaign.py" verify "$work_dir" "$mount_root" "${@:2}"
