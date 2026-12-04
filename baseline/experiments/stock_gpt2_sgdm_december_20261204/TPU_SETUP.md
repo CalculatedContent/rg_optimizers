@@ -1,8 +1,12 @@
 # Run on one eight-chip TPU VM
 
-Use a single-host v5litepod-8 with a persistent data disk attached. The PyTorch/XLA preflight checks that one process can address all eight TPU chips. Training uses PyTorch and PyTorch/XLA 2.6.0. Environment creation prefers Python 3.12, then 3.11 and 3.10.
+Use a single-host v5litepod-8 with a persistent data disk attached. The PyTorch/XLA preflight checks that one process can address all eight TPU chips. Training uses PyTorch and PyTorch/XLA 2.6.0. The VM setup installs managed CPython 3.12 on the persistent volume. The training dependency pins support Python through 3.12.
 
 The diagnostics environment installs WeightWatcher 0.8.8 from commit [ed0ea2a308](https://github.com/CalculatedContent/WeightWatcher/commit/ed0ea2a308ca052588c700d2a4b774934111c2b1). That revision includes the native TorchTPU fast SVD implementation. This campaign uses its accurate CPU SVD for live measurements while the trainer occupies all eight TPU chips. Each run performs a small ERG and randomized-fit capability check before it starts.
+
+## Install Python and native TPU WeightWatcher
+
+On the mounted, idle TPU VM, run `bash baseline/experiments/stock_gpt2_sgdm_december_20261204/setup_tpu.sh install`. This installs the latest 3.12 patch available through uv, creates `venv-ww-native` under the campaign work directory, installs the pinned PR with TorchTPU 0.3.0, verifies its Git commit and checks a fast SVD on a visible TPU. The command prints the exact Python, WeightWatcher and backend versions after success. Run this before starting training. The `start` command installs its PyTorch/XLA training environment separately. Use `resume` to reuse an existing campaign environment.
 
 ## Storage
 

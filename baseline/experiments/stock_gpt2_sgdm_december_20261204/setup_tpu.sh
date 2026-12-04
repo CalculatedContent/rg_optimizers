@@ -2,16 +2,66 @@
 set -euo pipefail
 
 action=${1:-plan}
-case "$action" in plan|start|resume|status) ;; *) echo 'Usage: setup_tpu.sh [plan|start|resume|status]' >&2; exit 2 ;; esac
+case "$action" in plan|install|start|resume|status) ;; *) echo 'Usage: setup_tpu.sh [plan|install|start|resume|status]' >&2; exit 2 ;; esac
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 mount_root=${SGDM_MOUNT_ROOT:-/mnt/disks/rg-data}
 work_dir=${SGDM_WORK_DIR:-$mount_root/gpt2small/stock_gpt2_sgdm_december_20261204}
 args=(--work-dir "$work_dir")
 
-if [[ "$action" == start || "$action" == resume ]]; then
+if [[ "$action" == start || "$action" == resume || "$action" == install ]]; then
   if ! mountpoint -q -- "$mount_root"; then
     echo "Mount the persistent data disk at $mount_root before starting or resuming." >&2
     exit 1
+  fi
+fi
+if [[ "$action" == install || "$action" == start ]]; then
+  # Preflight the actual work volume before downloading packages.
+  "${PYTHON:-python3}" - "$script_dir" "$work_dir" <<'PY'
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+from preflight import check_output
+check_output(Path(sys.argv[2]), device="tpu", min_free_gib=100)
+PY
+  mkdir -p "$work_dir"
+  tools_dir="$work_dir/python-tools"
+  uv="$tools_dir/bin/uv"
+  export UV_PYTHON_INSTALL_DIR="$tools_dir/cpython"
+  if [[ "$action" == install || ! -x "$uv" ]]; then
+    mkdir -p "$tools_dir/bin"
+    installer=$(mktemp)
+    trap 'rm -f "$installer"' EXIT
+    curl -fsSL https://astral.sh/uv/install.sh -o "$installer"
+    UV_UNMANAGED_INSTALL="$tools_dir/bin" sh "$installer"
+  fi
+  # A fresh install resolves the latest supported patch. A start reuses it.
+  if [[ "$action" == install || ! -e "$work_dir/venv-tpu/bin/python" ]]; then
+    "$uv" python install --upgrade 3.12
+  fi
+  PYTHON=$("$uv" python find --managed-python 3.12)
+  export PATH="$(dirname "$PYTHON"):$PATH"
+  if [[ "$action" == install ]]; then
+    native="$work_dir/venv-ww-native"
+    "$PYTHON" -m venv "$native"
+    ww_req=$(grep '^weightwatcher @ git+' "$script_dir/requirements-cpu.txt")
+    "$native/bin/python" -m pip install --extra-index-url https://download.pytorch.org/whl/cpu \
+      'torch_tpu==0.3.0' "$ww_req"
+    "$native/bin/python" -m pip check
+    "$native/bin/python" - "$ww_req" <<'PY'
+import json, sys
+from importlib.metadata import distribution, version
+import numpy as np
+from weightwatcher import RMT_Util as rmt
+commit = json.loads(distribution("weightwatcher").read_text("direct_url.json"))["vcs_info"]["commit_id"]
+if commit != sys.argv[1].rsplit("@", 1)[1]:
+    raise RuntimeError(f"Unexpected WeightWatcher source: {commit}")
+if getattr(rmt._tpu_device, "type", None) != "tpu":
+    raise RuntimeError("WeightWatcher did not detect a native TPU")
+w = np.array([[0, 0, 3], [2, 0, 0]], dtype=np.float32)
+np.testing.assert_allclose(rmt.svd_vals(w, "fast"), [3, 2], atol=1e-5)
+print(f"PASS: Python {sys.version.split()[0]}, WeightWatcher {version('weightwatcher')} @ {commit}, TorchTPU {version('torch_tpu')}, device {rmt._tpu_device}, SVD [3, 2]")
+PY
+    exit 0
   fi
 fi
 if [[ "$action" == plan || "$action" == start ]]; then
