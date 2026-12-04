@@ -43,11 +43,11 @@ bash "$exp/setup_tpu.sh" start
 bash "$exp/setup_tpu.sh" status
 ```
 
-Training continues after SSH disconnects. To inspect the current campaign log in another shell, run:
+Use `bash "$exp/setup_tpu.sh" verify` to inspect the live campaign, its recorded eight-chip preflight, installed WeightWatcher commit and files on the mounted disk. Supply a campaign ID after `verify` to inspect a particular run. Repeat invocations of `setup_tpu.sh start` in the same work directory use the live campaign while its supervisor is active.
+
+Training continues after SSH disconnects. To inspect a particular campaign log in another shell, set `campaign` to the campaign directory printed at launch, then run:
 
 ```bash
-work=/mnt/disks/rg-data/gpt2small/stock_gpt2_sgdm_december_20261204
-campaign=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["campaign_dir"])' "$work/LATEST_CAMPAIGN.json")
 tail -f "$campaign/logs/campaign.log"
 ```
 

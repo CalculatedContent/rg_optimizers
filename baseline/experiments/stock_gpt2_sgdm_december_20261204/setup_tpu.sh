@@ -2,11 +2,14 @@
 set -euo pipefail
 
 action=${1:-plan}
-case "$action" in plan|install|start|resume|status) ;; *) echo 'Usage: setup_tpu.sh [plan|install|start|resume|status]' >&2; exit 2 ;; esac
+case "$action" in plan|install|start|resume|status|verify) ;; *) echo 'Usage: setup_tpu.sh [plan|install|start|resume|status|verify]' >&2; exit 2 ;; esac
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 mount_root=${SGDM_MOUNT_ROOT:-/mnt/disks/rg-data}
 work_dir=${SGDM_WORK_DIR:-$mount_root/gpt2small/stock_gpt2_sgdm_december_20261204}
 args=(--work-dir "$work_dir")
+if [[ "$action" == verify ]]; then
+  exec "${PYTHON:-python3}" "$script_dir/scripts/live_campaign.py" verify "$work_dir" "$mount_root" "${@:2}"
+fi
 if (( $# > 1 )); then
   if [[ $# == 2 && ( "$action" == plan || "$action" == start ) && "$2" == --publish ]]; then
     args+=(--publish)
@@ -24,6 +27,26 @@ if [[ "$action" == start || "$action" == resume || "$action" == install ]]; then
   if ! mountpoint -q -- "$mount_root"; then
     echo "Mount the persistent data disk at $mount_root before starting or resuming." >&2
     exit 1
+  fi
+fi
+if [[ "$action" == start || "$action" == resume || "$action" == install ]]; then
+  mkdir -p "$work_dir"
+  exec 9>"$work_dir/campaign-start.lock"
+  flock -n 9 || { echo "Another launch is already in progress in $work_dir."; exit 0; }
+fi
+if [[ "$action" == start || "$action" == resume || "$action" == status || "$action" == install ]]; then
+  live=$("${PYTHON:-python3}" "$script_dir/scripts/live_campaign.py" find "$work_dir")
+  if [[ -n "$live" ]]; then
+    read -r campaign_id owner <<< "$live"
+    if [[ "$action" == install ]]; then
+      echo "Campaign $campaign_id is using this TPU. Run verify to inspect its installed environment." >&2
+      exit 1
+    fi
+    args+=(--campaign-id "$campaign_id")
+    if [[ "$action" != resume || "$owner" == campaign ]]; then
+      echo "Using live campaign $campaign_id." >&2
+      action=status
+    fi
   fi
 fi
 if [[ "$action" == install || "$action" == start ]]; then
