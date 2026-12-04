@@ -2,7 +2,15 @@
 
 Research was checked on 2026-12-04. The settings below are hypotheses to test, not results from this campaign.
 
-## What the directly relevant evidence says
+## Evidence used for the December grid
+
+The first trial follows the most closely matched plain-SGDM result we found. Yukhimchuk et al., Table 4, report peak LR 0.0704 with global norm clipping at 2.18 for GPT-2 124M on FineWeb. Their Bayesian sweep targeted training loss, used a cap of 50 trials and fixed momentum at 0.90. Their implementation calls native PyTorch SGD with its default zero dampening and Nesterov disabled, matching our momentum convention. Their config targets 128 sequences of 1,024 tokens, zero decay, 2B tokens and 200 warmup updates with cosine decay. Their actual batch rounds up to a multiple of the distributed microbatch. Our first trial uses exactly 128 sequences and transfers the nominal warmup fraction, 200/15,259, to each horizon. The 10.255B-token benchmark perplexity must be measured here. [Paper, Table 4](https://arxiv.org/html/2605.11838v1) · [Training configuration](https://github.com/katcinskiy/spectral-clipping/blob/cc7712701097d561b6af600cd6fc2eecf7bba71c/experiments/gpt2_fineweb/configs/config.yaml) · [Optimizer](https://github.com/katcinskiy/spectral-clipping/blob/cc7712701097d561b6af600cd6fc2eecf7bba71c/experiments/gpt2_fineweb/utils.py) · [Sweep objective](https://github.com/katcinskiy/spectral-clipping/blob/cc7712701097d561b6af600cd6fc2eecf7bba71c/experiments/gpt2_fineweb/sweeps/sweep_sgdm_norm.yaml)
+
+The grid tests three batches at two learning rates and two positive momenta. Batch 128 is the published target. Batches 64 and 32 test smaller updates in tokens at the same training budget. Srećković et al. report a batch-64 result with momentum 0.98 on a different Transformer and study the effect of batch size on FineWeb. LR 0.30 comes from our completed batch-512 run, which reached PPL 37.19. The 512-sequence recipe also enters the same tuning comparison and can advance. The twelve crossed settings let us compare batch size while holding momentum and peak LR fixed. [Srećković et al., Appendix B and Table 1](https://arxiv.org/pdf/2506.12543) · [Previous GPT-2 SGDM configuration](../stock_gpt2_sgd_momentum/README.md)
+
+Four matched trials separately change clipping, coupled matrix decay, warmup duration or cooldown shape. The clipping and decay alternatives come from our October recipe. The 5% warmup followed by cosine decay comes from the small-batch study's pretraining settings. The warmup–stable–decay trial holds LR flat after warmup and spends the final 20% of updates on cosine decay. These comparisons estimate each change at the first recipe only. The grade is held-out validation perplexity. WeightWatcher metrics remain diagnostic. [Small-batch study, Appendix A.2](https://arxiv.org/html/2507.07101v3) · [WSD schedule study](https://arxiv.org/abs/2410.05192)
+
+## Background for the original December sweep
 
 1. **Batch size is a major part of the Adam–SGD gap.** Srećković, Geiping and Orvieto's *Is your batch size the problem? Revisiting the Adam-SGD gap in language modeling* reports that tuned SGDM can approach Adam in small-batch transformer training; its conclusions emphasize jointly tuning batch size, momentum and clipping. This motivates searching batch 16 and 64 and treating the earlier batch-512 run as a separate control, rather than carrying that large batch forward as the only recipe. The paper is a workshop study and does not establish that these exact values are optimal for our stock GPT-2 run. [Paper](https://openreview.net/pdf/93ee2011969d06f3290cbb3e8f19e485567fae51.pdf)
 
@@ -14,7 +22,7 @@ Research was checked on 2026-12-04. The settings below are hypotheses to test, n
 
 5. **The target must match the benchmark contract.** The Modded-NanoGPT speedrun describes the 3.28 FineWeb validation cross-entropy target as following the GPT-2 replication in llm.c. It also reports that later speedrun systems change the architecture/optimizer, so those speed records are context rather than direct evidence for stock-architecture SGDM. [Modded-NanoGPT](https://github.com/KellerJordan/modded-nanogpt)
 
-## Prespecified search
+## Original 31-trial search
 
 | Factor | Values | Reason |
 |---|---|---|

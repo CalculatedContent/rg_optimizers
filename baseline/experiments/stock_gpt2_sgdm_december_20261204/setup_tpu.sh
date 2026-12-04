@@ -7,8 +7,11 @@ script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 mount_root=${SGDM_MOUNT_ROOT:-/mnt/disks/rg-data}
 work_dir=${SGDM_WORK_DIR:-$mount_root/gpt2small/stock_gpt2_sgdm_december_20261204}
 if [[ "$action" == single || "$action" == grid ]]; then
+  if [[ "${2:-start}" == plan && $# == 2 ]]; then
+    exec "${PYTHON:-python3}" "$script_dir/scripts/restart_sgdm.py" "$action" plan "$work_dir"
+  fi
   if (( $# > 2 )) || [[ "${2:-start}" != start && "${2:-start}" != status ]]; then
-    echo "Usage: setup_tpu.sh $action [start|status]" >&2
+    echo "Usage: setup_tpu.sh $action [start|plan|status]" >&2
     exit 2
   fi
   unset PYTHONPATH PYTHONHOME PYTHONUSERBASE

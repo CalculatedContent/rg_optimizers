@@ -4,6 +4,7 @@ from dataclasses import replace
 import fcntl
 from importlib import metadata
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -23,6 +24,8 @@ from preflight import check_output, check_versions, source_checks
 from live_campaign import live_campaign
 
 OLD_CAMPAIGN = "sgdm-20261204-062445-05dec4"
+GRID_CAMPAIGN = "sgdm-december-grid-v2"
+PREVIOUS_DECEMBER_RUNS = (OLD_CAMPAIGN, "sgdm-december-grid-v1", "sgdm-december-single-v1")
 CONFIG = HERE / "configs/single-full.json"
 MOUNT = Path("/mnt/disks/rg-data")
 
@@ -31,9 +34,14 @@ def stop_sweep(work, replacement):
     name, _ = live_campaign(work)
     if name == replacement:
         return  # The campaign may adopt its own surviving run supervisor on resume.
-    if name and name != OLD_CAMPAIGN:
+    allowed = PREVIOUS_DECEMBER_RUNS if replacement == GRID_CAMPAIGN else (OLD_CAMPAIGN,)
+    if name and name not in allowed:
         raise RuntimeError(f"Another campaign owns this host: {name}")
-    root = work / "campaigns" / OLD_CAMPAIGN
+    for campaign_id in allowed:
+        drain_campaign(work / "campaigns" / campaign_id)
+
+
+def drain_campaign(root):
     if campaign.campaign_supervisor_alive(root):
         record = launch.read_json(root / "CAMPAIGN_LAUNCH.json")
         try:
@@ -62,31 +70,73 @@ def seed_cache(work, config):
     # The campaign hashes every linked shard and downloads missing/corrupt ones.
 
 
-def make_plan(profile, root, work, config, revision, ww_commit):
+def experiment_design(profile, config):
     full = dict(tune.DEFAULT_STAGES[-1], stop_at_target=False)
-    candidates, stages = [config], [full]
-    if profile == "grid":
-        candidates = []
-        for lr in (0.1, 0.2):
-            for momentum in (0.9, 0.95):
-                label = f"sgdm-b64-lr{lr:g}-m{momentum:g}".replace(".", "p")
-                candidates.append(replace(config, candidate_id=label, peak_lr=lr, momentum=momentum))
-        refine = dict(tune.DEFAULT_STAGES[1], budget_tokens=268_435_456,
-                      eval_interval_tokens=67_108_864, checkpoint_interval_tokens=134_217_728,
-                      spectral_interval_tokens=134_217_728)
-        stages = [refine, full]
+    if profile == "single":
+        return [config], [full]
+
+    # Transfer the reference's 200-step warmup as a fraction of its nominal
+    # 2B-token horizon at its target global batch, keeping warmup tokens matched.
+    warmup = 200 / math.ceil(2_000_000_000 / (128 * config.context_length))
+    reference = replace(config, global_batch_sequences=128, microbatch_sequences=32,
+                        peak_lr=0.0704, momentum=0.90, grad_clip=2.18, weight_decay=0.0,
+                        warmup_fraction=warmup, schedule="cosine")
+    candidates = []
+    for batch in (128, 64, 32):
+        for lr in (0.0704, 0.30):
+            for momentum in (0.90, 0.98):
+                name = f"b{batch}-lr{lr:g}-m{momentum:g}".replace(".", "p")
+                candidates.append(replace(reference, candidate_id=name, global_batch_sequences=batch,
+                                          peak_lr=lr, momentum=momentum))
+    for name, changes in (
+        ("reference-clip1", {"grad_clip": 1.0}),
+        ("reference-wd3em5", {"weight_decay": 3e-5}),
+        ("reference-warmup5pct", {"warmup_fraction": 0.05}),
+        ("reference-wsd20pct", {"schedule": "wsd", "stable_fraction": 0.80 - warmup}),
+    ):
+        candidates.append(replace(reference, candidate_id=name, **changes))
+    candidates.append(replace(reference, candidate_id="october-recipe", global_batch_sequences=512,
+                              peak_lr=0.30, momentum=0.90, grad_clip=1.0, weight_decay=3e-5,
+                              warmup_fraction=700 / 19_560))
+    screen = dict(tune.DEFAULT_STAGES[0], promote=2)
+    refine = dict(tune.DEFAULT_STAGES[1], budget_tokens=2_013_265_920,
+                  eval_interval_tokens=134_217_728, checkpoint_interval_tokens=134_217_728,
+                  spectral_interval_tokens=268_435_456)
+    return candidates, [screen, refine, full]
+
+
+def stage_budgets(candidates, stages):
+    count = len(candidates)
+    result = []
+    for stage in stages:
+        result.append({"stage": stage["stage_id"], "runs": count, "tokens_per_run": stage["budget_tokens"]})
+        count = stage["promote"]
+    return result
+
+
+def recipe(config):
+    return {field: getattr(config, field) for field in (
+        "candidate_id", "global_batch_sequences", "peak_lr", "momentum", "grad_clip",
+        "weight_decay", "warmup_fraction", "schedule", "stable_fraction")}
+
+
+def make_plan(profile, root, work, config, revision, ww_commit):
+    candidates, stages = experiment_design(profile, config)
+    budgets = stage_budgets(candidates, stages)
     first = stages[0]["stage_id"]
     manifest = {"schema_version": 1, "campaign_id": root.name, "mode": "production",
                 "campaign_dir": str(root), "data_dir": str(work / "fineweb"), "device": "tpu",
                 "source_sha": revision, "source_hashes": campaign.source_hashes(),
                 "weightwatcher_sha": ww_commit, "seed": config.seed, "publication_required": False,
                 "stages": [stage["stage_id"] for stage in stages], "production_stage_plan": stages,
-                "maximum_planned_training_tokens": full["budget_tokens"] +
-                     (len(candidates) * stages[0]["budget_tokens"] if profile == "grid" else 0),
+                "maximum_planned_training_tokens": sum(row["runs"] * row["tokens_per_run"] for row in budgets),
                 "max_full_budget_multiplier": 1, "max_run_restarts": 2, "poll_seconds": 5,
                 "tracking_threads": 2, "drain_timeout": 3600, "min_free_gib": 100,
                 "probe_timeout": 1200, "gcs_uri": None, "automatic_allocation": False,
                 "optimality_claim": False}
+    if profile == "grid":
+        manifest["stage_budgets"] = budgets
+        manifest["screening_configurations"] = [recipe(candidate) for candidate in candidates]
     path = root / "CAMPAIGN.json"
     if path.exists():
         original = tune.read_immutable_json(path)
@@ -138,11 +188,15 @@ def status(root):
     run = Path(key) if key else None
     row = launch.read_json(run / "TRAINING_STATUS.json", {}) if run else {}
     proof = launch.read_json(run / "PREFLIGHT.json", {}) if run else {}
-    return {**handover_status, "campaign": state.get("status"), "error": state.get("error") or handover_status.get("error"),
+    record = launch.read_json(run / "LAUNCH.json", {}) if run else {}
+    config = launch.read_json(Path(record["config"]), {}) if record.get("config") else {}
+    return {**handover_status, "campaign_id": root.name, "campaign": state.get("status"), "error": state.get("error") or handover_status.get("error"),
             "campaign_live": campaign.campaign_supervisor_alive(root),
             "run_live": bool(run and campaign.run_supervisor_alive(run)),
             "addressable_tpu_chips": proof.get("tpu", {}).get("addressable_devices"),
-            "candidate": state.get("active_candidate"), "step": row.get("step"),
+            "stage": state.get("active_stage"), "candidate": state.get("active_candidate"),
+            "batch": config.get("global_batch_sequences"), "peak_lr": config.get("peak_lr"),
+            "momentum": config.get("momentum"), "grad_clip": config.get("grad_clip"), "step": row.get("step"),
             "tokens_seen": row.get("tokens_seen"), "training": row.get("status"),
             "validation_perplexity": (row.get("validation") or {}).get("val_perplexity"),
             "output": str(run or root)}
@@ -151,11 +205,17 @@ def status(root):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("profile", choices=("single", "grid"))
-    parser.add_argument("action", choices=("start", "status", "_handover"))
+    parser.add_argument("action", choices=("start", "plan", "status", "_handover"))
     parser.add_argument("work", type=Path)
     args = parser.parse_args()
     work = args.work.resolve()
-    root = work / "campaigns" / f"sgdm-december-{args.profile}-v1"
+    campaign_id = GRID_CAMPAIGN if args.profile == "grid" else "sgdm-december-single-v1"
+    root = work / "campaigns" / campaign_id
+    if args.action == "plan":
+        candidates, stages = experiment_design(args.profile, TrainingConfig.from_json(CONFIG))
+        print(json.dumps({"campaign_id": campaign_id, "stages": stage_budgets(candidates, stages),
+                          "candidates": [recipe(c) for c in candidates]}, indent=2))
+        return
     if args.action == "status":
         print(json.dumps(status(root), indent=2))
         return
@@ -171,15 +231,15 @@ def main():
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            print(json.dumps(status(root), indent=2))
-            print("A launch is already in progress on this TPU.")
-            return
+            print("Waiting for the current handover before checking the live experiment.", flush=True)
+            fcntl.flock(lock, fcntl.LOCK_EX)
         name, owner = live_campaign(work)
         state = launch.read_json(root / "CAMPAIGN_STATUS.json", {})
         if (name == root.name and owner == "campaign") or state.get("workflow_complete"):
             print(json.dumps(status(root), indent=2))
             return
-        if name and name not in (OLD_CAMPAIGN, root.name):
+        allowed = PREVIOUS_DECEMBER_RUNS if args.profile == "grid" else (OLD_CAMPAIGN,)
+        if name and name != root.name and name not in allowed:
             raise SystemExit(f"Different campaign active on this TPU: {name}")
         root.mkdir(parents=True, exist_ok=True)
         with (root / "handover.log").open("a") as log:
