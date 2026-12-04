@@ -1,0 +1,159 @@
+name: Shakespeare MuonH and Kronecker PSGD Hyperball
+on:
+  push:
+    branches: [shakespeare-scale-optimizers-20261204]
+    paths:
+      - .github/workflows/shakespeare-scale-optimizers-20261204.yml
+      - short_test_adamw_graft/experiments/2026-12-04_scale_optimizers/optimizers.py
+      - short_test_adamw_graft/experiments/2026-12-04_scale_optimizers/muon.py
+      - short_test_adamw_graft/experiments/2026-12-04_scale_optimizers/kron.py
+      - short_test_adamw_graft/experiments/2026-12-04_scale_optimizers/experiment.py
+      - short_test_adamw_graft/experiments/2026-12-04_scale_optimizers/arms.json
+permissions:
+  contents: read
+env:
+  SOURCE: short_test_adamw_graft/experiments/2026-11-24_five_seeds
+  EXP: short_test_adamw_graft/experiments/2026-12-04_scale_optimizers
+  OMP_NUM_THREADS: "1"
+  MKL_NUM_THREADS: "1"
+  OPENBLAS_NUM_THREADS: "1"
+  NUMEXPR_NUM_THREADS: "1"
+  SHORT_GPT_DEVICE: cpu
+  MPLBACKEND: Agg
+
+jobs:
+  train:
+    name: ${{ matrix.arm }} seed ${{ matrix.seed }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [muonh, kronh]
+        seed: [1340, 1341, 1342, 1343, 1344]
+    env:
+      ARM: ${{ matrix.arm }}
+      SEED: ${{ matrix.seed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/requirements.txt
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/experiment_inputs.zip
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/run_additional_seed.py
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/frozen_source/
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/data/
+            /short_test_adamw_graft/experiments/2026-12-04_adamh/runs/seed_${{ matrix.seed }}/execution.json
+            /short_test_adamw_graft/experiments/2026-12-04_scale_optimizers/*.py
+            /short_test_adamw_graft/experiments/2026-12-04_scale_optimizers/arms.json
+      - name: Check for an archived restart of this job
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          path: archive
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /short_test_adamw_graft/experiments/2026-12-04_scale_optimizers/runs/${{ matrix.arm }}/seed_${{ matrix.seed }}/
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.14"
+      - name: Install original CPU dependencies and unpack frozen inputs
+        run: |
+          set -euo pipefail
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
+          python -m pip install -r "$SOURCE/requirements.txt"
+          python -m zipfile -e "$SOURCE/experiment_inputs.zip" "$SOURCE"
+      - name: Check optimizer invariance and checkpoint behavior
+        run: python -m unittest discover -s "$EXP" -p 'test_*.py' -v
+      - name: Train and fully evaluate every 500 updates
+        shell: bash
+        run: |
+          set -euo pipefail
+          d="$EXP/runs/$ARM/seed_$SEED"
+          mkdir -p "$d"
+          if [[ -d "archive/$d" ]]; then cp -a "archive/$d/." "$d/"; fi
+          timeout --signal=INT --kill-after=45s 300m python -u "$EXP/experiment.py" "$ARM" "$SEED" 2>&1 | tee -a "$d/training.log"
+          for f in design.json execution.json result.json checkpoints.zip checkpoint_hashes.json; do test -s "$d/$f"; done
+      - name: Preserve complete or recoverable seed
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scale-${{ matrix.arm }}-${{ matrix.seed }}
+          overwrite: true
+          if-no-files-found: warn
+          compression-level: 1
+          path: |
+            ${{ env.EXP }}/runs/${{ matrix.arm }}/seed_${{ matrix.seed }}/*
+            !${{ env.EXP }}/runs/${{ matrix.arm }}/seed_${{ matrix.seed }}/*.tmp
+            !${{ env.EXP }}/runs/${{ matrix.arm }}/seed_${{ matrix.seed }}/*.lock
+
+  archive:
+    needs: train
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /short_test_adamw_graft/experiments/2026-12-04_adamh/analyze.py
+            /short_test_adamw_graft/experiments/2026-12-04_scale_optimizers/
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: scale-*
+          path: ${{ runner.temp }}/scale-seeds
+      - name: Collect complete and partial measurements
+        id: collect
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          for input in "$RUNNER_TEMP"/scale-seeds/scale-*; do
+            item=${input##*/scale-}
+            arm=${item%-*}
+            seed=${item##*-}
+            [[ "$arm" =~ ^(muonh|kronh)$ && "$seed" =~ ^134[0-4]$ ]]
+            dest="$EXP/runs/$arm/seed_$seed"
+            mkdir -p "$dest"
+            cp -a "$input/." "$dest/"
+            if [[ -s "$input/checkpoints.zip" && -s "$input/execution.json" ]]; then
+              rm -f "$dest/last.pt" "$dest/checkpoint_2000.pt"
+            fi
+          done
+          test -d "$EXP/runs"
+      - uses: actions/setup-python@v5
+        if: needs.train.result == 'success'
+        with:
+          python-version: "3.12.14"
+      - name: Validate measured grids and generate plots
+        if: needs.train.result == 'success'
+        run: |
+          set -euo pipefail
+          python -m pip install matplotlib==3.10.8
+          python "$EXP/collect.py"
+      - uses: actions/upload-artifact@v4
+        if: success() && needs.train.result == 'success'
+        with:
+          name: scale-five-seed-analysis
+          overwrite: true
+          if-no-files-found: error
+          path: ${{ env.EXP }}/analysis/
+      - name: Commit measurements and checkpoints to their experiment branch
+        if: ${{ !cancelled() && steps.collect.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          git add --sparse -f "$EXP/runs"
+          if [[ -d "$EXP/analysis" ]]; then git add --sparse -f "$EXP/analysis"; fi
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Archive Shakespeare scale-optimizer run $GITHUB_RUN_ID"
+          git fetch --no-tags --filter=blob:none origin "$GITHUB_REF_NAME"
+          git rebase FETCH_HEAD
+          git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
