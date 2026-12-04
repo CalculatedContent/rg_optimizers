@@ -1,0 +1,74 @@
+{
+  "seed": 1344,
+  "exact_archive_replay": false,
+  "anchors": {
+    "2000": {
+      "model_bitwise_equal": false,
+      "optimizer_bitwise_equal": false,
+      "minibatch_rng_equal": true
+    },
+    "20000": {
+      "model_bitwise_equal": false,
+      "optimizer_bitwise_equal": false,
+      "minibatch_rng_equal": true
+    }
+  },
+  "test_anchors": {
+    "validation_selected": {
+      "step": 19000,
+      "ce_delta": 0.00019451262787639756,
+      "correct_delta": 19
+    },
+    "endpoint": {
+      "step": 20000,
+      "ce_delta": 0.00022788371544568697,
+      "correct_delta": -5
+    }
+  },
+  "matched_validation_checkpoints": 2,
+  "total_validation_checkpoints": 41,
+  "max_abs_validation_ce_delta": 0.0001310868197321735,
+  "source_checkpoint_commit": "23ba932c01d63653985c28ef9df5ef3804ee4297",
+  "checkpoint_archive_git_blob": "75898711e6cf39c8b47396d5e9bb3f682acd4121",
+  "reference_identity": {
+    "arm": "sgdm",
+    "seed": 1344,
+    "design_sha256": "20a53764a5736ec0b291f4f1473e331d4ab7f6941f5387d87723997cd3e00509"
+  },
+  "schedule": {
+    "max_steps": 20000,
+    "warmup_steps": 100,
+    "cosine_end": 17000,
+    "floor_fraction": 0.1,
+    "eval_every": 500,
+    "checkpoint_every": 250,
+    "grad_clip": 1.0
+  },
+  "recipe": {
+    "optimizer": "SGDM",
+    "peak_lr": 0.1,
+    "momentum": 0.9,
+    "weight_decay": 0.0,
+    "dampening": 0.0,
+    "nesterov": false
+  },
+  "runtime": {
+    "device": "cpu",
+    "system": "Linux",
+    "machine": "x86_64",
+    "python": "3.12.14",
+    "torch": "2.14.1+cpu",
+    "precision": "float32 tensors; backend-dependent kernels",
+    "stochastic_operations": "CPU initialization and minibatches; dropout must remain zero"
+  },
+  "packages": {
+    "torch": "2.14.1+cpu",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "weightwatcher": "0.7.7",
+    "powerlaw": "2.0.0"
+  },
+  "weights_and_measurements": "Uninterrupted replay from the original initialization; each row's perplexity and 18 matrix fits measure the same weights.",
+  "github_run_id": "47387910784",
+  "github_sha": "644bf1376f5db7daf9444bf66420b609c3cf6be4"
+}

@@ -1,0 +1,31 @@
+{
+  "exact_archive_replay_seeds": [
+    1340,
+    1342,
+    1343
+  ],
+  "measured_points_per_seed": {
+    "early_including_step_zero": 41,
+    "late_including_20k": 161
+  },
+  "minima": {
+    "early_replay": {
+      "window": "early_replay",
+      "step": 17000,
+      "n_seeds": 5,
+      "alpha": 1.8902719777321548,
+      "alpha_ci95_half": 0.09547538964475948,
+      "test_ppl": 5.429761040750637,
+      "test_ppl_ci95_half": 0.05773337505748501
+    },
+    "original_continuation": {
+      "window": "original_continuation",
+      "step": 33000,
+      "n_seeds": 5,
+      "alpha": 2.0245915217541253,
+      "alpha_ci95_half": 0.11675922404425407,
+      "test_ppl": 5.399616363895476,
+      "test_ppl_ci95_half": 0.08370158802446644
+    }
+  }
+}
