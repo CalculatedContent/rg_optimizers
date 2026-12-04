@@ -14,7 +14,7 @@ Each full finalist gets up to **10,255,073,280 training tokens**. A single fixed
 
 The screen has **31 candidates**: a 5 × 3 × 2 grid over peak LR {0.01, 0.03, 0.1, 0.3, 1.0}, momentum {0, 0.9, 0.98}, and global batch {16, 64} sequences at context 1,024, plus the prior 512-sequence SGDM recipe as a control. All candidates use the same initialization seed, data order, 10% warmup, cosine cooldown, global norm clipping at 1.0, and zero weight decay except the historical control. The historical control keeps its prior LR 0.3, momentum 0.9, weight decay 3e-5, and warmup.
 
-The automatic campaign promotes four candidates at 134M tokens each, then one finalist after a 1.074B-token refinement, and runs it fresh to the full horizon. It can make one fresh, doubled-horizon attempt if the first full-budget run misses the target. It reports the best tested result; this single-seed finite search does not establish a global optimum. The proposed total is approximately **39.2B training tokens** if the extended run is needed.
+The automatic campaign promotes four of the 30 small-batch candidates after the 134M-token screen, then one finalist after a 1.074B-token refinement. The batch-512 historical control is measured and ranked for reference but cannot be promoted. The finalist then runs fresh to the full horizon. It can make one fresh, doubled-horizon attempt if the first full-budget run misses the target. It reports the best tested result; this single-seed finite search does not establish a global optimum. The proposed total is approximately **39.2B training tokens** if the extended run is needed.
 
 ## WeightWatcher cadence and outputs
 

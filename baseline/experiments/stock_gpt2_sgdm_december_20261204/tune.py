@@ -293,13 +293,19 @@ def select_stage(stage_dir: Path, results_dir: Path, output: Path) -> Path:
     if not manifest["remaining_stages"]:
         raise ValueError("The full stage is confirmation, not another hyperparameter selection")
     ranking = rank_results(configs, _read_records(results_dir, configs))
-    count = min(manifest["stage"]["promote"], len(ranking["ranking"]))
-    chosen = {row["candidate_id"] for row in ranking["ranking"][:count]}
+    control_ids = {config.candidate_id for config in configs
+                   if config.proposal_status == "historical_hyperparameter_control"}
+    eligible = [row for row in ranking["ranking"] if row["candidate_id"] not in control_ids]
+    count = min(manifest["stage"]["promote"], len(eligible))
+    promoted_rows = eligible[:count]
+    chosen = {row["candidate_id"] for row in promoted_rows}
     selected = [config for config in configs if config.candidate_id in chosen]
     selection = {**ranking, "schema_version": 1,
                  "source_stage_sha256": manifest["manifest_sha256"],
-                 "selected_candidate_ids": [row["candidate_id"] for row in ranking["ranking"][:count]],
-                 "promotion": "Fresh initialization; no training state or learning-rate history is continued."}
+                 "promotion_eligible_candidate_ids": [row["candidate_id"] for row in eligible],
+                 "non_promotable_control_ids": sorted(control_ids),
+                 "selected_candidate_ids": [row["candidate_id"] for row in promoted_rows],
+                 "promotion": "Fresh initialization; historical controls are ranked for reference but never promoted."}
     selection_path = write_immutable_json(output / "selection.json", selection)
     selection_sha = read_immutable_json(selection_path)["manifest_sha256"]
     write_stage(output, selected, manifest["remaining_stages"], parent_selection_sha256=selection_sha)
