@@ -25,7 +25,7 @@ from typing import Any, Callable, Mapping
 
 
 SCHEMA_VERSION = 1
-WEIGHTWATCHER_VERSION = "0.7.7"
+WEIGHTWATCHER_VERSION = "0.8.8"
 KS_EPSILON = 0.02
 ROLES = ("Q", "K", "V", "O", "MLP_IN", "MLP_OUT")
 EMBEDDINGS = {"EMBED_WTE": "transformer.wte.weight", "EMBED_WPE": "transformer.wpe.weight"}
@@ -35,10 +35,10 @@ WW_COMMON_OPTIONS = {
     "max_fingers": 10, "min_evals": 20, "max_evals": 15000,
     # GPT-2's 50,257-row token embedding exceeds WW's default max_N=50,000.
     "max_N": 100000,
-    # SciPy CPU SVD; cannot select a visible accelerator inside WeightWatcher.
+    # Keep live diagnostics on the host while XLA training owns all eight TPU chips.
     "svd_method": "accurate",
 }
-WW_SOURCE = "https://github.com/CalculatedContent/WeightWatcher/blob/bef487d1ab1ed4b4ab27c1e66dde7e55c0e2c605/weightwatcher/weightwatcher.py"
+WW_SOURCE = "https://github.com/CalculatedContent/WeightWatcher/blob/ed0ea2a308ca052588c700d2a4b774934111c2b1/weightwatcher/weightwatcher.py"
 ERG_DEFINITION = "ERG_gap = detX_num - num_pl_spikes; num_ERG_spikes = detX_num"
 REQUIRED_NATIVE_FIELDS = {
     "alpha", "D", "xmin", "xmax", "num_pl_spikes", "status",

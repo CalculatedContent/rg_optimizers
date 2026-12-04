@@ -196,7 +196,7 @@ def create_plan(args):
         raise ValueError("The GitHub prefix must end in /results/<campaign-id>")
     root.mkdir(parents=True, exist_ok=True)
     stages = [dict(stage) for stage in tune.DEFAULT_STAGES]
-    stages[-1]["stop_at_target"] = True
+    stages[-1]["stop_at_target"] = False
     manifest = {"schema_version": 1, "campaign_id": campaign_id, "mode": "smoke" if smoke else "production",
                 "source_sha": source_commit(args.source_sha, smoke=smoke), "source_hashes": source_hashes(),
                 "campaign_dir": str(root), "data_dir": str(Path(args.data_dir).resolve()), "device": device,
@@ -226,7 +226,7 @@ def create_plan(args):
         tune.write_immutable_json(search / "plan.json", {"schema_version": 1, "stages": stages,
             "campaign_manifest_sha256": manifest["manifest_sha256"], "seed": args.seed,
             "maximum_planned_training_tokens": manifest["maximum_planned_training_tokens"],
-            "full_confirmation_stops_at_official_target": True,
+            "full_confirmation_stops_at_official_target": False,
             "fallback": "one fresh twice-budget finalist if the first full attempt misses" if args.max_full_budget_multiplier == 2 else "none"})
     atomic_json(root / "CAMPAIGN_STATUS.json", {"status": "planned", "successful": False,
         "workflow_complete": False, "campaign_id": campaign_id, "mode": manifest["mode"],
@@ -283,6 +283,8 @@ def verify_result(config, status, tracking, *, full=False):
     target = bool(config.mode == "production" and config.validation_kind == "benchmark"
                   and config.validation_offset == 0 and config.validation_tokens == BENCHMARK_VALIDATION_TOKENS
                   and validation.get("full_benchmark_evaluation") is True and nll <= config.target_val_nll)
+    if full and not config.stop_at_target and step != config.max_steps:
+        raise CampaignFailure("The finalist must complete its declared token budget")
     if target:
         if status.get("status") not in SUCCESSFUL_HORIZONS | {"target_reached"}:
             raise CampaignFailure("A failed process cannot qualify from a stale target flag")

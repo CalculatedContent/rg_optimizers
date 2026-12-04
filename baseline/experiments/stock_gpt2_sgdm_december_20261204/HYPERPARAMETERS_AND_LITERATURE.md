@@ -22,10 +22,10 @@ Research was checked on 2026-12-04. The settings below are hypotheses to test, n
 | Momentum | 0, 0.9, 0.98 | Includes vanilla SGD, conventional momentum, and the prior high-momentum proposal |
 | Peak LR | 0.01, 0.03, 0.1, 0.3, 1.0 | Log-like spread covering prior 0.3/1.0 trials and low-rate controls |
 | Weight decay | 0; historical control 3e-5 | Keeps the primary search clean; paper evidence favors properly tuned optimizer/batch comparisons |
-| Schedule | 10% warmup, 80% stable, final 10% cosine cooldown | Common warmup/cooldown shape; held fixed so the finite search can isolate LR, momentum and batch |
+| Schedule | 10% linear warmup, then cosine decay to zero | Common warmup/cooldown shape; held fixed so the finite search can isolate LR, momentum and batch |
 | Gradient clipping | Global norm 1.0 | Fixed stability guard; specialized spectral/output-token clipping remains a follow-up |
 
-The 31-run screen compares endpoints at equal token budgets on a disjoint tuning window. The 30 batch-16/64 candidates are promotion-eligible; the batch-512 historical control is reported but excluded from selection. Four finalists are rerun from the same seed and data prefix at a longer equal horizon, then one is trained with the official validation window. All logged validation losses and WeightWatcher results remain attached to exact configs and checkpoint hashes. The finite, single-seed search can miss a better setting; the report will say "best tested," not "best possible."
+The 31-run screen compares endpoints at equal token budgets on a disjoint tuning window. The 20 small-batch settings with positive momentum can advance. The other 11 runs supply the vanilla SGD and historical SGDM comparisons. Four finalists are rerun from the same seed and data prefix at a longer equal horizon, then one is trained with the official validation window. All logged validation losses and WeightWatcher results remain attached to exact configs and checkpoint hashes. The finite, single-seed search can miss a better setting; the report will say "best tested," not "best possible."
 
 ## Expected risk
 

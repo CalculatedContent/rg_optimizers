@@ -5,6 +5,10 @@ spectral renormalization-group program. The repository keeps the unmodified
 reference baselines separate from every RG intervention so optimizer claims can
 be tested against strong, restartable, statistically controlled experiments.
 
+## December 2026 NanoGPT optimization runs
+
+We are tuning small-batch SGD with momentum on stock GPT-2 Small and FineWeb. The finalist runs for 10.255B tokens against the published AdamW target. Each campaign archives its validation curve and per-layer WeightWatcher measurements. [Run folder and launch instructions](baseline/experiments/stock_gpt2_sgdm_december_20261204/README.md) · [Results index](baseline/experiments/stock_gpt2_sgdm_december_20261204/results/README.md)
+
 ## nanoGPT speedrun: repeated-seed comparison
 
 For the **latest leaderboard implementation**, see the separate

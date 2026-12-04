@@ -294,8 +294,10 @@ def select_stage(stage_dir: Path, results_dir: Path, output: Path) -> Path:
         raise ValueError("The full stage is confirmation, not another hyperparameter selection")
     ranking = rank_results(configs, _read_records(results_dir, configs))
     control_ids = {config.candidate_id for config in configs
-                   if config.proposal_status == "historical_hyperparameter_control"}
+                   if config.proposal_status == "historical_hyperparameter_control" or config.momentum == 0}
     eligible = [row for row in ranking["ranking"] if row["candidate_id"] not in control_ids]
+    if not eligible:
+        raise ValueError("No fully measured small-batch candidate with positive momentum qualified")
     count = min(manifest["stage"]["promote"], len(eligible))
     promoted_rows = eligible[:count]
     chosen = {row["candidate_id"] for row in promoted_rows}
@@ -305,7 +307,7 @@ def select_stage(stage_dir: Path, results_dir: Path, output: Path) -> Path:
                  "promotion_eligible_candidate_ids": [row["candidate_id"] for row in eligible],
                  "non_promotable_control_ids": sorted(control_ids),
                  "selected_candidate_ids": [row["candidate_id"] for row in promoted_rows],
-                 "promotion": "Fresh initialization; historical controls are ranked for reference but never promoted."}
+                 "promotion": "Fresh initialization; only small-batch SGDM candidates with positive momentum advance."}
     selection_path = write_immutable_json(output / "selection.json", selection)
     selection_sha = read_immutable_json(selection_path)["manifest_sha256"]
     write_stage(output, selected, manifest["remaining_stages"], parent_selection_sha256=selection_sha)

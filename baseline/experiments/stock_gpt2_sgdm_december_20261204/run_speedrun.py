@@ -56,8 +56,8 @@ def atomic_json(path, value):
 
 
 def choose_base_python():
-    candidates = [sys.executable]
-    candidates.extend(shutil.which(name) for name in ("python3.12", "python3.11", "python3.10"))
+    candidates = [shutil.which(name) for name in ("python3.12", "python3.11", "python3.10")]
+    candidates.append(sys.executable)
     seen = set()
     for candidate in candidates:
         if not candidate or candidate in seen:
@@ -181,7 +181,7 @@ def preview(args):
                                  "final plots and verification"] if args.smoke else
                                 ["isolated dependencies", "GitHub write/read proof", "verified FineWeb data",
                                  "TPU hardware/optimizer preflight", "31-candidate screen", "4-candidate refinement",
-                                 "full finalist to target", "one longer finalist if needed and enabled",
+                                 "full finalist over 10,255,073,280 tokens", "one longer finalist if needed and enabled",
                                  "incremental full layer publication", "final plots and verification"]),
             "prerequisites": (["CPU host", "GitHub contents-write authentication unless --no-publish"] if args.smoke else
                               ["existing single-host eight-chip TPU VM", "persistent mounted disk",

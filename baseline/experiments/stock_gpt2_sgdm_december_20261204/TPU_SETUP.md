@@ -1,41 +1,50 @@
-# TPU, storage, software and runtime
+# Run on one eight-chip TPU VM
 
-## Hardware choice
+Use a single-host v5litepod-8 with a persistent data disk attached. The PyTorch/XLA preflight checks that one process can address all eight TPU chips. Training uses PyTorch and PyTorch/XLA 2.6.0. Environment creation prefers Python 3.12, then 3.11 and 3.10.
 
-This harness is designed around a **single-host, eight-chip TPU VM**, not a multi-host pod. The recent actual SGDM run used the same topology family, v5litepod-8. A full single-host v6e-8 (8 chips/one VM) exists and has more host CPU/memory, but Google describes it as optimized for inference and the current campaign code pins PyTorch/XLA 2.6.0; I have not verified this older runner on v6e-8. For a reliable repeat, use the known 8-chip TPU VM/runtime with the present harness. Moving to v6e-8 should follow a TorchTPU/PyTorch runtime port and smoke/preflight on one VM; it does not require multi-host distributed training, but it is a software change. References: [v6e topology](https://cloud.google.com/tpu/docs/v6e) and [PyTorch/XLA status](https://github.com/pytorch/xla).
+The diagnostics environment installs WeightWatcher 0.8.8 from commit [ed0ea2a308](https://github.com/CalculatedContent/WeightWatcher/commit/ed0ea2a308ca052588c700d2a4b774934111c2b1). That revision includes the native TorchTPU fast SVD implementation. This campaign uses its accurate CPU SVD for live measurements while the trainer occupies all eight TPU chips. Each run performs a small ERG and randomized-fit capability check before it starts.
 
-This selects the largest topology the current experiment code was designed to run without multi-host orchestration: eight TPU chips on one VM. The script does not create or resize cloud resources. It expects an already-active TPU and an already-mounted persistent data disk.
+## Storage
 
-## Python, TPU runtime and WeightWatcher
-
-The committed environment is deliberately pinned to PyTorch 2.6.0 / PyTorch-XLA 2.6.0 / libtpu 0.0.7.1 and Python 3.10–3.12 because that is the stack this harness declares. It does **not** install the newest Python blindly: PyTorch/XLA has since been deprecated/replaced by TorchTPU, and the current campaign has not been ported or qualified on that new backend. Forcing latest Python and a new backend into the launch would make this a different, unverified experiment. The first preflight checks imports, device visibility, optimizer parity and compile behavior before any full candidate starts.
-
-WeightWatcher is a separate CPU analysis worker. It does not have a TPU-specific package or run its SVD on TPU in this implementation. The latest PyPI WeightWatcher release found on 2026-12-04 is 0.7.7; the harness pins it and calls it with `ERG=True, randomize=True`. PyPI [release page](https://pypi.org/project/weightwatcher/).
-
-## Persistent volume and space
-
-Required local path: `/mnt/disks/rg-data`, mounted from persistent storage. Do not point `SGDM_WORK_DIR` to the boot disk. The script stops unless that path is a mount and has at least **100 GiB free**. The pinned FineWeb cache is about 21 GB; checkpoints, logs, resumable candidate outputs, and WeightWatcher snapshots need the remaining space. At each checkpoint, logs and metrics are written locally first and published incrementally to the separate results branch.
-
-This session could not inspect or expand the prior disk: it has no `gcloud`, no mounted `/mnt/disks/rg-data`, and no Google Cloud credentials. If the disk is short on space, resize it in Google Cloud Console (or with `gcloud compute disks resize` using the correct disk and zone), then grow its partition/filesystem using the device's actual format. Verify with `df -h /mnt/disks/rg-data`; do not guess the device name or filesystem command.
-
-## Launch commands
-
-From the repository root on the prepared VM:
+Identify the attached data disk by its cloud device ID and filesystem. Check the existing mount and free space on the VM.
 
 ```bash
-bash baseline/experiments/stock_gpt2_sgdm_december_20261204/setup_tpu.sh plan
-bash baseline/experiments/stock_gpt2_sgdm_december_20261204/setup_tpu.sh start
+lsblk -o NAME,SIZE,FSTYPE,MOUNTPOINTS
+ls -l /dev/disk/by-id/google-*
+findmnt --mountpoint /mnt/disks/rg-data
+df -h /mnt/disks/rg-data
 ```
 
-The default is the non-training `plan`. The start action creates an isolated virtual environment under the persistent work directory, performs data and TPU checks, then starts the detached production campaign. After reconnecting:
+If the existing formatted data volume is unmounted, set `SGDM_DEVICE` to its verified filesystem device or partition and mount it.
 
 ```bash
-bash baseline/experiments/stock_gpt2_sgdm_december_20261204/setup_tpu.sh status
-bash baseline/experiments/stock_gpt2_sgdm_december_20261204/setup_tpu.sh resume
+sudo mkdir -p /mnt/disks/rg-data
+sudo mount -- "${SGDM_DEVICE:?set this to the existing data filesystem device}" /mnt/disks/rg-data
+findmnt --mountpoint /mnt/disks/rg-data
+df -h /mnt/disks/rg-data
 ```
 
-Set `SGDM_MOUNT_ROOT`, `SGDM_WORK_DIR`, or `SGDM_RESULTS_BRANCH` only when the actual disk mount/paths differ. Existing GitHub Contents-write authentication must be set on the TPU VM (GH_TOKEN/GITHUB_TOKEN or `gh` login); never place tokens in repository files.
+The launcher checks the actual work path for persistent storage and at least 100 GiB free on a new start. Allow extra room for retained checkpoints from 31 screen runs, refinement and the finalist. The FineWeb cache alone uses about 21 GB. If free space is low, grow the attached persistent disk and its filesystem using the actual disk name, zone and partition layout, then repeat the free-space check. [Google Cloud disk resize instructions](https://cloud.google.com/compute/docs/disks/resize-persistent-disk)
 
-## Runtime estimate
+## Start and follow a campaign
 
-The historical 10.255B-token SGDM run took about 6.5 hours on an 8-chip TPU, but it used global batch 512. The new grid includes batches 16 and 64, increasing update counts from 19,560 to 156,480 and 625,920 for a 10.255B-token full run. TPU utilization and weight-analysis overhead may be substantially different. The whole planned search is 18.7B tokens without the extended attempt and 39.2B with it; a conservative estimate is **1–3 days on the existing 8-chip TPU**, with **up to 3–5 days** plausible if small batches underutilize the chips or spectral analysis queues back up. Measure tokens/s during the first short screen and update the estimate before committing to the long finalist. With an 8-chip device there is no larger single-host size in this harness; use the v6e-8 port only after separately qualifying its newer runtime.
+Run from a clean checkout on the TPU VM with GitHub Contents write access via a local `gh` login or an existing `GH_TOKEN` or `GITHUB_TOKEN`. The launcher verifies result publication before training.
+
+```bash
+exp=baseline/experiments/stock_gpt2_sgdm_december_20261204
+bash "$exp/setup_tpu.sh" plan
+bash "$exp/setup_tpu.sh" start
+bash "$exp/setup_tpu.sh" status
+```
+
+Training continues after SSH disconnects. To inspect the current campaign log in another shell, run:
+
+```bash
+work=/mnt/disks/rg-data/gpt2small/stock_gpt2_sgdm_december_20261204
+campaign=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["campaign_dir"])' "$work/LATEST_CAMPAIGN.json")
+tail -f "$campaign/logs/campaign.log"
+```
+
+After an interruption, use `bash "$exp/setup_tpu.sh" resume`. The disk holds the FineWeb cache, model and optimizer checkpoints, validation events, WeightWatcher rows and campaign log. The dedicated GitHub results branch receives metrics and reports. [Results index](results/README.md)
+
+The planned screen, refinements and one full finalist total 18.71B training tokens. The optional extended stage raises that ceiling to 39.22B. Allow roughly 1–3 days for planning purposes, potentially 3–5 days with low throughput or slow SVD. Update the estimate using measured tokens/s at batches 16 and 64 and the time needed to finish a diagnostic snapshot.

@@ -143,7 +143,8 @@ def check_output(run_dir, *, device, min_free_gib):
 def check_versions(device, skip_spectral):
     expected = {"torch": "2.6.0", "numpy": "1.26.4"}
     if not skip_spectral:
-        expected["weightwatcher"] = "0.7.7"
+        from metrics import WEIGHTWATCHER_VERSION
+        expected["weightwatcher"] = WEIGHTWATCHER_VERSION
     if device == "tpu":
         expected.update({"torch-xla": "2.6.0", "libtpu": "0.0.7.1",
                          "jax": "0.4.38", "jaxlib": "0.4.38",
