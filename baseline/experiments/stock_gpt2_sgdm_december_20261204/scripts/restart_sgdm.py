@@ -59,15 +59,24 @@ def drain_campaign(root):
 
 
 def seed_cache(work, config):
+    from checkpoint import _link_or_copy
     from dataset import load_manifest, required_names
     cache = work / "fineweb"
     cache.mkdir(exist_ok=True)
     previous = MOUNT / "benchmark-fineweb10B-889765ea"
     for name in required_names(load_manifest(), config.budget_tokens):
         source, dest = previous / name, cache / name
-        if source.is_file() and not dest.exists():
-            os.link(source, dest)
-    # The campaign hashes every linked shard and downloads missing/corrupt ones.
+        if dest.exists() or not os.access(source, os.R_OK) or not source.is_file():
+            continue
+        try:
+            # Linux can deny a hard link to another user's readable data.
+            # Publish a complete local copy in that case, using the launch lock.
+            _link_or_copy(source, dest)
+        except (FileNotFoundError, PermissionError) as exc:
+            if exc.filename != os.fspath(source):
+                raise
+            # The old cache is optional. Stage preparation verifies every shard
+            # and fetches missing data from the pinned dataset revision.
 
 
 def experiment_design(profile, config):
@@ -168,6 +177,7 @@ def handover(profile, work, root):
         manifest = make_plan(profile, root, work, config, revision, ww_commit)
         phase("Pausing the old sweep and draining its active run")
         stop_sweep(work, root.name)
+        phase("Reusing readable FineWeb shards on the persistent disk")
         seed_cache(work, config)
         phase("Starting the SGDM experiment")
         result = campaign.start_campaign(manifest, resume=True)
@@ -243,6 +253,7 @@ def main():
             raise SystemExit(f"Different campaign active on this TPU: {name}")
         root.mkdir(parents=True, exist_ok=True)
         with (root / "handover.log").open("a") as log:
+            launch.atomic_json(root / "handover.json", {"phase": "Preparing handover"})
             child = subprocess.Popen([sys.executable, "-u", __file__, args.profile, "_handover", str(work)],
                                      stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
                                      start_new_session=True, pass_fds=(lock.fileno(),))

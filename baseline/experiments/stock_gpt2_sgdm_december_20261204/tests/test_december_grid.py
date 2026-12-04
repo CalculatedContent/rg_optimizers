@@ -1,7 +1,12 @@
 """Regression tests for the grid which runs on the prepared December TPU VM."""
 from dataclasses import replace
+import errno
+import hashlib
+import io
 from itertools import product
+import os
 from pathlib import Path
+import struct
 import sys
 
 import pytest
@@ -12,6 +17,50 @@ import restart_sgdm as restart
 from config import TrainingConfig
 import launch
 import tune
+
+
+def test_seed_readonly_fineweb_cache(tmp_path, monkeypatch):
+    import dataset
+
+    work = tmp_path / "work"
+    cache = work / "fineweb"
+    cache.mkdir(parents=True)
+    old = tmp_path / "benchmark-fineweb10B-889765ea"
+    old.mkdir()
+    existing, readonly, missing = dataset.VAL_NAME, "fineweb_train_000003.bin", "fineweb_train_000004.bin"
+    shard = struct.pack("<256i4H", 20240520, 1, 4, *([0] * 253), 1, 2, 3, 4)
+    expected = {"size": len(shard), "sha256": hashlib.sha256(shard).hexdigest()}
+    manifest = {"repo": "test/fineweb", "revision": "test-pin",
+                "files": {name: expected for name in (existing, readonly, missing)}}
+    monkeypatch.setattr(dataset, "load_manifest", lambda: manifest)
+    monkeypatch.setattr(restart, "MOUNT", tmp_path)
+    (cache / existing).write_bytes(shard)
+    original_inode = (cache / existing).stat().st_ino
+    (old / readonly).write_bytes(shard)
+    (old / readonly).chmod(0o444)
+    attempts = []
+
+    def protected_hardlink(source, destination):
+        attempts.append(source)
+        raise PermissionError(errno.EPERM, "Operation not permitted", os.fspath(source))
+
+    monkeypatch.setattr(os, "link", protected_hardlink)
+    config = TrainingConfig.from_json(restart.CONFIG)
+    restart.seed_cache(work, config)
+    restart.seed_cache(work, config)
+    assert attempts == [old / readonly]
+    assert (cache / existing).stat().st_ino == original_inode
+    assert (cache / readonly).read_bytes() == shard
+    assert not (cache / readonly).samefile(old / readonly)
+    assert not (cache / missing).exists()
+    assert not list(cache.glob("*.tmp"))
+
+    def download(url, timeout):
+        assert url.endswith(f"/resolve/test-pin/{missing}")
+        return io.BytesIO(shard)
+
+    monkeypatch.setattr(dataset.urllib.request, "urlopen", download)
+    assert dataset.prepare(cache, config.budget_tokens, download=True)["files"] == manifest["files"]
 
 
 def test_grid_and_single_profiles():
