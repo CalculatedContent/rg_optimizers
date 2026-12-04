@@ -1,0 +1,50 @@
+# Run on one eight-chip TPU VM
+
+Use a single-host v5litepod-8 with a persistent data disk attached. The PyTorch/XLA preflight checks that one process can address all eight TPU chips. Training uses PyTorch and PyTorch/XLA 2.6.0. Environment creation prefers Python 3.12, then 3.11 and 3.10.
+
+The diagnostics environment installs WeightWatcher 0.8.8 from commit [ed0ea2a308](https://github.com/CalculatedContent/WeightWatcher/commit/ed0ea2a308ca052588c700d2a4b774934111c2b1). That revision includes the native TorchTPU fast SVD implementation. This campaign uses its accurate CPU SVD for live measurements while the trainer occupies all eight TPU chips. Each run performs a small ERG and randomized-fit capability check before it starts.
+
+## Storage
+
+Identify the attached data disk by its cloud device ID and filesystem. Check the existing mount and free space on the VM.
+
+```bash
+lsblk -o NAME,SIZE,FSTYPE,MOUNTPOINTS
+ls -l /dev/disk/by-id/google-*
+findmnt --mountpoint /mnt/disks/rg-data
+df -h /mnt/disks/rg-data
+```
+
+If the existing formatted data volume is unmounted, set `SGDM_DEVICE` to its verified filesystem device or partition and mount it.
+
+```bash
+sudo mkdir -p /mnt/disks/rg-data
+sudo mount -- "${SGDM_DEVICE:?set this to the existing data filesystem device}" /mnt/disks/rg-data
+findmnt --mountpoint /mnt/disks/rg-data
+df -h /mnt/disks/rg-data
+```
+
+The launcher checks the actual work path for persistent storage and at least 100 GiB free on a new start. Allow extra room for retained checkpoints from 31 screen runs, refinement and the finalist. The FineWeb cache alone uses about 21 GB. If free space is low, grow the attached persistent disk and its filesystem using the actual disk name, zone and partition layout, then repeat the free-space check. [Google Cloud disk resize instructions](https://cloud.google.com/compute/docs/disks/resize-persistent-disk)
+
+## Start and follow a campaign
+
+Run from a clean checkout on the TPU VM with GitHub Contents write access via a local `gh` login or an existing `GH_TOKEN` or `GITHUB_TOKEN`. The launcher verifies result publication before training.
+
+```bash
+exp=baseline/experiments/stock_gpt2_sgdm_december_20261204
+bash "$exp/setup_tpu.sh" plan
+bash "$exp/setup_tpu.sh" start
+bash "$exp/setup_tpu.sh" status
+```
+
+Training continues after SSH disconnects. To inspect the current campaign log in another shell, run:
+
+```bash
+work=/mnt/disks/rg-data/gpt2small/stock_gpt2_sgdm_december_20261204
+campaign=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["campaign_dir"])' "$work/LATEST_CAMPAIGN.json")
+tail -f "$campaign/logs/campaign.log"
+```
+
+After an interruption, use `bash "$exp/setup_tpu.sh" resume`. The disk holds the FineWeb cache, model and optimizer checkpoints, validation events, WeightWatcher rows and campaign log. The dedicated GitHub results branch receives metrics and reports. [Results index](results/README.md)
+
+The planned screen, refinements and one full finalist total 18.71B training tokens. The optional extended stage raises that ceiling to 39.22B. Allow roughly 1–3 days for planning purposes, potentially 3–5 days with low throughput or slow SVD. Update the estimate using measured tokens/s at batches 16 and 64 and the time needed to finish a diagnostic snapshot.
