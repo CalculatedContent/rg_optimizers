@@ -1,0 +1,47 @@
+{
+  "passed": true,
+  "checked_at": "2026-12-04T18:06:05.265619+00:00",
+  "checkpoint_step": 100000,
+  "replayed_update": 100001,
+  "bitwise_model_optimizer_rng_equal": true,
+  "input_checkpoint_unchanged": true,
+  "loss": 1.1962069272994995,
+  "gradient_norm_before_clip": 1.7436283826828003,
+  "learning_rate": 0.010000000000000002,
+  "model_parameter_tensors": 27,
+  "momentum_buffers": 27,
+  "measured_boundary": {
+    "validation": {
+      "actual": {
+        "loss_nats_per_character": 1.5377948786260776,
+        "perplexity": 4.654315615875206,
+        "next_character_accuracy": 0.5595043841560724,
+        "evaluated_targets": 55769
+      },
+      "archived": {
+        "loss_nats_per_character": 1.537794858979812,
+        "perplexity": 4.654315524435287,
+        "next_character_accuracy": 0.5595043841560724,
+        "evaluated_targets": 55769
+      },
+      "ce_delta": 1.964626550332582e-08,
+      "correct_delta": 0
+    },
+    "test": {
+      "actual": {
+        "loss_nats_per_character": 1.755278423991514,
+        "perplexity": 5.7850582167488085,
+        "next_character_accuracy": 0.5281070128566049,
+        "evaluated_targets": 55769
+      },
+      "archived": {
+        "loss_nats_per_character": 1.7552783878753893,
+        "perplexity": 5.7850580078149285,
+        "next_character_accuracy": 0.5281070128566049,
+        "evaluated_targets": 55769
+      },
+      "ce_delta": 3.611612475751258e-08,
+      "correct_delta": 0
+    }
+  }
+}

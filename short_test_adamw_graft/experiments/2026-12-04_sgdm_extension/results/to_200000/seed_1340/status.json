@@ -1,0 +1,31 @@
+{
+  "identity": {
+    "arm": "sgdm",
+    "seed": 1340,
+    "parent_commit": "c9c527a272440658eda89c83e15ac9747f9bbc24",
+    "parent_checkpoint_sha256": "3cba29c86b5b0ae8bbeb5a472c4547731cf1b29f5a670306691819e3e72cf30d",
+    "parent_identity": {
+      "arm": "sgdm",
+      "seed": 1340,
+      "design_sha256": "1f96920c5279714f9c81f39f214f77794b077fed963414157b2efdd6517fabfe",
+      "parent_identity": {
+        "arm": "sgdm",
+        "design_sha256": "20a53764a5736ec0b291f4f1473e331d4ab7f6941f5387d87723997cd3e00509",
+        "seed": 1340
+      }
+    },
+    "driver_sha256": "48c0ace99aadda2b5e4de7941f73988234331fa2b48ca8ecc91578ac90ad9790"
+  },
+  "packages": {
+    "torch": "2.14.1+cpu",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "weightwatcher": "0.7.7",
+    "powerlaw": "2.0.0"
+  },
+  "step": 200000,
+  "target": 200000,
+  "learning_rate": 0.010000000000000002,
+  "checkpoint_sha256": "a93dec66c70d868b765d1e0b72da8b82fa0d3cfa7a93d096530ff50ab42b3297",
+  "completed": true
+}
