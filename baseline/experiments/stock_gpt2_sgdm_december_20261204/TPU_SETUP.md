@@ -52,3 +52,7 @@ tail -f "$campaign/logs/campaign.log"
 After an interruption, use `bash "$exp/setup_tpu.sh" resume`. The disk holds the FineWeb cache, model and optimizer checkpoints, validation events, WeightWatcher rows and campaign log. The dedicated GitHub results branch receives metrics and reports. [Results index](results/README.md)
 
 The planned screen, refinements and one full finalist total 18.71B training tokens. The optional extended stage raises that ceiling to 39.22B. Allow roughly 1–3 days for planning purposes, potentially 3–5 days with low throughput or slow SVD. Update the estimate using measured tokens/s at batches 16 and 64 and the time needed to finish a diagnostic snapshot.
+
+## Recover after a TPU outage
+
+Committed checkpoints and measurements live on the separate zonal Persistent Disk `ww-continuous8-pilot-20261002-s1337-data`. SSH logout leaves the detached campaign running. VM loss stops the process. After a reboot, or after attaching the same disk to a replacement TPU in `us-west4-a`, run `recover_mount.sh [node-name]` from Google Cloud Shell. It verifies the cloud attachment and mounts the existing filesystem on worker 0. Keep the disk when releasing the allocation. Restore the original campaign checkout at the saved source commit and use `setup_tpu.sh resume` after an interruption. Work since the last durable checkpoint may need replay. A GitHub metrics archive does not replace a backup of the model and optimizer checkpoints.

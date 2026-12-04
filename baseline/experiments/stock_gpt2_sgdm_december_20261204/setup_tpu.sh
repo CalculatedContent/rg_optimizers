@@ -9,6 +9,10 @@ work_dir=${SGDM_WORK_DIR:-$mount_root/gpt2small/stock_gpt2_sgdm_december_2026120
 args=(--work-dir "$work_dir")
 
 if [[ "$action" == start || "$action" == resume || "$action" == install ]]; then
+  case "$(realpath -m -- "$work_dir")/" in
+    "$(realpath -e -- "$mount_root")/"*) ;;
+    *) echo "Campaign work directory must be on the mounted data volume." >&2; exit 1 ;;
+  esac
   if ! mountpoint -q -- "$mount_root"; then
     echo "Mount the persistent data disk at $mount_root before starting or resuming." >&2
     exit 1
