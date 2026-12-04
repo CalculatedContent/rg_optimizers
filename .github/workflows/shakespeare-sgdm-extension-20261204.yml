@@ -1,0 +1,127 @@
+name: Extend Shakespeare SGDM beyond 100k
+on:
+  push:
+    branches: [shakespeare-sgdm-extension-20261204]
+    paths: [.github/workflows/shakespeare-sgdm-extension-20261204.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shakespeare-sgdm-extension-20261204
+  cancel-in-progress: false
+
+env:
+  TARGET: "200000"
+  EXP: short_test_adamw_graft/experiments/2026-12-04_sgdm_extension
+  SOURCE: short_test_adamw_graft/experiments/2026-11-24_five_seeds
+  OMP_NUM_THREADS: "1"
+  OPENBLAS_NUM_THREADS: "1"
+  MKL_NUM_THREADS: "1"
+  NUMEXPR_NUM_THREADS: "1"
+  VECLIB_MAXIMUM_THREADS: "1"
+  SHORT_GPT_DEVICE: cpu
+  MPLBACKEND: Agg
+
+jobs:
+  train:
+    name: Continue SGDM seed ${{ matrix.seed }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    strategy:
+      matrix:
+        seed: [1340, 1341, 1342, 1343, 1344]
+      fail-fast: false
+    env:
+      SEED: ${{ matrix.seed }}
+    steps:
+      - name: Check out extension driver at launch commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: short_test_adamw_graft/experiments/2026-12-04_sgdm_extension
+          persist-credentials: false
+      - name: Retrieve stage checkpoint from this branch on retries
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          path: progress
+          persist-credentials: false
+          sparse-checkout: short_test_adamw_graft/experiments/2026-12-04_sgdm_extension/results
+      - name: Check out the original training sources and verified 100k checkpoint
+        uses: actions/checkout@v4
+        with:
+          path: frozen
+          ref: c9c527a272440658eda89c83e15ac9747f9bbc24
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/*
+            !/short_test_adamw_graft/experiments/2026-11-24_five_seeds/runs/
+            !/short_test_adamw_graft/experiments/2026-11-24_five_seeds/archives/
+            !/short_test_adamw_graft/experiments/2026-11-24_five_seeds/analysis/
+            /short_test_adamw_graft/experiments/2026-11-28_sgdm_100k/continue_run.py
+            /short_test_adamw_graft/experiments/2026-11-28_sgdm_100k/runs/seed_${{ matrix.seed }}/archive_manifest.json
+            /short_test_adamw_graft/experiments/2026-11-28_sgdm_100k/runs/seed_${{ matrix.seed }}/checkpoint_latest.zip
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.14"
+          cache: pip
+          cache-dependency-path: frozen/short_test_adamw_graft/experiments/2026-11-24_five_seeds/requirements.txt
+      - name: Install original dependencies and unpack original data
+        run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
+          python -m pip install -r "frozen/$SOURCE/requirements.txt"
+          python -m zipfile -e "frozen/$SOURCE/experiment_inputs.zip" "frozen/$SOURCE"
+      - name: Resume saved model, SGDM momentum, and minibatch state
+        shell: bash
+        run: |
+          set -euo pipefail
+          prior="progress/$EXP/results/to_$TARGET/seed_$SEED"
+          mkdir -p result
+          if [[ -f "$prior/last.pt" && -f "$prior/status.json" ]]; then
+            cp "$prior"/{last.pt,status.json,boundary_100k.json} result/
+            python -c 'import hashlib,json; from pathlib import Path; p=Path("result"); assert hashlib.file_digest((p/"last.pt").open("rb"),"sha256").hexdigest()==json.loads((p/"status.json").read_text())["checkpoint_sha256"]'
+          fi
+          python -u "$EXP/extend.py" --seed "$SEED" --target "$TARGET" --frozen-root frozen --output result
+      - name: Preserve measured history and restart state
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: sgdm-post-${{ github.run_id }}-seed-${{ matrix.seed }}
+          path: result/
+          if-no-files-found: warn
+          retention-days: 30
+          overwrite: true
+
+  publish:
+    name: Preserve available seed measurements and verify completion
+    needs: train
+    if: ${{ always() && !cancelled() }}
+    permissions:
+      contents: write
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          sparse-checkout: short_test_adamw_graft/experiments/2026-12-04_sgdm_extension
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sgdm-post-${{ github.run_id }}-seed-*
+          path: artifacts
+      - name: Publish five seed directories and check coverage
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$EXP/results/to_$TARGET"
+          mkdir -p "$dest"
+          python "$EXP/collect.py" --artifacts artifacts --dest "$dest" --target "$TARGET"
+          git add -f -- "$dest"
+          if ! git diff --cached --quiet; then
+            git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Archive Shakespeare SGDM extension to $TARGET"
+            git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
+          fi
+          python -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1]))["complete"] else 1)' "$dest/coverage.json"
