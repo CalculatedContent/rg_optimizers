@@ -1,0 +1,100 @@
+name: One Shakespeare optimizer to 100k
+on:
+  workflow_call:
+    inputs:
+      arm:
+        required: true
+        type: string
+permissions:
+  contents: write
+  actions: read
+env:
+  EXP: short_test_adamw_graft/experiments/2026-12-04_scale_100k
+  ARM: ${{ inputs.arm }}
+  MPLBACKEND: Agg
+jobs:
+  source:
+    name: Await the original five 20k checkpoints
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /short_test_adamw_graft/experiments/2026-12-04_scale_100k/ci.sh
+      - name: Verify seed readiness independently of the other optimizer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash "$EXP/ci.sh" wait
+      - name: Give the first 40k training slots to PSGD
+        if: inputs.arm == 'muonh'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash "$EXP/ci.sh" priority
+
+  s40:
+    name: Through 40k
+    needs: source
+    uses: ./.github/workflows/shakespeare-scale-100k-stage-20261204.yml
+    with:
+      arm: ${{ inputs.arm }}
+      endpoint: 40000
+  s60:
+    name: Through 60k
+    needs: s40
+    uses: ./.github/workflows/shakespeare-scale-100k-stage-20261204.yml
+    with:
+      arm: ${{ inputs.arm }}
+      endpoint: 60000
+  s80:
+    name: Through 80k
+    needs: s60
+    uses: ./.github/workflows/shakespeare-scale-100k-stage-20261204.yml
+    with:
+      arm: ${{ inputs.arm }}
+      endpoint: 80000
+  s100:
+    name: Through 100k
+    needs: s80
+    uses: ./.github/workflows/shakespeare-scale-100k-stage-20261204.yml
+    with:
+      arm: ${{ inputs.arm }}
+      endpoint: 100000
+
+  analysis:
+    name: Publish the five-seed 100k analysis
+    needs: s100
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /short_test_adamw_graft/experiments/2026-12-04_scale_100k/*.py
+            /short_test_adamw_graft/experiments/2026-12-04_scale_100k/ci.sh
+            /short_test_adamw_graft/experiments/2026-12-04_scale_100k/runs/${{ inputs.arm }}/seed_*/result.json
+            /short_test_adamw_graft/experiments/2026-12-04_scale_100k/runs/${{ inputs.arm }}/seed_*/provenance.json
+            /short_test_adamw_graft/experiments/2026-12-04_adamh/analyze.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.14"
+      - name: Calculate full-grid seed intervals and create mobile plots
+        run: |
+          python -m pip install matplotlib==3.10.8
+          python "$EXP/analyze_long.py" "$ARM"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scale-100k-analysis-${{ inputs.arm }}
+          overwrite: true
+          if-no-files-found: error
+          path: ${{ env.EXP }}/analysis/${{ inputs.arm }}/
+      - name: Publish analysis to the continuation branch
+        run: |
+          git add --sparse -f "$EXP/analysis/$ARM"
+          bash "$EXP/ci.sh" publish "$ARM five-seed 100k analysis"

@@ -1,0 +1,25 @@
+name: Shakespeare scale optimizers to 100k
+on:
+  push:
+    branches: [shakespeare-scale-100k-20261204]
+    paths:
+      - '.github/workflows/shakespeare-scale-100k-20261204.yml'
+      - '.github/workflows/shakespeare-scale-100k-arm-20261204.yml'
+      - '.github/workflows/shakespeare-scale-100k-stage-20261204.yml'
+      - 'short_test_adamw_graft/experiments/2026-12-04_scale_100k/*.py'
+      - 'short_test_adamw_graft/experiments/2026-12-04_scale_100k/ci.sh'
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  psgd:
+    name: PSGD
+    uses: ./.github/workflows/shakespeare-scale-100k-arm-20261204.yml
+    with:
+      arm: kronh
+  muonh:
+    name: MuonH
+    uses: ./.github/workflows/shakespeare-scale-100k-arm-20261204.yml
+    with:
+      arm: muonh
