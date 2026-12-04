@@ -1,0 +1,144 @@
+{
+  "completed": true,
+  "seeds": [
+    1340,
+    1341,
+    1342,
+    1343,
+    1344
+  ],
+  "final_step": 20000,
+  "measurement_count": 205,
+  "matrix_row_count": 3690,
+  "complete_spectra": 205,
+  "primary": "Endpoint at 20000 updates; each seed has equal weight.",
+  "secondary": "Each arm selects its own lowest post-initialization validation CE.",
+  "inference": "Pointwise two-sided Student t intervals across seeds. Differences are paired by seed.",
+  "alpha_confidence_k_over_n": "Normalized weights (k/N)/(D+0.02); raw alpha over 18 unique matrices.",
+  "alpha_k_over_n": "Normalized k/N weights alone. k=num_pl_spikes and N=num_evals.",
+  "units": "CE in nats per character; PPL averaged after exp(seed CE); accuracy is a fraction.",
+  "paired_test_effects": [
+    {
+      "checkpoint": "endpoint",
+      "metric": "test_ce",
+      "n": 5,
+      "mean": -0.0073350652097110116,
+      "sd": 0.011923498766745795,
+      "sem": 0.0053323507544157005,
+      "ci95_low": -0.022140044359951542,
+      "ci95_high": 0.007469913940529518
+    },
+    {
+      "checkpoint": "endpoint",
+      "metric": "test_ppl",
+      "n": 5,
+      "mean": -0.03675312495102023,
+      "sd": 0.05990941201029587,
+      "sem": 0.02679230354941278,
+      "ci95_low": -0.11114048499246147,
+      "ci95_high": 0.037634235090421006
+    },
+    {
+      "checkpoint": "endpoint",
+      "metric": "test_accuracy",
+      "n": 5,
+      "mean": -0.006688303537807716,
+      "sd": 0.0035827010278156055,
+      "sem": 0.0016022326082508116,
+      "ci95_low": -0.011136814420057064,
+      "ci95_high": -0.002239792655558368
+    },
+    {
+      "checkpoint": "validation_selected",
+      "metric": "test_ce",
+      "n": 5,
+      "mean": -0.003030455297355772,
+      "sd": 0.011767479447836038,
+      "sem": 0.005262576793838614,
+      "ci95_low": -0.017641710876295586,
+      "ci95_high": 0.011580800281584043
+    },
+    {
+      "checkpoint": "validation_selected",
+      "metric": "test_ppl",
+      "n": 5,
+      "mean": -0.014973765291134455,
+      "sd": 0.058985788583218506,
+      "sem": 0.026379246595701518,
+      "ci95_low": -0.08821429537535784,
+      "ci95_high": 0.058266764793088933
+    },
+    {
+      "checkpoint": "validation_selected",
+      "metric": "test_accuracy",
+      "n": 5,
+      "mean": -0.007154512363499443,
+      "sd": 0.0032474123967357257,
+      "sem": 0.0014522869740153197,
+      "ci95_low": -0.011186707423559539,
+      "ci95_high": -0.003122317303439347
+    }
+  ],
+  "adamh_test": [
+    {
+      "checkpoint": "endpoint",
+      "metric": "test_ce",
+      "n": 5,
+      "mean": 1.612524928483428,
+      "sd": 0.010447036173854361,
+      "sem": 0.0046720566096275324,
+      "ci95_low": 1.5995532197793447,
+      "ci95_high": 1.6254966371875113
+    },
+    {
+      "checkpoint": "endpoint",
+      "metric": "test_ppl",
+      "n": 5,
+      "mean": 5.015677950020408,
+      "sd": 0.052420626448978755,
+      "sem": 0.023443216832607982,
+      "ci95_low": 4.95058914540006,
+      "ci95_high": 5.080766754640757
+    },
+    {
+      "checkpoint": "endpoint",
+      "metric": "test_accuracy",
+      "n": 5,
+      "mean": 0.523839408990658,
+      "sd": 0.0037796165599083094,
+      "sem": 0.0016902959113677771,
+      "ci95_low": 0.5191463951815394,
+      "ci95_high": 0.5285324227997765
+    },
+    {
+      "checkpoint": "validation_selected",
+      "metric": "test_ce",
+      "n": 5,
+      "mean": 1.611932731387832,
+      "sd": 0.011827717242561184,
+      "sem": 0.0052895159546026355,
+      "ci95_low": 1.597246680707856,
+      "ci95_high": 1.626618782067808
+    },
+    {
+      "checkpoint": "validation_selected",
+      "metric": "test_ppl",
+      "n": 5,
+      "mean": 5.012770300101945,
+      "sd": 0.05933255279123936,
+      "sem": 0.02653432426396122,
+      "ci95_low": 4.939099205384787,
+      "ci95_high": 5.0864413948191025
+    },
+    {
+      "checkpoint": "validation_selected",
+      "metric": "test_accuracy",
+      "n": 5,
+      "mean": 0.5241083756208647,
+      "sd": 0.0031696246216446388,
+      "sem": 0.0014174992234308927,
+      "ci95_low": 0.5201727668406286,
+      "ci95_high": 0.5280439844011007
+    }
+  ]
+}
