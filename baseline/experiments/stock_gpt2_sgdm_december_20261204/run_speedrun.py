@@ -55,8 +55,11 @@ def atomic_json(path, value):
         temporary.unlink(missing_ok=True)
 
 
-def choose_base_python():
-    candidates = [shutil.which(name) for name in ("python3.12", "python3.11", "python3.10")]
+def choose_base_python(*, smoke=False):
+    from preflight import supported_python_versions
+    versions = supported_python_versions("cpu" if smoke else "tpu")
+    names = [f"python{major}.{minor}" for major, minor in versions]
+    candidates = [shutil.which(name) for name in names]
     candidates.append(sys.executable)
     seen = set()
     for candidate in candidates:
@@ -65,9 +68,19 @@ def choose_base_python():
         seen.add(candidate)
         result = subprocess.run([candidate, "-c", "import json,sys;print(json.dumps(list(sys.version_info[:2])))"],
                                 capture_output=True, text=True, check=False, env=isolated_python_environment())
-        if result.returncode == 0 and tuple(json.loads(result.stdout)) in ((3, 10), (3, 11), (3, 12)):
+        if result.returncode == 0 and tuple(json.loads(result.stdout)) in versions:
             return os.path.abspath(candidate)
-    raise RuntimeError("The pinned Torch/XLA environment needs Python3.10,3.11 or3.12 on this VM")
+    raise RuntimeError("Install a supported interpreter: " + ", ".join(names))
+
+
+def environment_dir(work_dir, smoke):
+    if smoke:
+        return Path(work_dir) / "venv-cpu"
+    legacy = Path(work_dir) / "venv-tpu"
+    config = legacy / "pyvenv.cfg"
+    if config.is_file() and re.search(r"^version(?:_info)?\s*=\s*3\.(10|11)\.", config.read_text(), re.MULTILINE):
+        return legacy
+    return Path(work_dir) / "venv-tpu-xla26"
 
 
 def requirements_hash(smoke):
@@ -82,7 +95,7 @@ def requirements_hash(smoke):
 def ensure_environment(work_dir, *, smoke=False, runner=subprocess.run):
     """Install only into our own venv; never modify system/site packages."""
     work_dir = Path(work_dir)
-    environment = work_dir / ("venv-cpu" if smoke else "venv-tpu")
+    environment = environment_dir(work_dir, smoke)
     interpreter = environment / "bin/python"
     marker = environment / "SGDM_ENVIRONMENT.json"
     desired = {"schema_version": 1, "mode": "smoke" if smoke else "production",
@@ -90,7 +103,7 @@ def ensure_environment(work_dir, *, smoke=False, runner=subprocess.run):
     if environment.exists() and not (environment / "pyvenv.cfg").is_file():
         raise RuntimeError("Environment destination is occupied by a non-venv directory: " + str(environment))
     if not environment.exists():
-        runner([choose_base_python(), "-m", "venv", str(environment)], check=True,
+        runner([choose_base_python(smoke=smoke), "-m", "venv", str(environment)], check=True,
                env=isolated_python_environment())
     if not interpreter.exists():
         raise RuntimeError("Virtual environment has no usable Python: " + str(interpreter))
@@ -164,7 +177,7 @@ def validate_resume_options(args, manifest):
 
 def preview(args):
     work, root, campaign_id = choose_campaign(args)
-    interpreter = work / ("venv-cpu" if args.smoke else "venv-tpu") / "bin/python"
+    interpreter = environment_dir(work, args.smoke) / "bin/python"
     launch_args = argparse.Namespace(**{**vars(args), "action": "start"})
     return {"action": "plan", "executes": False, "installs_packages": False,
             "allocates_tpu": False, "campaign_id": campaign_id, "work_dir": str(work),

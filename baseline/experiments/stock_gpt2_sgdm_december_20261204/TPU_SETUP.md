@@ -1,6 +1,8 @@
 # Run on one eight-chip TPU VM
 
-Use a single-host v5litepod-8 with a persistent data disk attached. The PyTorch/XLA preflight checks that one process can address all eight TPU chips. Training uses PyTorch and PyTorch/XLA 2.6.0. The VM setup installs managed CPython 3.12 on the persistent volume. The training dependency pins support Python through 3.12.
+Use a single-host v5litepod-8 with a persistent data disk attached. The PyTorch/XLA preflight checks that one process can address all eight TPU chips. The launcher installs managed CPython 3.11 for PyTorch/XLA 2.6.0 training and CPython 3.12 for the separate native WeightWatcher environment. Python 3.11 is the newest version with a published Linux x86-64 wheel for this XLA release. [PyPI release files](https://pypi.org/project/torch-xla/2.6.0/#files)
+
+If a previous start stopped at `No matching distribution found for torch-xla==2.6.0` on Python 3.12, update the campaign checkout with `git pull --ff-only origin main` and rerun `setup_tpu.sh start`. The launcher creates a separate training environment on the data disk and preserves the existing WeightWatcher installation. Existing Python 3.10 and 3.11 training environments remain eligible for reuse.
 
 The diagnostics environment installs WeightWatcher 0.8.8 from commit [ed0ea2a308](https://github.com/CalculatedContent/WeightWatcher/commit/ed0ea2a308ca052588c700d2a4b774934111c2b1). That revision includes the native TorchTPU fast SVD implementation. This campaign uses its accurate CPU SVD for live measurements while the trainer occupies all eight TPU chips. Each run performs a small ERG and randomized-fit capability check before it starts.
 

@@ -38,11 +38,11 @@ PY
     curl -fsSL https://astral.sh/uv/install.sh -o "$installer"
     UV_UNMANAGED_INSTALL="$tools_dir/bin" sh "$installer"
   fi
-  # A fresh install resolves the latest supported patch. A start reuses it.
-  if [[ "$action" == install || ! -e "$work_dir/venv-tpu/bin/python" ]]; then
-    "$uv" python install --upgrade 3.12
-  fi
-  PYTHON=$("$uv" python find --managed-python 3.12)
+  # The native WeightWatcher backend and XLA 2.6 have different Python wheels.
+  minor=3.11
+  if [[ "$action" == install ]]; then minor=3.12; fi
+  "$uv" python install --upgrade "$minor"
+  PYTHON=$("$uv" python find --managed-python "$minor")
   export PATH="$(dirname "$PYTHON"):$PATH"
   if [[ "$action" == install ]]; then
     native="$work_dir/venv-ww-native"

@@ -140,7 +140,14 @@ def check_output(run_dir, *, device, min_free_gib):
             "persistence_note": "Verify this volume survives your planned TPU lifecycle."}
 
 
+def supported_python_versions(device):
+    return ((3, 11), (3, 10)) if device == "tpu" else ((3, 12), (3, 11), (3, 10))
+
+
 def check_versions(device, skip_spectral):
+    supported = supported_python_versions(device)
+    if sys.version_info[:2] not in supported:
+        raise RuntimeError(f"Unsupported Python for {device}: use one of {supported}")
     expected = {"torch": "2.6.0", "numpy": "1.26.4"}
     if not skip_spectral:
         from metrics import WEIGHTWATCHER_VERSION
@@ -158,8 +165,6 @@ def check_versions(device, skip_spectral):
         actual[name] = observed
         if observed.split("+", 1)[0] != version:
             raise RuntimeError(f"Expected {name}=={version}; observed {observed}")
-    if sys.version_info[:2] not in ((3, 10), (3, 11), (3, 12)):
-        raise RuntimeError("Use Python 3.10–3.12 for this pinned Torch/XLA 2.6 environment")
     return {"python": sys.version.split()[0], "packages": actual}
 
 
