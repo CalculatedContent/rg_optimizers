@@ -7,6 +7,14 @@ script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 mount_root=${SGDM_MOUNT_ROOT:-/mnt/disks/rg-data}
 work_dir=${SGDM_WORK_DIR:-$mount_root/gpt2small/stock_gpt2_sgdm_december_20261204}
 args=(--work-dir "$work_dir")
+if (( $# > 1 )); then
+  if [[ $# == 2 && ( "$action" == plan || "$action" == start ) && "$2" == --publish ]]; then
+    args+=(--publish)
+  else
+    echo "Use --publish only with plan or start." >&2
+    exit 2
+  fi
+fi
 
 if [[ "$action" == start || "$action" == resume || "$action" == install ]]; then
   case "$(realpath -m -- "$work_dir")/" in

@@ -1,8 +1,8 @@
 """One entry point: prepare an isolated environment and run the whole campaign.
 
 Run on the existing TPU VM. No cloud allocation, authentication changes, or
-training occurs for the default plan action. Production starts require existing
-GitHub credentials and a persistent output mount; the campaign checks both.
+training occurs for the default plan action. Production runs write to the
+mounted data disk. GitHub publication is optional.
 """
 from __future__ import annotations
 
@@ -151,8 +151,8 @@ def campaign_command(args, root, campaign_id, interpreter):
         command += ["--source-sha", args.source_sha]
     if args.smoke:
         command.append("--smoke")
-    if args.no_publish:
-        command.append("--no-publish")
+    if args.publish:
+        command.append("--publish")
     return command
 
 
@@ -169,8 +169,8 @@ def validate_resume_options(args, manifest):
             raise ValueError(flag + " differs from the saved campaign; use a new campaign ID to change it")
     if "--smoke" in supplied and manifest["mode"] != "smoke":
         raise ValueError("--smoke differs from the saved campaign mode")
-    if "--no-publish" in supplied and manifest["publication_required"]:
-        raise ValueError("--no-publish differs from the saved publication policy")
+    if {"--publish", "--no-publish"} & supplied and args.publish != manifest["publication_required"]:
+        raise ValueError("Publication option differs from the saved campaign")
     if "--min-free-gib" in supplied and args.min_free_gib < manifest["min_free_gib"]:
         raise ValueError("--min-free-gib cannot lower the saved campaign's free-space minimum")
 
@@ -183,22 +183,26 @@ def preview(args):
             "allocates_tpu": False, "campaign_id": campaign_id, "work_dir": str(work),
             "campaign_dir": str(root), "mode": "smoke" if args.smoke else "production",
             "future_command": campaign_command(launch_args, root, campaign_id, str(interpreter)),
-            "github_repository": args.github_repo, "github_results_branch": args.github_branch,
-            "result_prefix": f"baseline/experiments/stock_gpt2_sgdm_december_20261204/results/{campaign_id}",
+            "publication_required": args.publish,
+            "github_repository": args.github_repo if args.publish else None,
+            "github_results_branch": args.github_branch if args.publish else None,
+            "result_prefix": (f"baseline/experiments/stock_gpt2_sgdm_december_20261204/results/{campaign_id}"
+                              if args.publish else None),
             "endpoint": {"loss_nats_per_token": 3.28, "perplexity": math.exp(3.28),
                          "official_validation_tokens": 10485760},
             "maximum_planned_training_tokens": 256 if args.smoke else
                 31 * 134_217_728 + 4 * 1_073_741_824 + 10_255_073_280 + (20_510_146_560 if args.max_full_budget_multiplier == 2 else 0),
             "automatic_steps": (["isolated dependencies", "synthetic CPU preflight", "2-candidate screen",
-                                 "one selected synthetic finalist", "incremental full layer publication",
+                                 "one selected synthetic finalist", "save layer measurements",
                                  "final plots and verification"] if args.smoke else
-                                ["isolated dependencies", "GitHub write/read proof", "verified FineWeb data",
+                                ["isolated dependencies", "verified FineWeb data",
                                  "TPU hardware/optimizer preflight", "31-candidate screen", "4-candidate refinement",
                                  "full finalist over 10,255,073,280 tokens", "one longer finalist if needed and enabled",
-                                 "incremental full layer publication", "final plots and verification"]),
-            "prerequisites": (["CPU host", "GitHub contents-write authentication unless --no-publish"] if args.smoke else
-                              ["existing single-host eight-chip TPU VM", "persistent mounted disk",
-                               "existing GitHub contents-write authentication"]),
+                                 "save layer measurements", "final plots and verification"])
+                               + (["publish metrics to GitHub"] if args.publish else []),
+            "prerequisites": (["CPU host"] if args.smoke else ["existing single-host eight-chip TPU VM",
+                                                               "persistent mounted disk"])
+                             + (["GitHub contents-write authentication"] if args.publish else []),
             "optimality_guaranteed": False}
 
 
@@ -214,13 +218,14 @@ def main(argv=None):
     parser.add_argument("--tracking-threads", type=int, default=2)
     parser.add_argument("--min-free-gib", type=float, default=100)
     parser.add_argument("--smoke", action="store_true", help="Tiny synthetic CPU campaign, never a benchmark result")
-    parser.add_argument("--no-publish", action="store_true", help="Synthetic smoke only")
+    publication = parser.add_mutually_exclusive_group()
+    publication.add_argument("--publish", dest="publish", action="store_true", help="Also publish metrics to GitHub")
+    publication.add_argument("--no-publish", dest="publish", action="store_false")
+    parser.set_defaults(publish=False)
     parser.add_argument("--source-sha", help="Explicit full commit SHA; a Git checkout is required in production")
     raw_argv = list(sys.argv[1:] if argv is None else argv)
     args = parser.parse_args(raw_argv)
     args._provided = {argument.split("=", 1)[0] for argument in raw_argv if argument.startswith("--")}
-    if args.no_publish and not args.smoke and args.action != "resume":
-        parser.error("Production requires incremental GitHub publication")
     if args.tracking_threads < 1:
         parser.error("tracking-threads must be positive")
     if not math.isfinite(args.min_free_gib) or args.min_free_gib < 0:
@@ -267,7 +272,7 @@ def main(argv=None):
         print("Campaign startup did not succeed; no successful benchmark is being reported. See the campaign status above.", file=sys.stderr)
         return result.returncode
     print(json.dumps({"campaign_dir": str(root), "status_command": [sys.executable, str(Path(__file__).absolute()),
-          "status", "--work-dir", str(work)], "note": "Training, selection, incremental metric publication and final verification run automatically."}, indent=2))
+          "status", "--work-dir", str(work)], "note": "Training, selection, local metric recording and final verification run automatically."}, indent=2))
     return 0
 
 

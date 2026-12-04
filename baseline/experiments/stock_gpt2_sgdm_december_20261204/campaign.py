@@ -1,8 +1,6 @@
-"""One-command finite SGDM search, benchmark confirmation and durable publication.
+"""Run the finite SGDM search, verify benchmark results and save measurements.
 
-This module coordinates existing training/measurement code. It does not allocate
-TPUs, claim globally optimal hyperparameters, or report success from a partial
-validation or an unpublished set of layer measurements.
+The persistent campaign directory holds the reports for every run.
 """
 from __future__ import annotations
 
@@ -159,8 +157,8 @@ def check_existing_options(args, manifest):
             raise ValueError(flag + " differs from the immutable campaign; use a new campaign ID to change it")
     if "--smoke" in provided and manifest["mode"] != "smoke":
         raise ValueError("--smoke differs from the immutable campaign mode")
-    if "--no-publish" in provided and manifest["publication_required"]:
-        raise ValueError("--no-publish differs from the immutable campaign publication policy")
+    if {"--publish", "--no-publish"} & provided and args.publish != manifest["publication_required"]:
+        raise ValueError("Publication option differs from the immutable campaign policy")
 
 
 def create_plan(args):
@@ -183,8 +181,6 @@ def create_plan(args):
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,79}", campaign_id):
         raise ValueError("Use a filename-safe unique campaign ID, at most80 characters")
     smoke = bool(args.smoke)
-    if args.no_publish and not smoke:
-        raise ValueError("Production campaigns require incremental GitHub publication")
     device = args.device or ("cpu" if smoke else "tpu")
     if (smoke and device != "cpu") or (not smoke and device != "tpu"):
         raise ValueError("Synthetic smoke uses CPU; the production campaign uses the prepared TPU")
@@ -201,7 +197,7 @@ def create_plan(args):
                 "source_sha": source_commit(args.source_sha, smoke=smoke), "source_hashes": source_hashes(),
                 "campaign_dir": str(root), "data_dir": str(Path(args.data_dir).resolve()), "device": device,
                 "seed": args.seed, "github_repo": args.github_repo or DEFAULT_REPO,
-                "github_branch": branch, "github_prefix": prefix, "publication_required": not args.no_publish,
+                "github_branch": branch, "github_prefix": prefix, "publication_required": args.publish,
                 "gcs_uri": launch.validate_gcs_uri(args.gcs_uri), "max_full_budget_multiplier": args.max_full_budget_multiplier,
                 "maximum_planned_training_tokens": 256 if smoke else maximum_training_tokens(args.max_full_budget_multiplier),
                 "stages": ["screen", "full"] if smoke else ["screen", "refine", "full"],
@@ -384,7 +380,7 @@ class Campaign:
 
     def publish(self, operation, *, active_run=None):
         if self.publisher is None:
-            return {"status": "explicitly_disabled_for_smoke", "complete": False, "commit_sha": None}
+            return {"status": "disabled", "complete": False, "commit_sha": None}
         last = None
         for attempt in range(self.manifest["publication_retries"]):
             try:
@@ -498,8 +494,7 @@ class Campaign:
         report, results = build_report(run_dir)
         if results:
             make_plots(run_dir, results)
-        receipt = self.publish(lambda: self.publisher.publish_run(run_dir, run_key=run_key, final=True)) if self.publisher else {
-            "status": "explicitly_disabled_for_smoke", "complete": False, "commit_sha": None}
+        receipt = self.publish(lambda: self.publisher.publish_run(run_dir, run_key=run_key, final=True))
         if self.publisher and receipt.get("complete") is not True:
             raise CampaignFailure("Final run publication is incomplete: " + run_key)
         record = {"run_key": run_key, "stage": stage, "candidate_id": config.candidate_id,
@@ -544,8 +539,8 @@ class Campaign:
         all_published = self.publisher is not None and all(
             record["publication"].get("complete") is True and record["publication"].get("commit_sha")
             for record in self.state["run_records"].values())
-        if production and not all_published:
-            raise CampaignFailure("A production campaign cannot finish without all run publications")
+        if self.manifest["publication_required"] and not all_published:
+            raise CampaignFailure("Requested run publications are incomplete")
         full_records = [record for record in self.state["run_records"].values() if record["stage"] in {"full", "extended"}]
         observed = [record for record in full_records if record["outcome"] in {"budget_complete", "target_reached"} and record.get("validation") and
                     isinstance(record["validation"].get("val_nll"), (int, float)) and
@@ -568,12 +563,12 @@ class Campaign:
                  "final_run": final_record, "run_records": self.state["run_records"],
                  "optimality_claim": False, "interpretation": "Best tested configuration within a finite single-seed search; no global optimum is certified."}
         atomic_json(self.root / "FINAL_REPORT.json", final)
-        self.update("publishing_final", successful=False, workflow_complete=False,
+        self.update("finalizing", successful=False, workflow_complete=False,
                     benchmark_target_met=benchmark_met, outcome=outcome)
         initial_receipt = self.publish(lambda: self.publisher.publish_campaign(self.root, final=True)) if self.publisher else None
         if self.publisher and initial_receipt.get("complete") is not True:
             raise CampaignFailure("Final campaign report was not confirmed remotely")
-        self.update("succeeded" if benchmark_met else outcome, successful=bool(benchmark_met and all_published),
+        self.update("succeeded" if benchmark_met else outcome, successful=bool(benchmark_met),
                     workflow_complete=True, publication_complete=all_published,
                     final_publication_commit=initial_receipt.get("commit_sha") if initial_receipt else None,
                     active_run=None, completed_unix=time.time())
@@ -596,7 +591,7 @@ class Campaign:
                     _stop_supervisor(self.active_run)
             old = {sig: signal.signal(sig, request_stop) for sig in (signal.SIGINT, signal.SIGTERM)}
             try:
-                self.update("publication_preflight", successful=False, workflow_complete=False,
+                self.update("starting", successful=False, workflow_complete=False,
                             supervisor_pid=os.getpid())
                 if self.publisher:
                     self.publish(lambda: self.publisher.preflight(campaign_manifest=self.manifest))
@@ -698,7 +693,10 @@ def parser():
     result.add_argument("--min-free-gib", type=float, default=30)
     result.add_argument("--probe-timeout", type=int, default=1200)
     result.add_argument("--smoke", action="store_true")
-    result.add_argument("--no-publish", action="store_true", help="Explicit synthetic smoke only; never production success")
+    publication = result.add_mutually_exclusive_group()
+    publication.add_argument("--publish", dest="publish", action="store_true", help="Also publish metrics to GitHub")
+    publication.add_argument("--no-publish", dest="publish", action="store_false")
+    result.set_defaults(publish=False)
     return result
 
 

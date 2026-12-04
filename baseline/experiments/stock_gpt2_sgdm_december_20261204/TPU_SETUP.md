@@ -34,7 +34,7 @@ The launcher checks the actual work path for persistent storage and at least 100
 
 ## Start and follow a campaign
 
-Run from a clean checkout on the TPU VM with GitHub Contents write access via a local `gh` login or an existing `GH_TOKEN` or `GITHUB_TOKEN`. The launcher verifies result publication before training.
+Run from a clean checkout of the public repository on the TPU VM. The default campaign saves every result to the mounted disk and supports anonymous access to the public source and data.
 
 ```bash
 exp=baseline/experiments/stock_gpt2_sgdm_december_20261204
@@ -51,7 +51,9 @@ campaign=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["camp
 tail -f "$campaign/logs/campaign.log"
 ```
 
-After an interruption, use `bash "$exp/setup_tpu.sh" resume`. The disk holds the FineWeb cache, model and optimizer checkpoints, validation events, WeightWatcher rows and campaign log. The dedicated GitHub results branch receives metrics and reports. [Results index](results/README.md)
+After an interruption, use `bash "$exp/setup_tpu.sh" resume`. The disk holds the FineWeb cache, model and optimizer checkpoints, validation events, WeightWatcher rows and campaign log. To also publish measurements on the dedicated GitHub results branch, create the campaign with `bash "$exp/setup_tpu.sh" start --publish` using an account with repository Contents write access. [Results index](results/README.md)
+
+If an older launcher stopped at `GitHub credentials unavailable` before training, pull the updated public checkout and use `start` once. The new campaign reuses the installed training environment. The previous plan remains in its own campaign directory.
 
 The planned screen, refinements and one full finalist total 18.71B training tokens. The optional extended stage raises that ceiling to 39.22B. Allow roughly 1–3 days for planning purposes, potentially 3–5 days with low throughput or slow SVD. Update the estimate using measured tokens/s at batches 16 and 64 and the time needed to finish a diagnostic snapshot.
 
