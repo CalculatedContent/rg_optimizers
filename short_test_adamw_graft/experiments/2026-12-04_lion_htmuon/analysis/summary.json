@@ -1,0 +1,191 @@
+{
+  "completed": true,
+  "arms": {
+    "lionplus": "Lion+",
+    "htmuon": "HTMuon"
+  },
+  "seeds": [
+    1340,
+    1341,
+    1342,
+    1343,
+    1344
+  ],
+  "eval_steps": [
+    0,
+    500,
+    1000,
+    1500,
+    2000,
+    2500,
+    3000,
+    3500,
+    4000,
+    4500,
+    5000,
+    5500,
+    6000,
+    6500,
+    7000,
+    7500,
+    8000,
+    8500,
+    9000,
+    9500,
+    10000,
+    10500,
+    11000,
+    11500,
+    12000,
+    12500,
+    13000,
+    13500,
+    14000,
+    14500,
+    15000,
+    15500,
+    16000,
+    16500,
+    17000,
+    17500,
+    18000,
+    18500,
+    19000,
+    19500,
+    20000
+  ],
+  "split_targets": {
+    "train": 1003853,
+    "validation": 55769,
+    "test": 55769
+  },
+  "fitted_matrix_rows": 7380,
+  "checkpoints_evaluated": 410,
+  "incomplete_spectral_fits": 0,
+  "alpha": "Arithmetic mean over 18 unique matrices with normalized (k/num_evals)/(D+0.02) weights.",
+  "uncertainty": "Sample SD and pointwise two-sided 95% t interval across five seeds.",
+  "epoch_equivalents": "Sampled next-character targets divided by training split target count; windows sampled with replacement.",
+  "paired_ppl": "HTMuon minus Lion+, calculated within each matched seed before aggregation.",
+  "provenance": [
+    {
+      "arm": "lionplus",
+      "seed": 1340,
+      "design_sha256": "6a2a3a415c0619d6817e429ecf70cdda1666e8e3e43bb5338a4358f108c6a674",
+      "initial_weights_sha256": "8c257d746cc876c5d3153bf630f1d1e1a303c8582a06937442525e9a2fd81128",
+      "github_run": "47470521470",
+      "github_sha": "0bbea86e356e93bdaa43ac663710285ab2827ead",
+      "checkpoint_hashes": {
+        "checkpoint_2000.pt": "95f3d1b690badb23ebc1a2961ee5a1abaa1dfd072b79c3e14e93dc6573b8aa6a",
+        "checkpoint_20000.pt": "25f0c0d47478988c1a7884b30254febddf7fc39bf89329cc4ebbb3ca96e32314"
+      }
+    },
+    {
+      "arm": "lionplus",
+      "seed": 1341,
+      "design_sha256": "76a1f95d99819cbe3c5f42224687fa219bfac1dedc5a6136da914b55d6ebcf33",
+      "initial_weights_sha256": "4c2bd8752556bef144ee9e27795338bf10e80de96ed2df37408b2edf330aa945",
+      "github_run": "47470521470",
+      "github_sha": "0bbea86e356e93bdaa43ac663710285ab2827ead",
+      "checkpoint_hashes": {
+        "checkpoint_2000.pt": "db7c5e80d553565915ac9c14e6aa5c7e82ceb206dcf41558c1e5319cea0011c4",
+        "checkpoint_20000.pt": "994197847794bca1063e747acdcc32be14a697571c00e98b02c574f1c437dded"
+      }
+    },
+    {
+      "arm": "lionplus",
+      "seed": 1342,
+      "design_sha256": "b3ee9f647d69852be5b0210ba5f930492509acbe9681057589b9951f160da2a8",
+      "initial_weights_sha256": "aadef610715e60c0f340c00c616a865b48bae20062d92f873bddd87a079955ee",
+      "github_run": "47470521470",
+      "github_sha": "0bbea86e356e93bdaa43ac663710285ab2827ead",
+      "checkpoint_hashes": {
+        "checkpoint_2000.pt": "e086a2817e32b5a6118c532bc17e6c093b40392be17c5b8e61fe260b93c8bfb7",
+        "checkpoint_20000.pt": "80da7fc2c32c48f8b8cf051c786fb9cb7344b0110546f8c958dde7994535dd89"
+      }
+    },
+    {
+      "arm": "lionplus",
+      "seed": 1343,
+      "design_sha256": "3877594f2d2803cf215ee884fab7eeb54f5a89f6303894a94cff9478f6f5ed2d",
+      "initial_weights_sha256": "d72fb4103d92c2693fe8dcbb6e6c9dd14290dcb0b8762c9f936ea87531154775",
+      "github_run": "47470521470",
+      "github_sha": "0bbea86e356e93bdaa43ac663710285ab2827ead",
+      "checkpoint_hashes": {
+        "checkpoint_2000.pt": "3994cf7bc335eca3363590fc9fb4d700b3311380e74e07b15dd11fff2f94e6f9",
+        "checkpoint_20000.pt": "384e5a405625539467e3833e9f4282716834e93ce9c02bc017db1869b295e357"
+      }
+    },
+    {
+      "arm": "lionplus",
+      "seed": 1344,
+      "design_sha256": "a5f23196ee5980d0cd8d43e2b093d49bf0d87043693334c85ff85d6850457961",
+      "initial_weights_sha256": "908291c506ff512896b22f29fe6376ea60a6343d8a05dc4279441803e4aa0dcd",
+      "github_run": "47470521470",
+      "github_sha": "0bbea86e356e93bdaa43ac663710285ab2827ead",
+      "checkpoint_hashes": {
+        "checkpoint_2000.pt": "70a74c640a9b4a2727e793b0d5765916b3a1a8cc5b8f039fc9dd0b83072938d3",
+        "checkpoint_20000.pt": "5d38b454537cb2bc6593df0da52d85b16d99802aa2d8a6525117ac981a57fd82"
+      }
+    },
+    {
+      "arm": "htmuon",
+      "seed": 1340,
+      "design_sha256": "b7293feab9c9ec2cfa3d02b1c9d9bf302972ad7291b246ac4b74fe64f5e96397",
+      "initial_weights_sha256": "8c257d746cc876c5d3153bf630f1d1e1a303c8582a06937442525e9a2fd81128",
+      "github_run": "47470521470",
+      "github_sha": "0bbea86e356e93bdaa43ac663710285ab2827ead",
+      "checkpoint_hashes": {
+        "checkpoint_2000.pt": "91fce1dba9a15273c7ba31c34b1ab0694a547bc741c2ee584bc21814483bc6b5",
+        "checkpoint_20000.pt": "4903fdfc35dbb886044a4f6ee24d3b7bc0ac9fe7de184aa134a03a43d4ae2186"
+      }
+    },
+    {
+      "arm": "htmuon",
+      "seed": 1341,
+      "design_sha256": "4741fc7caed69e6940e86c51e33ff5427acc1a45ba7a5368be0d3e594339aeee",
+      "initial_weights_sha256": "4c2bd8752556bef144ee9e27795338bf10e80de96ed2df37408b2edf330aa945",
+      "github_run": "47470521470",
+      "github_sha": "0bbea86e356e93bdaa43ac663710285ab2827ead",
+      "checkpoint_hashes": {
+        "checkpoint_2000.pt": "7d3fc8772b9defdb7f49f8828eb24295337b29c495fa28b9f297b514988eed4d",
+        "checkpoint_20000.pt": "1bc33918a208f577f26a6e92aa3beff4d980b455912704f120a4a37936c1960e"
+      }
+    },
+    {
+      "arm": "htmuon",
+      "seed": 1342,
+      "design_sha256": "998d97a1926a3ac6538ad2f2f944d1f8898783ba038004f6d6e577d72fa11c0e",
+      "initial_weights_sha256": "aadef610715e60c0f340c00c616a865b48bae20062d92f873bddd87a079955ee",
+      "github_run": "47470521470",
+      "github_sha": "0bbea86e356e93bdaa43ac663710285ab2827ead",
+      "checkpoint_hashes": {
+        "checkpoint_2000.pt": "5db94bc6ce0c907ba6130ba0d0865bd2909021653e6441098a8a97730e918fca",
+        "checkpoint_20000.pt": "2971ee6ee0301e3ba12909d1778af4baf081bee36c76142ef17d408320cc581c"
+      }
+    },
+    {
+      "arm": "htmuon",
+      "seed": 1343,
+      "design_sha256": "cde0e6ed314cc88c99715e83275482421bd23e6b81192408b6fa2e3339adb52b",
+      "initial_weights_sha256": "d72fb4103d92c2693fe8dcbb6e6c9dd14290dcb0b8762c9f936ea87531154775",
+      "github_run": "47470521470",
+      "github_sha": "0bbea86e356e93bdaa43ac663710285ab2827ead",
+      "checkpoint_hashes": {
+        "checkpoint_2000.pt": "c9e9a87773aaf73ba7cf6bfff3f2c9fec9210101a2710a7a5adbe0471ecb4f72",
+        "checkpoint_20000.pt": "080a12e02dde2b5e5ae7db3aea90306b2acd7d1600eb5a3bc100b4ca4d874a6a"
+      }
+    },
+    {
+      "arm": "htmuon",
+      "seed": 1344,
+      "design_sha256": "c33cb1f8dff8ab1c86479b47b8afb0fd05c6cbe0f30030049233a7f5aab98b82",
+      "initial_weights_sha256": "908291c506ff512896b22f29fe6376ea60a6343d8a05dc4279441803e4aa0dcd",
+      "github_run": "47470521470",
+      "github_sha": "0bbea86e356e93bdaa43ac663710285ab2827ead",
+      "checkpoint_hashes": {
+        "checkpoint_2000.pt": "31dd41d1782c79a7ffd636399e4a0d3a12fac15d721e9cdcf394e379e24faf33",
+        "checkpoint_20000.pt": "2691e81b45e789b607a509cab9bff2475c37180c237e1bcdd04d63564d1c679a"
+      }
+    }
+  ]
+}
