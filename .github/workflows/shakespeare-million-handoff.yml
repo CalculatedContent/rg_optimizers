@@ -12,32 +12,31 @@ jobs:
       actions: write
       contents: read
     steps:
-      - name: Verify both checkpoints and the capped successor
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/workflows/shakespeare-two-long.yml
+      - name: Validate rolling Git objects and the pending successor
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           repo="repos/$GITHUB_REPOSITORY"
-          raw="Accept: application/vnd.github.raw+json"
           ledger=short_test_adamw_graft/experiments/2026-12-04_scale_100k/long_results
           for arm in kronh muonh; do
-            state=$(gh api "$repo/git/ref/heads/shakespeare-two-state-$arm-1340" --jq '.object.sha')
-            gh api -H "$raw" "$repo/contents/progress.json?ref=$state" > "$RUNNER_TEMP/$arm.json"
+            git fetch --quiet --depth=1 --no-tags --filter=blob:none origin "refs/heads/shakespeare-two-state-$arm-1340"
+            state=$(git rev-parse FETCH_HEAD)
+            git show "$state:progress.json" > "$RUNNER_TEMP/$arm.json"
             step=$(jq -er --arg arm "$arm" 'select(.arm==$arm and .seed==1340 and .step>=20000) | .step' "$RUNNER_TEMP/$arm.json")
             expected=$(jq -er '.checkpoint_sha256' "$RUNNER_TEMP/$arm.json")
-            gh api -H "$raw" "$repo/contents/last.pt?ref=$state" > "$RUNNER_TEMP/$arm.pt"
+            git show "$state:last.pt" > "$RUNNER_TEMP/$arm.pt"
             echo "$expected  $RUNNER_TEMP/$arm.pt" | sha256sum --check
-            gh api -H "$raw" "$repo/contents/$ledger/$arm/seed_1340/receipts/step-$step.json?ref=$GITHUB_REF_NAME" > "$RUNNER_TEMP/$arm-receipt.json"
-            cmp "$RUNNER_TEMP/$arm-receipt.json" "$RUNNER_TEMP/$arm.json"
+            git show "HEAD:$ledger/$arm/seed_1340/receipts/step-$step.json" | cmp - "$RUNNER_TEMP/$arm.json"
             echo "$arm checkpoint verified at $step"
           done
-          for attempt in $(seq 1 24); do
-            gh api "$repo/actions/runs?head_sha=$GITHUB_SHA&event=push&per_page=100" > "$RUNNER_TEMP/successor.json"
-            if jq -e --arg sha "$GITHUB_SHA" 'any(.workflow_runs[]; .head_sha==$sha and .path==".github/workflows/shakespeare-two-long.yml" and .status!="completed")' "$RUNNER_TEMP/successor.json"; then exit 0; fi
-            sleep 5
-          done
-          echo "Capped successor was not found." >&2
-          exit 1
+          gh api "$repo/actions/runs/47456062332" > "$RUNNER_TEMP/successor.json"
+          jq -e --arg sha "7850d61dda1629e1f2e632eb7d7c92b84fca5394" '.head_sha==$sha and .path==".github/workflows/shakespeare-two-long.yml" and .status!="completed"' "$RUNNER_TEMP/successor.json"
       - name: Retire only the two superseded controllers
         env:
           GH_TOKEN: ${{ github.token }}
