@@ -1,0 +1,183 @@
+name: Shakespeare Lion+ and HTMuon
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [shakespeare-lion-htmuon-20261204]
+    paths:
+      - .github/workflows/shakespeare-lion-htmuon.yml
+      - short_test_adamw_graft/experiments/2026-12-04_lion_htmuon/*.py
+
+concurrency:
+  group: shakespeare-lion-htmuon-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  SOURCE: short_test_adamw_graft/experiments/2026-11-24_five_seeds
+  EXP: short_test_adamw_graft/experiments/2026-12-04_lion_htmuon
+  OMP_NUM_THREADS: "1"
+  MKL_NUM_THREADS: "1"
+  OPENBLAS_NUM_THREADS: "1"
+  NUMEXPR_NUM_THREADS: "1"
+  SHORT_GPT_DEVICE: cpu
+  MPLBACKEND: Agg
+
+jobs:
+  train:
+    name: ${{ matrix.arm }} seed ${{ matrix.seed }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [lionplus, htmuon]
+        seed: [1340, 1341, 1342, 1343, 1344]
+    env:
+      ARM: ${{ matrix.arm }}
+      SEED: ${{ matrix.seed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/requirements.txt
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/experiment_inputs.zip
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/run_additional_seed.py
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/frozen_source/
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/data/
+            /short_test_adamw_graft/experiments/2026-12-04_adamh/runs/seed_${{ matrix.seed }}/execution.json
+            /short_test_adamw_graft/experiments/2026-12-04_adamh/analyze.py
+            /short_test_adamw_graft/experiments/2026-12-04_scale_optimizers/*.py
+            /short_test_adamw_graft/experiments/2026-12-04_scale_optimizers/arms.json
+            /short_test_adamw_graft/experiments/2026-12-04_lion_htmuon/*.py
+      - name: Fetch archived state for this trajectory
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          path: archive
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /short_test_adamw_graft/experiments/2026-12-04_lion_htmuon/runs/${{ matrix.arm }}/seed_${{ matrix.seed }}/
+      - name: Restore all archived seed files
+        run: |
+          set -euo pipefail
+          dest="$EXP/runs/$ARM/seed_$SEED"
+          mkdir -p "$dest"
+          if [[ -d "archive/$dest" ]]; then cp -a "archive/$dest/." "$dest"; fi
+          echo "RUN_DIR=$dest" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.14"
+      - name: Install the frozen CPU runtime and inputs
+        run: |
+          set -euo pipefail
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
+          python -m pip install -r "$SOURCE/requirements.txt"
+          python -m zipfile -e "$SOURCE/experiment_inputs.zip" "$SOURCE"
+      - name: Verify optimizer updates and checkpoint replay
+        run: |
+          set -euo pipefail
+          python -u "$EXP/experiment.py" "$ARM" "$SEED" --preflight 2>&1 | tee "$RUN_DIR/preflight.log"
+      - name: Train and evaluate every 500 steps
+        run: |
+          set -euo pipefail
+          timeout --signal=INT --kill-after=90s 300m python -u "$EXP/experiment.py" "$ARM" "$SEED" 2>&1 | tee -a "$RUN_DIR/training.log"
+          for file in design.json execution.json result.json checkpoints.zip checkpoint_hashes.json; do
+            test -s "$RUN_DIR/$file"
+          done
+      - name: Show recoverable progress on failure
+        if: failure()
+        run: |
+          dir="$EXP/runs/$ARM/seed_$SEED"
+          if [[ -f "$dir/progress.json" ]]; then cat "$dir/progress.json"; fi
+          if [[ -f "$dir/training.log" ]]; then tail -30 "$dir/training.log"; fi
+          df -h "$GITHUB_WORKSPACE"
+      - name: Preserve complete or partial trajectory
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: training-${{ matrix.arm }}-${{ matrix.seed }}
+          overwrite: true
+          compression-level: 1
+          if-no-files-found: warn
+          path: |
+            ${{ env.EXP }}/runs/${{ matrix.arm }}/seed_${{ matrix.seed }}/
+            !${{ env.EXP }}/runs/${{ matrix.arm }}/seed_${{ matrix.seed }}/**/*.tmp
+            !${{ env.EXP }}/runs/${{ matrix.arm }}/seed_${{ matrix.seed }}/**/*.lock
+
+  archive:
+    needs: train
+    if: ${{ !cancelled() }}
+    name: Archive raw seeds and summarize five paired runs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /short_test_adamw_graft/experiments/2026-12-04_adamh/analyze.py
+            /short_test_adamw_graft/experiments/2026-12-04_lion_htmuon/
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: training-*
+          path: ${{ runner.temp }}/training-seeds
+      - name: Commit and push each raw trajectory separately
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          inputs=("$RUNNER_TEMP"/training-seeds/training-*)
+          if (( ${#inputs[@]} == 0 )); then echo 'No training artifacts available' >&2; exit 1; fi
+          for input in "${inputs[@]}"; do
+            name=${input##*/training-}
+            arm=${name%-*}
+            seed=${name##*-}
+            [[ "$arm" =~ ^(lionplus|htmuon)$ && "$seed" =~ ^134[0-4]$ ]]
+            dest="$EXP/runs/$arm/seed_$seed"
+            mkdir -p "$dest"
+            rsync -a --delete "$input/" "$dest/"
+            git add --sparse -f "$dest"
+            if git diff --cached --quiet; then continue; fi
+            git commit -m "Archive $arm seed $seed from Shakespeare run $GITHUB_RUN_ID"
+            git fetch --no-tags --filter=blob:none origin "$GITHUB_REF_NAME"
+            git rebase FETCH_HEAD
+            git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
+          done
+      - uses: actions/setup-python@v5
+        if: needs.train.result == 'success'
+        with:
+          python-version: "3.12.14"
+      - name: Validate full trajectories and generate analysis
+        if: needs.train.result == 'success'
+        run: |
+          set -euo pipefail
+          python -m pip install matplotlib==3.10.8
+          python "$EXP/collect.py"
+      - name: Archive analysis
+        if: needs.train.result == 'success'
+        run: |
+          set -euo pipefail
+          git add --sparse -f "$EXP/analysis"
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Summarize Shakespeare Lion+ and HTMuon run $GITHUB_RUN_ID"
+          git fetch --no-tags --filter=blob:none origin "$GITHUB_REF_NAME"
+          git rebase FETCH_HEAD
+          git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
+      - uses: actions/upload-artifact@v4
+        if: needs.train.result == 'success' && !cancelled()
+        with:
+          name: lionplus-htmuon-analysis
+          overwrite: true
+          if-no-files-found: warn
+          path: ${{ env.EXP }}/analysis/
