@@ -1,0 +1,102 @@
+name: Checkpoint and continue one Shakespeare seed
+on:
+  workflow_call:
+    inputs:
+      arm:
+        required: true
+        type: string
+      segment:
+        required: true
+        type: number
+permissions:
+  contents: write
+  actions: read
+env:
+  ARM: ${{ inputs.arm }}
+  SEGMENT: ${{ inputs.segment }}
+  EXP: short_test_adamw_graft/experiments/2026-12-04_scale_100k
+  SOURCE: short_test_adamw_graft/experiments/2026-11-24_five_seeds
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  NUMEXPR_NUM_THREADS: '1'
+  SHORT_GPT_DEVICE: cpu
+  MPLBACKEND: Agg
+jobs:
+  train:
+    name: Train and save
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Set the wall-clock budget
+        run: |
+          echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+          echo "STATE=$RUNNER_TEMP/long-state" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/requirements.txt
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/experiment_inputs.zip
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/run_additional_seed.py
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/frozen_source/
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/data/
+            /short_test_adamw_graft/experiments/2026-12-04_scale_optimizers/*.py
+            /short_test_adamw_graft/experiments/2026-12-04_scale_optimizers/arms.json
+            /short_test_adamw_graft/experiments/2026-12-04_adamh/runs/seed_1340/execution.json
+            /short_test_adamw_graft/experiments/2026-12-04_scale_100k/*.py
+            /short_test_adamw_graft/experiments/2026-12-04_scale_100k/handoff.sh
+      - name: Restore verified seed and optimizer state
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash "$EXP/handoff.sh" restore
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.14"
+      - name: Install the frozen CPU runtime
+        run: |
+          set -euo pipefail
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
+          python -m pip install -r "$SOURCE/requirements.txt"
+          python -m zipfile -e "$SOURCE/experiment_inputs.zip" "$SOURCE"
+      - name: Train seed 1340 and publish verified handoffs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$STATE"
+          source_args=()
+          if [[ ! -s "$STATE/last.pt" ]]; then
+            source_args=(--source-state "$RUNNER_TEMP/old-state")
+          fi
+          training_budget=330
+          chunk=0
+          while (( training_budget > 0 )); do
+            now=$(date +%s)
+            remaining=$(( (JOB_START + 345*60 - now) / 60 ))
+            if (( remaining < 2 )); then break; fi
+            minutes=$training_budget
+            if (( minutes > remaining )); then minutes=$remaining; fi
+            if (( minutes > 110 )); then minutes=110; fi
+            if (( chunk == 0 && ${#source_args[@]} > 0 )); then minutes=1; fi
+            chunk=$((chunk+1))
+            label="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${SEGMENT}-${chunk}"
+            python -u "$EXP/long_seed.py" "$ARM" 1340 --minutes "$minutes" --state "$STATE" "${source_args[@]}" 2>&1 | tee "$STATE/segment-$label.log"
+            bash "$EXP/handoff.sh" publish
+            jq '{arm,seed,segment_start_step,step,updates_per_hour,checkpoint_sha256}' "$STATE/progress.json"
+            source_args=()
+            training_budget=$((training_budget-minutes))
+          done
+          if (( chunk == 0 )); then echo 'Runner had no time to advance the seed.' >&2; exit 1; fi
+      - name: Preserve recovery files on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: recovery-${{ inputs.arm }}-seed1340-${{ inputs.segment }}-${{ github.run_attempt }}
+          if-no-files-found: warn
+          retention-days: 7
+          compression-level: 1
+          path: |
+            ${{ runner.temp }}/long-state/
+            !${{ runner.temp }}/long-state/*.tmp
+            !${{ runner.temp }}/long-state/*.lock
