@@ -20,7 +20,8 @@ def apply(model, optimizer, x, y, step, device, mark):
     loss = model(x.to(device), y.to(device))[1]
     loss.backward()
     torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, foreach=False)
-    optimizer.update(train.step_scalars(step, device))
+    optimizer.param_groups[0]["lr"] = run.previous.lr_at(step, run.ADAM, run.SCHEDULE)
+    optimizer.step()
     mark()
 
 
@@ -54,13 +55,13 @@ def check_device(device, mark):
     # At zero gradient no projection may move.
     for p in actual.parameters():
         p.grad = torch.zeros_like(p)
-    optimizer.update(train.step_scalars(0, device))
+    optimizer.step()
     mark()
     for name, weight in actual.named_parameters():
         torch.testing.assert_close(weight.detach().cpu(), reference.get_parameter(name),
                                    atol=0, rtol=0)
-    # The no-op advances no hidden step counter in the TPU optimizer. Both
-    # implementations then see the same randomly sampled frozen batches.
+    # Reset both trajectories to update zero after the no-op guard check.
+    optimizer = train.MuonH(actual, radii)
     for step in range(3):
         x, y = run.base.batch(data["train"], rng)
         archived_optimizer.zero_grad(set_to_none=True)
@@ -80,13 +81,13 @@ def check_device(device, mark):
     with tempfile.TemporaryDirectory() as temporary:
         file = Path(temporary) / "state.pt"
         torch.save(dict(model=run.runtime.cpu_tree(actual.state_dict()),
-                        buffers=run.runtime.cpu_tree(optimizer.buffers), rng=rng_state), file)
+                        optimizer=run.runtime.cpu_tree(optimizer.state_dict()), rng=rng_state), file)
         record = torch.load(file, map_location="cpu", weights_only=False)
     restored = copy.deepcopy(reference).to(device)
     restored.lm_head.weight = restored.transformer.wte.weight
     restored.load_state_dict(record["model"])
-    second = train.MuonH(restored, radii)
-    second.restore(record["buffers"])
+    second = train.MuonH(restored, list(radii))
+    second.load_state_dict(record["optimizer"])
     next_rng = torch.Generator()
     run.base.restore_rng(record["rng"], next_rng)
     x, y = run.base.batch(data["train"], rng)
@@ -141,6 +142,7 @@ def check_time_limit():
         state = folder / "last.pt"
         saved = torch.load(state, map_location="cpu", weights_only=False)
         key = str(Path(train.__file__).relative_to(train.HERE.parent))
+        del saved["identity"]["sources"]["optimizers/muonh/muonh/__init__.py"]
         saved["identity"]["sources"][key] = "8f584c7588c01976f54d54d7764b9917605c9012b870e8f2001050e8e54a5922"
         torch.save(saved, state)
         args.steps = 3  # With both limits the absolute step cap wins this segment.

@@ -15,11 +15,12 @@ PARENT = HERE.parent / "2026-12-04_scale_optimizers"
 ADAMH = HERE.parent / "2026-12-04_adamh"
 sys.path.insert(0, str(PARENT))
 sys.path.insert(0, str(ADAMH))
+sys.path.insert(0, str(HERE.parents[2] / "optimizers/muonh"))
 
 import experiment as baseline
 import analyze as adamh_analysis
-from muon import muon_direction
-from optimizers import AUX_BETAS, AUX_EPS, AUX_LR, RELATIVE_LR
+import muonh
+from muonh import MuonH
 
 run = baseline.run
 torch = run.torch
@@ -44,61 +45,6 @@ def accelerator(backend):
         raise RuntimeError(f"Expected a TPU PJRT runtime, found {xr.device_type()}.")
     xb.set_mat_mul_precision("highest")
     return torch_xla.device(), torch_xla.sync, importlib.metadata.version("torch_xla")
-
-
-class MuonH:
-    """Use the frozen Muon direction with tensor-only Hyperball guards and LR."""
-    def __init__(self, model, radii):
-        self.weights = dict(model.named_parameters())
-        self.radii = {name: weight.new_tensor(radii[name])
-                      for name, weight in self.weights.items() if name in radii}
-        self.buffers = {}
-        for name, weight in self.weights.items():
-            if name in self.radii:
-                self.buffers[name] = dict(momentum_buffer=torch.zeros_like(weight))
-            else:
-                self.buffers[name] = dict(mean=torch.zeros_like(weight),
-                                          variance=torch.zeros_like(weight))
-
-    @torch.no_grad()
-    def update(self, scalars):
-        lr, bias1, bias2_root = scalars.unbind()
-        for name, weight in self.weights.items():
-            grad = weight.grad
-            state = self.buffers[name]
-            if name in self.radii:
-                direction = muon_direction(grad, state)
-                norm = torch.linalg.vector_norm(direction)
-                radius = self.radii[name]
-                safe_norm = torch.where(norm == 0, torch.ones_like(norm), norm)
-                proposal = weight - direction * (lr * (RELATIVE_LR / AUX_LR) * radius / safe_norm)
-                pnorm = torch.linalg.vector_norm(proposal)
-                safe_pnorm = torch.where(pnorm == 0, torch.ones_like(pnorm), pnorm)
-                weight.copy_(torch.where((norm != 0) & (pnorm != 0),
-                                         proposal * (radius / safe_pnorm), weight))
-            else:
-                beta1, beta2 = AUX_BETAS
-                mean = state["mean"].lerp_(grad, 1 - beta1)
-                variance = state["variance"].mul_(beta2).addcmul_(grad, grad, value=1 - beta2)
-                direction = (mean / bias1) / (variance.sqrt() / bias2_root + AUX_EPS)
-                weight.sub_(lr * direction)
-
-    def restore(self, buffers):
-        if buffers.keys() != self.buffers.keys():
-            raise ValueError("Optimizer parameter names differ in the saved checkpoint.")
-        for name, saved in buffers.items():
-            if saved.keys() != self.buffers[name].keys():
-                raise ValueError(f"Optimizer buffers differ for {name}.")
-            for key, tensor in saved.items():
-                self.buffers[name][key].copy_(tensor)
-
-
-def step_scalars(step, device):
-    # Transfer once as an input, so the changing schedule is not baked into each XLA graph.
-    lr = run.previous.lr_at(step, run.ADAM, run.SCHEDULE)
-    b1, b2 = AUX_BETAS
-    return torch.tensor((lr, 1 - b1 ** (step + 1), math.sqrt(1 - b2 ** (step + 1))),
-                        dtype=torch.float32).to(device)
 
 
 def eval_batches(data, windows=64):
@@ -196,20 +142,28 @@ def train(args, folder):
     identity = dict(arm="muonh", seed=args.seed, initialization=initial, corpus=run.base.INPUT_SHA,
                     backend=args.backend, backend_version=version, torch_version=str(torch.__version__),
                     sources={str(p.relative_to(HERE.parent)): run.base.sha(p) for p in files})
+    package_source = "optimizers/muonh/muonh/__init__.py"
+    identity["sources"][package_source] = run.base.sha(muonh.__file__)
     checkpoint = folder / "last.pt"
     progress = dict(step=0, best_step=None, best_loss=None, best_weights=None)
     resumed = checkpoint.exists()
     if resumed:
         record = torch.load(checkpoint, map_location="cpu", weights_only=False)
-        # The original step-limited trainer used the same optimizer, LR schedule,
-        # input stream and checkpoint format. Only its own driver hash may differ.
+        # Both published drivers preceding the standalone package saved the same
+        # named buffers and used the same optimizer math and training stream.
+        driver = str(Path(__file__).relative_to(HERE.parent))
         old_sources = dict(identity["sources"])
-        old_sources[str(Path(__file__).relative_to(HERE.parent))] = (
-            "8f584c7588c01976f54d54d7764b9917605c9012b870e8f2001050e8e54a5922")
-        if record["identity"] not in (identity, dict(identity, sources=old_sources)):
+        del old_sources[package_source]
+        compatible = [identity]
+        for driver_hash in (
+            "8f584c7588c01976f54d54d7764b9917605c9012b870e8f2001050e8e54a5922",
+            "d7a8974be1400813d4695c803e30bb70cee0d4984d5e1855ed2ae6e07772926f",
+        ):
+            compatible.append(dict(identity, sources={**old_sources, driver: driver_hash}))
+        if record["identity"] not in compatible:
             raise ValueError("Saved state differs in seed, backend, corpus, code or initialization.")
         model.load_state_dict(record["model"])
-        optimizer.restore(record["optimizer"])
+        optimizer.restore(record["optimizer"], completed_steps=record["progress"]["step"])
         run.base.restore_rng(record["rng"], rng)
         progress = record["progress"]
         if args.steps is not None and progress["step"] > args.steps:
@@ -296,7 +250,8 @@ def train(args, folder):
         loss.backward()
         norm = torch.nn.utils.clip_grad_norm_(model.parameters(), run.SCHEDULE["grad_clip"], foreach=False)
         healthy.logical_and_(torch.isfinite(loss.detach()) & torch.isfinite(norm.detach()))
-        optimizer.update(step_scalars(step, device))
+        optimizer.param_groups[0]["lr"] = run.previous.lr_at(step, run.ADAM, run.SCHEDULE)
+        optimizer.step()
         progress["step"] += 1
         mark()
 

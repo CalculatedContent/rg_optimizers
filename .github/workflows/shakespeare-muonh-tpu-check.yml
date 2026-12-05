@@ -2,6 +2,7 @@ name: Check Tiny Shakespeare MuonH TPU port
 on:
   pull_request:
     paths:
+      - optimizers/muonh/**
       - short_test_adamw_graft/experiments/2026-12-05_muonh_tpu/**
       - short_test_adamw_graft/experiments/2026-11-24_five_seeds/**
       - short_test_adamw_graft/experiments/2026-12-04_scale_optimizers/**
@@ -26,6 +27,7 @@ jobs:
         with:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
+            /optimizers/muonh/
             /short_test_adamw_graft/experiments/2026-12-05_muonh_tpu/
             /short_test_adamw_graft/experiments/2026-11-24_five_seeds/experiment_inputs.zip
             /short_test_adamw_graft/experiments/2026-11-24_five_seeds/run_additional_seed.py
@@ -44,5 +46,7 @@ jobs:
           python -m zipfile -e "$SOURCE/experiment_inputs.zip" "$SOURCE"
       - name: Check launcher and reference parity
         run: |
+          python -m pip install --no-deps ./optimizers/muonh
+          python -c "from muonh import MuonH"
           bash -n "$EXPERIMENT/launch.sh"
           python "$EXPERIMENT/check_cpu.py" --xla-cpu

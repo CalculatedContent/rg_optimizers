@@ -30,7 +30,7 @@ Within a folder, the package README and code are authoritative for exact default
 
 ## MuonH on Tiny Shakespeare
 
-[The MuonH experiment](short_test_adamw_graft/experiments/2026-12-05_muonh_tpu/README.md) applies a five-iteration Newton–Schulz Muon update to each of the 16 transformer block projection matrices and rescales each matrix to its initial Frobenius norm. Adam updates the embeddings and LayerNorm parameters. The single-chip Google TPU launcher records perplexity and the confidence-weighted `k/M` average layer exponent every 500 updates.
+[MuonH](optimizers/muonh) applies a five-iteration Newton–Schulz Muon update to each of the 16 transformer block projection matrices and rescales each matrix to its initial Frobenius norm. Adam updates the embeddings and LayerNorm parameters. The [Tiny Shakespeare Google TPU experiment](short_test_adamw_graft/experiments/2026-12-05_muonh_tpu/README.md) records perplexity and the confidence-weighted `k/M` average layer exponent every 500 updates.
 
 ## Density exponent and rank-order exponent
 

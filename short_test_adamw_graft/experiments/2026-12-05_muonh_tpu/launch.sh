@@ -87,6 +87,7 @@ experiment_path() {
     # created by the old 200k launcher, whose default fetch refspec differs.
     git -C "$checkout" fetch --quiet --depth 1 --filter=blob:none origin "refs/heads/$branch" >&2 || return 1
     if git -C "$checkout" diff --quiet HEAD -- &&
+       git -C "$checkout" sparse-checkout add /optimizers/muonh/ >&2 &&
        git -C "$checkout" checkout --quiet --no-overwrite-ignore --detach FETCH_HEAD >&2; then
       echo "$checkout/$exp_root/$name"
       return
@@ -97,6 +98,7 @@ experiment_path() {
   git clone --filter=blob:none --no-checkout --depth 1 --single-branch --branch "$branch" \
     https://github.com/CalculatedContent/rg_optimizers.git "$tmp" >&2 || return 1
   git -C "$tmp" sparse-checkout set --no-cone --stdin >&2 <<PATTERNS || return 1
+/optimizers/muonh/
 /$exp_root/$name/
 /$exp_root/$frozen/experiment_inputs.zip
 /$exp_root/$frozen/run_additional_seed.py
