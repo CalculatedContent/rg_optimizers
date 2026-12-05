@@ -1,0 +1,39 @@
+name: Retire superseded Shakespeare ten-seed run
+on:
+  push:
+    branches: [shakespeare-two-long-20261204]
+    paths: ['.github/workflows/shakespeare-retire-ten-20261204.yml']
+permissions: {}
+jobs:
+  retire:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Verify parent checkpoints and stop superseded run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          run=47445266146
+          parent=47439551590
+          gh api "repos/$GH_REPO/actions/runs/$parent/artifacts?per_page=100" > "$RUNNER_TEMP/source.json"
+          for arm in kronh muonh; do
+            jq -e --arg name "scale-$arm-1340" 'any(.artifacts[]; .name==$name and (.expired|not))' "$RUNNER_TEMP/source.json"
+          done
+          gh api "repos/$GH_REPO/actions/runs/$run" > "$RUNNER_TEMP/target.json"
+          jq -e '.head_branch=="shakespeare-scale-100k-20261204" and (.path|endswith("shakespeare-scale-100k-20261204.yml"))' "$RUNNER_TEMP/target.json"
+          if [[ $(jq -r .status "$RUNNER_TEMP/target.json") != completed ]]; then
+            gh api --method POST "repos/$GH_REPO/actions/runs/$run/cancel"
+          fi
+          for attempt in $(seq 1 30); do
+            status=$(gh api "repos/$GH_REPO/actions/runs/$run" --jq '.status')
+            if [[ $status == completed ]]; then
+              gh api "repos/$GH_REPO/actions/runs/$run" --jq '{status,conclusion}'
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
