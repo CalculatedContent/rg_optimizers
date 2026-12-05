@@ -1,0 +1,26 @@
+# Tiny Shakespeare comparison data
+
+The eight optimizer arms used the same four-layer character-level GPT, seeds 1340–1344, contiguous 90/5/5 split and 20,000-update budget. Each seed contributed 41 spectral checkpoints, including initialization and every 500 updates. The comparison contains 1,640 seed/checkpoint records.
+
+## Metrics
+
+For each checkpoint, the horizontal coordinate is the weighted arithmetic mean of the 18 unique weight-matrix exponents. For matrix ℓ the weight is (kℓ/Nℓ)/(Dℓ+0.02), where k is WeightWatcher's num_pl_spikes, N is num_evals and D is the fitted Kolmogorov–Smirnov distance. Normalize the weights within each checkpoint before averaging exponents. Calculate each seed's average separately, then average across the five seeds. The tied token embedding and output head enter once. [Estimator source](https://github.com/CalculatedContent/rg_optimizers/blob/030cab6ba7129a85894f5d33da5a944e45658828/short_test_adamw_graft/experiments/2026-12-04_adamh/analyze.py)
+
+Perplexity is exp(mean next-character cross-entropy in nats). A full split evaluates 1,003,853 training targets, 55,769 validation targets or 55,769 test targets. At a common checkpoint the reported perplexity is the arithmetic mean of the five full-split seed perplexities. All eight arms have complete validation trajectories and full-split training, validation and test perplexities at 2,000 and 20,000 updates. AdamH, MuonH, Kronecker PSGD + Hyperball, Lion+ and HTMuon also have all five seeds on the training and test splits at every checkpoint. SGDM, AdamW and modified AdamW have all five training and test evaluations together at 2,000 and 20,000 updates. Blank split values in the seed data indicate that a full-split evaluation for that seed and checkpoint was unavailable. Sampled minibatch training losses are a separate metric.
+
+## Repository sources
+
+Every experiment directory below is under short_test_adamw_graft/experiments in CalculatedContent/rg_optimizers. The run directories contain each seed's result.json with its history, matrix fits and checkpoint evaluations.
+
+| Optimizer | Branch | Pinned source |
+|---|---|---|
+| SGDM | shakespeare-sgdm-replay-20261124 | [SGDM replay runs](https://github.com/CalculatedContent/rg_optimizers/tree/33f94a13a323a95e6e1becb7bda8e6c054dd24f7/short_test_adamw_graft/experiments/2026-11-24_sgdm_replay/runs) |
+| AdamW | shakespeare-adamw-replay-20261124 | [AdamW replay runs](https://github.com/CalculatedContent/rg_optimizers/tree/7650e2979d2d94ac617f93eaa3606ca9e6641ddc/short_test_adamw_graft/experiments/2026-11-24_adamw_replay/runs) |
+| Modified AdamW (magnitude graft) | shakespeare-graft-five-seeds-20261124 | [Five confirmation runs at reference rate 0.4](https://github.com/CalculatedContent/rg_optimizers/tree/e0440e5a42dc6ba7f19d2d170f1a0d7551a16410/short_test_adamw_graft/experiments/2026-11-24_five_seeds/runs) |
+| AdamH | shakespeare-adamh-five-seeds-20261204 | [AdamH runs](https://github.com/CalculatedContent/rg_optimizers/tree/030cab6ba7129a85894f5d33da5a944e45658828/short_test_adamw_graft/experiments/2026-12-04_adamh/runs) |
+| MuonH and Kronecker PSGD + Hyperball | shakespeare-scale-optimizers-20261204 | [MuonH and KronH runs](https://github.com/CalculatedContent/rg_optimizers/tree/37094bb1d876809c0f7dd2d52c39094b0ddda3af/short_test_adamw_graft/experiments/2026-12-04_scale_optimizers/runs) |
+| Lion+ and HTMuon | shakespeare-lion-htmuon-20261204 | [Ten seed jobs and result artifacts](https://github.com/CalculatedContent/rg_optimizers/actions/runs/47470521470) · [Training code at 0bbea86](https://github.com/CalculatedContent/rg_optimizers/tree/0bbea86e356e93bdaa43ac663710285ab2827ead/short_test_adamw_graft/experiments/2026-12-04_lion_htmuon) |
+
+SGDM's additional test trajectory measurements pass the original archive replay check for seeds 1340, 1342 and 1343. The comparison also includes available original endpoint and validation-selected checkpoint evaluations for all seeds. [Per-seed replay audit](https://github.com/CalculatedContent/rg_optimizers/blob/a6a705fe7367a4545b6071812271d52e7c837b00/short_test_adamw_graft/experiments/2026-12-04_sgdm_early_test/analysis/sgdm_per_seed.csv)
+
+Additional 2,000-update measurements use the preserved model checkpoint from the respective seed and the same full-split evaluator. The AdamW bundles are in 2026-11-24_adamw_replay/runs/seed_*/checkpoints.zip. The modified AdamW bundles are in 2026-11-24_five_seeds/archives/seed_*_checkpoints.zip. Both archives contain checkpoint_2000.pt. The SGDM archive also provides the training evaluation of each step-2,000 model. Each of the 15 recovered checkpoints passed a validation-perplexity comparison within 0.000001 of its original value. The 40 recovered split evaluations record the checkpoint SHA-256, target count and scores. [Pinned checkpoint directories](https://github.com/CalculatedContent/rg_optimizers/tree/57056b4263b12b75d3f5962e5e77c5d88db9646a/short_test_adamw_graft/experiments) · [SGDM training evaluation](https://github.com/CalculatedContent/rg_optimizers/blob/33f94a13a323a95e6e1becb7bda8e6c054dd24f7/short_test_adamw_graft/experiments/2026-11-24_sgdm_replay/analysis/accuracy_alpha_plots_20261128/evaluation/training_accuracy_seed_values.json)
