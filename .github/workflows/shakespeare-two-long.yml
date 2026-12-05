@@ -1,0 +1,25 @@
+name: Two long Shakespeare trajectories
+on:
+  push:
+    branches: [shakespeare-two-long-20261204]
+    paths:
+      - '.github/workflows/shakespeare-two-long.yml'
+      - 'short_test_adamw_graft/experiments/2026-12-04_scale_100k/single-seed-cycle.txt'
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: shakespeare-two-long-20261204
+  cancel-in-progress: false
+jobs:
+  psgd:
+    name: PSGD seed 1340
+    uses: ./.github/workflows/shakespeare-two-arm.yml
+    with:
+      arm: kronh
+  muonh:
+    name: MuonH seed 1340
+    uses: ./.github/workflows/shakespeare-two-arm.yml
+    with:
+      arm: muonh
