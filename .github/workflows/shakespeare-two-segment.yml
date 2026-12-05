@@ -1,6 +1,10 @@
 name: Checkpoint and continue one Shakespeare seed
 on:
   workflow_call:
+    outputs:
+      finished:
+        description: The verified trajectory reached one million updates.
+        value: ${{ jobs.train.outputs.finished }}
     inputs:
       arm:
         required: true
@@ -25,6 +29,8 @@ env:
 jobs:
   train:
     name: Train and save
+    outputs:
+      finished: ${{ steps.completion.outputs.finished }}
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     steps:
@@ -47,19 +53,34 @@ jobs:
             /short_test_adamw_graft/experiments/2026-12-04_scale_100k/*.py
             /short_test_adamw_graft/experiments/2026-12-04_scale_100k/handoff.sh
       - name: Restore verified seed and optimizer state
+        id: restore
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash "$EXP/handoff.sh" restore
+        run: |
+          set -euo pipefail
+          bash "$EXP/handoff.sh" restore
+          step=0
+          if [[ -s "$STATE/progress.json" ]]; then
+            step=$(jq -er '.step | select(type == "number" and floor == . and . >= 0 and . <= 1000000)' "$STATE/progress.json")
+          fi
+          if (( step == 1000000 )); then
+            echo "finished=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "finished=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-python@v5
+        if: steps.restore.outputs.finished == 'false'
         with:
           python-version: "3.12.14"
       - name: Install the frozen CPU runtime
+        if: steps.restore.outputs.finished == 'false'
         run: |
           set -euo pipefail
           python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
           python -m pip install -r "$SOURCE/requirements.txt"
           python -m zipfile -e "$SOURCE/experiment_inputs.zip" "$SOURCE"
       - name: Train seed 1340 and publish verified handoffs
+        if: steps.restore.outputs.finished == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -81,13 +102,25 @@ jobs:
             if (( chunk == 0 && ${#source_args[@]} > 0 )); then minutes=1; fi
             chunk=$((chunk+1))
             label="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${SEGMENT}-${chunk}"
-            python -u "$EXP/long_seed.py" "$ARM" 1340 --minutes "$minutes" --state "$STATE" "${source_args[@]}" 2>&1 | tee "$STATE/segment-$label.log"
+            python -u "$EXP/cap_one_million.py" "$ARM" 1340 --minutes "$minutes" --state "$STATE" "${source_args[@]}" 2>&1 | tee "$STATE/segment-$label.log"
             bash "$EXP/handoff.sh" publish
             jq '{arm,seed,segment_start_step,step,updates_per_hour,checkpoint_sha256}' "$STATE/progress.json"
+            attained=$(jq -er '.step | select(type == "number" and floor == . and . <= 1000000)' "$STATE/progress.json")
+            if (( attained == 1000000 )); then break; fi
             source_args=()
             training_budget=$((training_budget-minutes))
           done
           if (( chunk == 0 )); then echo 'Runner had no time to advance the seed.' >&2; exit 1; fi
+      - name: Record the verified endpoint of this segment
+        id: completion
+        run: |
+          set -euo pipefail
+          attained=$(jq -er '.step | select(type == "number" and floor == . and . > 0 and . <= 1000000)' "$STATE/progress.json")
+          if (( attained == 1000000 )); then
+            echo "finished=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "finished=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Preserve recovery files on failure
         if: failure()
         uses: actions/upload-artifact@v4

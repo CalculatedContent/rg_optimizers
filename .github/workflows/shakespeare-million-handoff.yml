@@ -1,0 +1,67 @@
+name: Switch the two Shakespeare jobs to their million-step target
+on:
+  push:
+    branches: [shakespeare-two-long-20261204]
+    paths: ['.github/workflows/shakespeare-million-handoff.yml']
+permissions: {}
+jobs:
+  handoff:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Verify both checkpoints and the capped successor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          raw="Accept: application/vnd.github.raw+json"
+          ledger=short_test_adamw_graft/experiments/2026-12-04_scale_100k/long_results
+          for arm in kronh muonh; do
+            state=$(gh api "$repo/git/ref/heads/shakespeare-two-state-$arm-1340" --jq '.object.sha')
+            gh api -H "$raw" "$repo/contents/progress.json?ref=$state" > "$RUNNER_TEMP/$arm.json"
+            step=$(jq -er --arg arm "$arm" 'select(.arm==$arm and .seed==1340 and .step>=20000) | .step' "$RUNNER_TEMP/$arm.json")
+            expected=$(jq -er '.checkpoint_sha256' "$RUNNER_TEMP/$arm.json")
+            gh api -H "$raw" "$repo/contents/last.pt?ref=$state" > "$RUNNER_TEMP/$arm.pt"
+            echo "$expected  $RUNNER_TEMP/$arm.pt" | sha256sum --check
+            gh api -H "$raw" "$repo/contents/$ledger/$arm/seed_1340/receipts/step-$step.json?ref=$GITHUB_REF_NAME" > "$RUNNER_TEMP/$arm-receipt.json"
+            cmp "$RUNNER_TEMP/$arm-receipt.json" "$RUNNER_TEMP/$arm.json"
+            echo "$arm checkpoint verified at $step"
+          done
+          for attempt in $(seq 1 24); do
+            gh api "$repo/actions/runs?head_sha=$GITHUB_SHA&event=push&per_page=100" > "$RUNNER_TEMP/successor.json"
+            if jq -e --arg sha "$GITHUB_SHA" 'any(.workflow_runs[]; .head_sha==$sha and .path==".github/workflows/shakespeare-two-long.yml" and .status!="completed")' "$RUNNER_TEMP/successor.json"; then exit 0; fi
+            sleep 5
+          done
+          echo "Capped successor was not found." >&2
+          exit 1
+      - name: Retire only the two superseded controllers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          for job in 47454612034 47454741806; do
+            gh api "$repo/actions/runs/$job" > "$RUNNER_TEMP/ref.json"
+            case "$job" in
+              47454612034) sha=a6de5eb34c78be5551b0be87e875573af4aeba3d; path=.github/workflows/shakespeare-two-long-20261204.yml ;;
+              47454741806) sha=b9a531e3a3b351b316cb25ffd82c8ee4004eedeb; path=.github/workflows/shakespeare-two-long.yml ;;
+            esac
+            jq -e --arg sha "$sha" --arg path "$path" --arg branch "$GITHUB_REF_NAME" '.head_sha==$sha and .path==$path and .head_branch==$branch' "$RUNNER_TEMP/ref.json"
+            if [[ $(jq -r .status "$RUNNER_TEMP/ref.json") != completed ]]; then
+              gh api --method POST "$repo/actions/runs/$job/cancel"
+            fi
+          done
+          for attempt in $(seq 1 60); do
+            count=0
+            for job in 47454612034 47454741806; do
+              status=$(gh api "$repo/actions/runs/$job" --jq .status)
+              if [[ "$status" == completed ]]; then count=$((count+1)); fi
+            done
+            if [[ "$count" == 2 ]]; then exit 0; fi
+            sleep 5
+          done
+          exit 1

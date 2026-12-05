@@ -18,6 +18,7 @@ jobs:
   part02:
     name: Segment 2
     needs: part01
+    if: ${{ needs.part01.outputs.finished == 'false' }}
     uses: ./.github/workflows/shakespeare-two-segment.yml
     with:
       arm: ${{ inputs.arm }}
@@ -25,6 +26,7 @@ jobs:
   part03:
     name: Segment 3
     needs: part02
+    if: ${{ needs.part02.outputs.finished == 'false' }}
     uses: ./.github/workflows/shakespeare-two-segment.yml
     with:
       arm: ${{ inputs.arm }}
@@ -32,6 +34,7 @@ jobs:
   part04:
     name: Segment 4
     needs: part03
+    if: ${{ needs.part03.outputs.finished == 'false' }}
     uses: ./.github/workflows/shakespeare-two-segment.yml
     with:
       arm: ${{ inputs.arm }}
@@ -39,6 +42,7 @@ jobs:
   part05:
     name: Segment 5
     needs: part04
+    if: ${{ needs.part04.outputs.finished == 'false' }}
     uses: ./.github/workflows/shakespeare-two-segment.yml
     with:
       arm: ${{ inputs.arm }}
@@ -46,6 +50,7 @@ jobs:
   part06:
     name: Segment 6
     needs: part05
+    if: ${{ needs.part05.outputs.finished == 'false' }}
     uses: ./.github/workflows/shakespeare-two-segment.yml
     with:
       arm: ${{ inputs.arm }}
@@ -53,6 +58,7 @@ jobs:
   part07:
     name: Segment 7
     needs: part06
+    if: ${{ needs.part06.outputs.finished == 'false' }}
     uses: ./.github/workflows/shakespeare-two-segment.yml
     with:
       arm: ${{ inputs.arm }}
@@ -60,6 +66,7 @@ jobs:
   part08:
     name: Segment 8
     needs: part07
+    if: ${{ needs.part07.outputs.finished == 'false' }}
     uses: ./.github/workflows/shakespeare-two-segment.yml
     with:
       arm: ${{ inputs.arm }}
@@ -67,6 +74,7 @@ jobs:
   part09:
     name: Segment 9
     needs: part08
+    if: ${{ needs.part08.outputs.finished == 'false' }}
     uses: ./.github/workflows/shakespeare-two-segment.yml
     with:
       arm: ${{ inputs.arm }}
@@ -74,6 +82,7 @@ jobs:
   part10:
     name: Segment 10
     needs: part09
+    if: ${{ needs.part09.outputs.finished == 'false' }}
     uses: ./.github/workflows/shakespeare-two-segment.yml
     with:
       arm: ${{ inputs.arm }}
@@ -81,6 +90,7 @@ jobs:
   part11:
     name: Segment 11
     needs: part10
+    if: ${{ needs.part10.outputs.finished == 'false' }}
     uses: ./.github/workflows/shakespeare-two-segment.yml
     with:
       arm: ${{ inputs.arm }}
@@ -88,6 +98,7 @@ jobs:
   part12:
     name: Segment 12
     needs: part11
+    if: ${{ needs.part11.outputs.finished == 'false' }}
     uses: ./.github/workflows/shakespeare-two-segment.yml
     with:
       arm: ${{ inputs.arm }}
@@ -95,6 +106,7 @@ jobs:
   part13:
     name: Segment 13
     needs: part12
+    if: ${{ needs.part12.outputs.finished == 'false' }}
     uses: ./.github/workflows/shakespeare-two-segment.yml
     with:
       arm: ${{ inputs.arm }}
@@ -102,6 +114,7 @@ jobs:
   part14:
     name: Segment 14
     needs: part13
+    if: ${{ needs.part13.outputs.finished == 'false' }}
     uses: ./.github/workflows/shakespeare-two-segment.yml
     with:
       arm: ${{ inputs.arm }}
@@ -109,6 +122,7 @@ jobs:
   part15:
     name: Segment 15
     needs: part14
+    if: ${{ needs.part14.outputs.finished == 'false' }}
     uses: ./.github/workflows/shakespeare-two-segment.yml
     with:
       arm: ${{ inputs.arm }}
@@ -116,6 +130,7 @@ jobs:
   part16:
     name: Segment 16
     needs: part15
+    if: ${{ needs.part15.outputs.finished == 'false' }}
     uses: ./.github/workflows/shakespeare-two-segment.yml
     with:
       arm: ${{ inputs.arm }}
@@ -123,6 +138,7 @@ jobs:
   part17:
     name: Segment 17
     needs: part16
+    if: ${{ needs.part16.outputs.finished == 'false' }}
     uses: ./.github/workflows/shakespeare-two-segment.yml
     with:
       arm: ${{ inputs.arm }}
@@ -130,6 +146,7 @@ jobs:
   part18:
     name: Segment 18
     needs: part17
+    if: ${{ needs.part17.outputs.finished == 'false' }}
     uses: ./.github/workflows/shakespeare-two-segment.yml
     with:
       arm: ${{ inputs.arm }}
@@ -137,6 +154,7 @@ jobs:
   part19:
     name: Segment 19
     needs: part18
+    if: ${{ needs.part18.outputs.finished == 'false' }}
     uses: ./.github/workflows/shakespeare-two-segment.yml
     with:
       arm: ${{ inputs.arm }}
@@ -144,6 +162,7 @@ jobs:
   part20:
     name: Segment 20
     needs: part19
+    if: ${{ needs.part19.outputs.finished == 'false' }}
     uses: ./.github/workflows/shakespeare-two-segment.yml
     with:
       arm: ${{ inputs.arm }}
@@ -151,6 +170,7 @@ jobs:
   part21:
     name: Segment 21
     needs: part20
+    if: ${{ needs.part20.outputs.finished == 'false' }}
     uses: ./.github/workflows/shakespeare-two-segment.yml
     with:
       arm: ${{ inputs.arm }}
@@ -158,6 +178,7 @@ jobs:
   part22:
     name: Segment 22
     needs: part21
+    if: ${{ needs.part21.outputs.finished == 'false' }}
     uses: ./.github/workflows/shakespeare-two-segment.yml
     with:
       arm: ${{ inputs.arm }}
@@ -165,6 +186,7 @@ jobs:
   part23:
     name: Segment 23
     needs: part22
+    if: ${{ needs.part22.outputs.finished == 'false' }}
     uses: ./.github/workflows/shakespeare-two-segment.yml
     with:
       arm: ${{ inputs.arm }}
@@ -172,7 +194,22 @@ jobs:
   part24:
     name: Segment 24
     needs: part23
+    if: ${{ needs.part23.outputs.finished == 'false' }}
     uses: ./.github/workflows/shakespeare-two-segment.yml
     with:
       arm: ${{ inputs.arm }}
       segment: 24
+
+  verify:
+    name: Confirm the one-million-step checkpoint
+    needs: [part01, part02, part03, part04, part05, part06, part07, part08, part09, part10, part11, part12, part13, part14, part15, part16, part17, part18, part19, part20, part21, part22, part23, part24]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Confirm this optimizer published its target
+        env:
+          SEGMENTS: ${{ toJSON(needs) }}
+        run: |
+          jq -e 'any(.[]; .result == "success" and .outputs.finished == "true")
+            and all(.[]; .result == "success" or .result == "skipped")' <<< "$SEGMENTS"
