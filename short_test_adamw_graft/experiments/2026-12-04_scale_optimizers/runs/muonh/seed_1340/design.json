@@ -1,0 +1,125 @@
+{
+  "schema": 1,
+  "seeds": [
+    1340,
+    1341,
+    1342,
+    1343,
+    1344
+  ],
+  "arms": [
+    "muonh"
+  ],
+  "schedule": {
+    "max_steps": 20000,
+    "warmup_steps": 100,
+    "cosine_end": 17000,
+    "floor_fraction": 0.1,
+    "eval_every": 500,
+    "checkpoint_every": 250,
+    "grad_clip": 1.0
+  },
+  "recipes": {
+    "muonh": {
+      "optimizer": "MuonH",
+      "peak_lr": 0.001,
+      "projection_peak_relative_lr": 0.0063,
+      "matched_setting": "Matched AdamH relative rate; preset before the runs.",
+      "matrix_momentum": 0.95,
+      "projected_matrices": [
+        "transformer.h.0.attn.c_attn.weight",
+        "transformer.h.0.attn.c_proj.weight",
+        "transformer.h.0.mlp.c_fc.weight",
+        "transformer.h.0.mlp.c_proj.weight",
+        "transformer.h.1.attn.c_attn.weight",
+        "transformer.h.1.attn.c_proj.weight",
+        "transformer.h.1.mlp.c_fc.weight",
+        "transformer.h.1.mlp.c_proj.weight",
+        "transformer.h.2.attn.c_attn.weight",
+        "transformer.h.2.attn.c_proj.weight",
+        "transformer.h.2.mlp.c_fc.weight",
+        "transformer.h.2.mlp.c_proj.weight",
+        "transformer.h.3.attn.c_attn.weight",
+        "transformer.h.3.attn.c_proj.weight",
+        "transformer.h.3.mlp.c_fc.weight",
+        "transformer.h.3.mlp.c_proj.weight"
+      ],
+      "auxiliary": "Adam",
+      "auxiliary_betas": [
+        0.9,
+        0.99
+      ],
+      "auxiliary_eps": 1e-08,
+      "weight_decay": 0.0,
+      "nesterov": true,
+      "newton_schulz_steps": 5,
+      "direction_precision": "torch.float32",
+      "reference": "https://arxiv.org/abs/2606.16899"
+    }
+  },
+  "architecture": {
+    "n_layer": 4,
+    "n_head": 4,
+    "n_embd": 128,
+    "block_size": 64,
+    "vocab_size": 65,
+    "dropout": 0.0,
+    "bias": false
+  },
+  "batch_size": 12,
+  "split": "contiguous 90/5/5",
+  "input_sha256": "86c4e6aa9db7c042ec79f339dcb96d42b0075e16b8fc2e86bf0ca57e2dc565ed",
+  "device": {
+    "device": "cpu",
+    "system": "Linux",
+    "machine": "x86_64",
+    "python": "3.12.14",
+    "torch": "2.14.1+cpu",
+    "precision": "float32 tensors; backend-dependent kernels",
+    "stochastic_operations": "CPU initialization and minibatches; dropout must remain zero"
+  },
+  "packages": {
+    "torch": "2.14.1+cpu",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "weightwatcher": "0.7.7",
+    "powerlaw": "2.0.0"
+  },
+  "sources": {
+    "short_test_adamw_graft/run.py": "5bd3c60412f06b12017970d85c79101bee04fa04a6e1b59818a266ec9ca999a7",
+    "short_test_adamw_graft/graft.py": "e6c9fcf0e750e0efda8b716410623eff5e3f590751d5a345482e97a4b10c45a3",
+    "short_test_portable/comparison.py": "2245b2f052d8e4a2f81a8b110efa685b36c645189ecedf00d872351296c4ab26",
+    "short_test_portable/runtime.py": "ee9b3ed26fdd719cdafc6080b020dbd04d04f8994e7de77c00eb75b0f996e5bb",
+    "short_test_portable/portable_common.py": "62b87a111c56c663486a5b678c2f6f653de0b239a0a299753ddd63a41615bb9a",
+    "short_test/common.py": "4bfa41f7a098a202744b7982b8586473d5fcfd4b80077095c490a4a7c3809954",
+    "short_test/vendor/model.py": "7c01703240dbec5d554527dc666e35b3df8391d0b117fddc07afcf325a21d11c"
+  },
+  "primary": "Paired test cross-entropy in nats per character after 20000 updates",
+  "secondary": "Test cross-entropy at lowest full validation loss, assessed every 500 updates",
+  "projection_names": [
+    "transformer.h.0.attn.c_attn.weight",
+    "transformer.h.0.attn.c_proj.weight",
+    "transformer.h.0.mlp.c_fc.weight",
+    "transformer.h.0.mlp.c_proj.weight",
+    "transformer.h.1.attn.c_attn.weight",
+    "transformer.h.1.attn.c_proj.weight",
+    "transformer.h.1.mlp.c_fc.weight",
+    "transformer.h.1.mlp.c_proj.weight",
+    "transformer.h.2.attn.c_attn.weight",
+    "transformer.h.2.attn.c_proj.weight",
+    "transformer.h.2.mlp.c_fc.weight",
+    "transformer.h.2.mlp.c_proj.weight",
+    "transformer.h.3.attn.c_attn.weight",
+    "transformer.h.3.attn.c_proj.weight",
+    "transformer.h.3.mlp.c_fc.weight",
+    "transformer.h.3.mlp.c_proj.weight"
+  ],
+  "additional_sources": {
+    "experiment.py": "9b5d48e442d310590cb22f93e7b109f8a0aa1deff1fd33a31d2481ece5b752df",
+    "optimizers.py": "18ffc0d5c1ad22711d2fbdb980cb0998d5f26d7f73d9e445d3c269233730a257",
+    "muon.py": "0b32e9f5ae2fa83f6d4b0cdc34c606c3085db5f0108e39f35f708b4c335be275",
+    "kron.py": "6194e26b096e0c50ac547b71478256699a4621582a4729b83fe729db5163a0d3",
+    "arms.json": "70c1cdfc5988d5b0657fbac4dee5e6490f1c746643d2aa57ffbb2bc139048721"
+  },
+  "evaluation": "Full train, validation and test at initialization and every 500 steps; spectra of 18 unique matrices. Plain k/M weighted arithmetic mean."
+}
