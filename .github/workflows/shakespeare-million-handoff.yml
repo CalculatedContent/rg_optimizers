@@ -1,4 +1,4 @@
-name: Switch the two Shakespeare jobs to their million-step target
+name: Stop the remaining two Tiny Shakespeare trajectories
 on:
   push:
     branches: [shakespeare-two-long-20261204]
@@ -12,55 +12,22 @@ jobs:
       actions: write
       contents: read
     steps:
-      - uses: actions/checkout@v4
-        with:
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            /.github/workflows/shakespeare-two-long.yml
-      - name: Validate rolling Git objects and the pending successor
+      - name: Stop the seed-1340 campaign and confirm it finished
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          repo="repos/$GITHUB_REPOSITORY"
-          ledger=short_test_adamw_graft/experiments/2026-12-04_scale_100k/long_results
-          for arm in kronh muonh; do
-            git fetch --quiet --depth=1 --no-tags --filter=blob:none origin "refs/heads/shakespeare-two-state-$arm-1340"
-            state=$(git rev-parse FETCH_HEAD)
-            git show "$state:progress.json" > "$RUNNER_TEMP/$arm.json"
-            step=$(jq -er --arg arm "$arm" 'select(.arm==$arm and .seed==1340 and .step>=20000) | .step' "$RUNNER_TEMP/$arm.json")
-            expected=$(jq -er '.checkpoint_sha256' "$RUNNER_TEMP/$arm.json")
-            git show "$state:last.pt" > "$RUNNER_TEMP/$arm.pt"
-            echo "$expected  $RUNNER_TEMP/$arm.pt" | sha256sum --check
-            git show "HEAD:$ledger/$arm/seed_1340/receipts/step-$step.json" | cmp - "$RUNNER_TEMP/$arm.json"
-            echo "$arm checkpoint verified at $step"
-          done
-          gh api "$repo/actions/runs/47456062332" > "$RUNNER_TEMP/successor.json"
-          jq -e --arg sha "7850d61dda1629e1f2e632eb7d7c92b84fca5394" '.head_sha==$sha and .path==".github/workflows/shakespeare-two-long.yml" and .status!="completed"' "$RUNNER_TEMP/successor.json"
-      - name: Retire only the two superseded controllers
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          repo="repos/$GITHUB_REPOSITORY"
-          for job in 47454612034 47454741806; do
-            gh api "$repo/actions/runs/$job" > "$RUNNER_TEMP/ref.json"
-            case "$job" in
-              47454612034) sha=a6de5eb34c78be5551b0be87e875573af4aeba3d; path=.github/workflows/shakespeare-two-long-20261204.yml ;;
-              47454741806) sha=b9a531e3a3b351b316cb25ffd82c8ee4004eedeb; path=.github/workflows/shakespeare-two-long.yml ;;
-            esac
-            jq -e --arg sha "$sha" --arg path "$path" --arg branch "$GITHUB_REF_NAME" '.head_sha==$sha and .path==$path and .head_branch==$branch' "$RUNNER_TEMP/ref.json"
-            if [[ $(jq -r .status "$RUNNER_TEMP/ref.json") != completed ]]; then
-              gh api --method POST "$repo/actions/runs/$job/cancel"
-            fi
-          done
+          run="repos/CalculatedContent/rg_optimizers/actions/runs/47456062332"
+          gh api "$run" > "$RUNNER_TEMP/run.json"
+          jq -e '.id == 47456062332 and .head_sha == "7850d61dda1629e1f2e632eb7d7c92b84fca5394" and .head_branch == "shakespeare-two-long-20261204" and .path == ".github/workflows/shakespeare-two-long.yml"' "$RUNNER_TEMP/run.json"
+          if [[ $(jq -r .status "$RUNNER_TEMP/run.json") != completed ]]; then
+            gh api --method POST "$run/cancel"
+          fi
           for attempt in $(seq 1 60); do
-            count=0
-            for job in 47454612034 47454741806; do
-              status=$(gh api "$repo/actions/runs/$job" --jq .status)
-              if [[ "$status" == completed ]]; then count=$((count+1)); fi
-            done
-            if [[ "$count" == 2 ]]; then exit 0; fi
+            if [[ $(gh api "$run" --jq .status) == completed ]]; then
+              gh api "$run" --jq '{status, conclusion, html_url}'
+              exit 0
+            fi
             sleep 5
           done
           exit 1
