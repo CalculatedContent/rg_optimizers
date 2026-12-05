@@ -112,8 +112,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--xla-cpu", action="store_true", help="Also exercise PJRT compilation on a CPU.")
     args = parser.parse_args()
-    check_device(torch.device("cpu"), lambda: None)
     if args.xla_cpu:
+        # PyTorch creates autograd's device queues on the first backward call.
+        # Register and initialize XLA before even the CPU reference backward.
         os.environ["PJRT_DEVICE"] = "CPU"
         import torch_xla
-        check_device(torch_xla.device(), torch_xla.sync)
+        xla_device = torch_xla.device()
+    check_device(torch.device("cpu"), lambda: None)
+    if args.xla_cpu:
+        check_device(xla_device, torch_xla.sync)
