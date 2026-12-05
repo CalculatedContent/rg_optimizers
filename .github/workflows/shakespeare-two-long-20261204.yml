@@ -1,0 +1,110 @@
+name: Shakespeare two long single seeds
+on:
+  push:
+    branches: [shakespeare-two-long-20261204]
+    paths:
+      - '.github/workflows/shakespeare-two-long-20261204.yml'
+      - 'short_test_adamw_graft/experiments/2026-12-04_scale_100k/launch-two.txt'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: shakespeare-two-long-1340
+  cancel-in-progress: false
+env:
+  EXP: short_test_adamw_graft/experiments/2026-12-04_scale_100k
+  BASE: short_test_adamw_graft/experiments/2026-12-04_scale_optimizers
+  SOURCE: short_test_adamw_graft/experiments/2026-11-24_five_seeds
+  OMP_NUM_THREADS: "1"
+  MKL_NUM_THREADS: "1"
+  OPENBLAS_NUM_THREADS: "1"
+  NUMEXPR_NUM_THREADS: "1"
+  SHORT_GPT_DEVICE: cpu
+  MPLBACKEND: Agg
+jobs:
+  train:
+    name: ${{ matrix.arm }} seed 1340 long segment
+    runs-on: ubuntu-24.04
+    timeout-minutes: 345
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [kronh, muonh]
+    env:
+      ARM: ${{ matrix.arm }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/requirements.txt
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/experiment_inputs.zip
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/run_additional_seed.py
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/frozen_source/
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/data/
+            /short_test_adamw_graft/experiments/2026-12-04_scale_optimizers/*.py
+            /short_test_adamw_graft/experiments/2026-12-04_scale_optimizers/arms.json
+            /short_test_adamw_graft/experiments/2026-12-04_scale_100k/*.py
+            /short_test_adamw_graft/experiments/2026-12-04_scale_100k/runs/${{ matrix.arm }}/seed_1340/
+      - name: Restore original and newest available checkpoints
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          status=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/47445266146" --jq .status)
+          test "$status" = completed
+          origin="$BASE/runs/$ARM/seed_1340"
+          mkdir -p "$origin" "$RUNNER_TEMP/old40" "$RUNNER_TEMP/previous"
+          if ! gh run download 47439551590 --repo "$GITHUB_REPOSITORY" --name "scale-$ARM-1340" --dir "$origin"; then
+            git fetch --depth=1 --no-tags --filter=blob:none origin refs/heads/shakespeare-scale-optimizers-20261204
+            for f in design.json checkpoint_hashes.json checkpoints.zip result.json execution.json; do
+              git show "FETCH_HEAD:$origin/$f" > "$origin/$f"
+            done
+          fi
+          for f in design.json checkpoint_hashes.json checkpoints.zip result.json execution.json; do test -s "$origin/$f"; done
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/47445266146/artifacts?per_page=100" > "$RUNNER_TEMP/old.json"
+          if jq -e --arg n "scale-long-$ARM-40000-1340" 'any(.artifacts[]; .name==$n and (.expired|not))' "$RUNNER_TEMP/old.json"; then
+            gh run download 47445266146 --repo "$GITHUB_REPOSITORY" --name "scale-long-$ARM-40000-1340" --dir "$RUNNER_TEMP/old40"
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs?branch=shakespeare-two-long-20261204&per_page=100" > "$RUNNER_TEMP/runs.json"
+          for id in $(jq -r --arg current "$GITHUB_RUN_ID" '.workflow_runs[] | select((.id|tostring)!=$current and (.path|endswith("/shakespeare-two-long-20261204.yml"))) | .id' "$RUNNER_TEMP/runs.json"); do
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts?per_page=100" > "$RUNNER_TEMP/artifacts.json"
+            if jq -e --arg n "two-long-$ARM-1340" 'any(.artifacts[]; .name==$n and (.expired|not))' "$RUNNER_TEMP/artifacts.json"; then
+              gh run download "$id" --repo "$GITHUB_REPOSITORY" --name "two-long-$ARM-1340" --dir "$RUNNER_TEMP/previous"
+              echo "Restored prior segment artifact from $id"
+              break
+            fi
+          done
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.14"
+      - name: Install pinned CPU runtime
+        run: |
+          set -euo pipefail
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
+          python -m pip install -r "$SOURCE/requirements.txt"
+          python -m zipfile -e "$SOURCE/experiment_inputs.zip" "$SOURCE"
+      - name: Train from verified state until the safe job time limit
+        run: |
+          set -euo pipefail
+          mkdir -p "$EXP/runs/$ARM/seed_1340"
+          set +e
+          timeout --signal=INT --kill-after=60s 285m python -u "$EXP/long_one.py" "$ARM" train 2>&1 | tee "$EXP/runs/$ARM/seed_1340/segment.log"
+          rc=${PIPESTATUS[0]}
+          set -e
+          if [[ "$rc" != 0 && "$rc" != 124 ]]; then exit "$rc"; fi
+      - name: Verify durable step, history and spectral measurements
+        if: always()
+        run: python -u "$EXP/long_one.py" "$ARM" summarize
+      - name: Archive recoverable model, optimizer, RNG, raw fits and summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: two-long-${{ matrix.arm }}-1340
+          overwrite: true
+          if-no-files-found: error
+          compression-level: 1
+          path: |
+            ${{ env.EXP }}/runs/${{ matrix.arm }}/seed_1340/*
+            !${{ env.EXP }}/runs/${{ matrix.arm }}/seed_1340/*.tmp
+            !${{ env.EXP }}/runs/${{ matrix.arm }}/seed_1340/*.lock
