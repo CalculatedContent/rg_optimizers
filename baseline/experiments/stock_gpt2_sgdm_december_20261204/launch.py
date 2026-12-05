@@ -90,6 +90,8 @@ def commands(spec):
         common.append("--no-spectral")
     tracking = [spec["python"], "-u", str(HERE / "metrics.py"),
                 "--run-dir", spec["run_dir"], "--watch", "--threads", str(spec["tracking_threads"])]
+    if spec.get("keep_snapshots"):
+        tracking.append("--keep-snapshots")
     return {"training": common, "tracking": None if spec.get("skip_spectral") else tracking}
 
 
@@ -114,7 +116,7 @@ def new_spec(args):
             "config": str(config_path), "config_sha256": config.config_sha256,
             "data_dir": str(Path(args.data_dir).resolve()), "run_dir": str(Path(args.run_dir).resolve()),
             "device": args.device, "resume": args.resume, "mode": config.mode,
-            "skip_spectral": args.skip_spectral, "tracking_threads": args.tracking_threads,
+            "skip_spectral": args.skip_spectral, "keep_snapshots": config.keep_snapshots, "tracking_threads": args.tracking_threads,
             "gcs_uri": validate_gcs_uri(args.gcs_uri), "backup_interval": args.backup_interval,
             "drain_timeout": args.drain_timeout, "min_free_gib": args.min_free_gib,
             "probe_timeout": args.probe_timeout,

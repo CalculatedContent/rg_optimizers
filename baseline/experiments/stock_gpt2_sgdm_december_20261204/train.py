@@ -1,4 +1,4 @@
-"""Stock GPT-2 / FineWeb with plain SGD + momentum and passive layer tracking.
+"""Stock GPT-2 / FineWeb with momentum SGD or AdamW and passive layer tracking.
 
 TPU execution requires a matching local preflight. CPU mode exists for explicit
 synthetic smoke checks, not as a practical route to the full training target.
@@ -84,7 +84,7 @@ def clip_gradients(model, maximum):
 
 
 def train_step(model, optimizer, stream, config, rt, step):
-    """One global mean-token update; clip once before coupled decay/momentum."""
+    """One global mean-token update with one gradient clip before the optimizer."""
     before = stream.state_dict()
     optimizer.zero_grad(set_to_none=False)
     total = torch.zeros((), device=rt.device, dtype=torch.float32)
@@ -106,8 +106,7 @@ def train_step(model, optimizer, stream, config, rt, step):
         raise NumericalDivergence("Nonfinite loss/gradient before optimizer update")
     learning_rate = config.peak_lr * config.schedule_factor(step)
     for group in optimizer.param_groups:
-        # TensorLrSGD multiplies by this tensor instead of converting it through
-        # torch.optim.SGD's scalar alpha argument on every XLA update.
+        # Keep the changing LR on-device for XLA graph reuse.
         group["lr"] = rt.scalar(learning_rate)
     optimizer.step()
     rt.step(wait=True)
@@ -219,8 +218,13 @@ def run(args):
                 "attention": "TPU causal flash attention, explicit head_dim**-0.5 scale" if rt.tpu else "PyTorch causal SDPA",
                 "tpu_convergence_verified": False, "created_unix": time.time(),
                 "comparison_limits": ["Sequential continuous data order differs from shuffled CUDA reference",
-                                      "SGDM search candidates are unverified; no optimum is guaranteed",
+                                      "One recipe and seed do not establish optimality",
                                       "CPU resume parity does not establish bitwise TPU resume parity"]}
+    if config.optimizer == "adamw":
+        manifest.update(optimizer="AdamW", optimizer_equivalence="torch.optim.AdamW",
+                        optimizer_convention="Decoupled weight decay on matrices including tied embeddings",
+                        betas=[config.adamw_beta1, config.adamw_beta2], eps=config.adamw_eps,
+                        numerics="FP32 weights and moments; BF16 TPU autocast" if rt.tpu else "FP32 CPU")
     step, best_nll, latest_validation = 0, None, None
     best_validation, first_target_validation = None, None
     prior_active_seconds = 0.0
@@ -371,12 +375,12 @@ def run(args):
             duration = time.monotonic() - update_began
             elapsed["training_seconds"] += duration
             step += 1
-            if step <= 5 or step % args.log_every == 0 or step == config.max_steps:
+            tokens = step * config.tokens_per_step
+            spectral_due = tokens % config.spectral_interval_tokens == 0 or tokens in config.extra_spectral_tokens
+            if step <= 5 or step % args.log_every == 0 or step == config.max_steps or spectral_due:
                 record(root, {"kind": "train", "step": step, "tokens_seen": step * config.tokens_per_step,
                               "seconds": duration, "tokens_per_second": config.tokens_per_step / duration, **row})
                 status("training")
-            tokens = step * config.tokens_per_step
-            spectral_due = tokens % config.spectral_interval_tokens == 0
             evaluation_due = tokens % config.eval_interval_tokens == 0
             if spectral_due or evaluation_due or step == config.max_steps:
                 validate_and_save(spectral=spectral_due or step == config.max_steps)
