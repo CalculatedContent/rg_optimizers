@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "muonh"
+version = "0.1.0"
+description = "FP32 Muon with fixed Frobenius radii and auxiliary Adam"
+requires-python = ">=3.10"
+dependencies = ["torch"]
+
+[tool.setuptools]
+packages = ["muonh"]

@@ -28,6 +28,10 @@ The map describes implemented behavior. It does **not** identify a repository-wi
 preferred optimizer or claim that any intervention improves generalization.
 Within a folder, the package README and code are authoritative for exact defaults.
 
+## MuonH on Tiny Shakespeare
+
+[MuonH](optimizers/muonh) applies a five-iteration Newton–Schulz Muon update to each of the 16 transformer block projection matrices and rescales each matrix to its initial Frobenius norm. Adam updates the embeddings and LayerNorm parameters. The [Tiny Shakespeare Google TPU experiment](short_test_adamw_graft/experiments/2026-12-05_muonh_tpu/README.md) records perplexity and the confidence-weighted `k/M` average layer exponent every 500 updates.
+
 ## Density exponent and rank-order exponent
 
 For an ideal continuous power-law density tail
