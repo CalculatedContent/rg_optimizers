@@ -1,15 +1,11 @@
 """Single-seed, from-scratch WikiText-103 pilot. No cloud resource allocation."""
 import argparse
-import csv
 import fcntl
 import hashlib
 import json
 import math
 import os
 from pathlib import Path
-import random
-import sys
-import tempfile
 
 import numpy as np
 import torch
@@ -72,6 +68,22 @@ def check_data(root):
     return info
 
 
+def fixed_tpu_loss(model, data, start, count, ctx, micro, rt):
+    # Right-padding the last evaluation batch preserves all targets and XLA shapes.
+    ids = torch.zeros(micro*ctx, dtype=torch.long)
+    targets = torch.full_like(ids, -100)
+    buf = torch.from_numpy(np.array(data[start:start+count+1], dtype=np.int64))
+    ids[:count] = buf[:-1]
+    targets[:count] = buf[1:]
+    with rt.autocast():
+        logits = model(rt.put(ids.view(micro,ctx)), use_cache=False).logits
+        return F.cross_entropy(logits.flatten(0,1),rt.put(targets.view(micro,ctx)).flatten(),reduction="sum")
+
+
+def run_folder(args):
+    return args.work / "runs" / (f"{args.arm}-b{args.batch}" if getattr(args,"batch",None) else args.arm)
+
+
 def loss_sum(model, data, start, count, ctx, device):
     buf = torch.from_numpy(np.array(data[start:start+count+1],dtype=np.int64)).to(device)
     logits = model(buf[:-1].reshape(-1,ctx),use_cache=False).logits
@@ -79,12 +91,16 @@ def loss_sum(model, data, start, count, ctx, device):
 
 
 @torch.no_grad()
-def eval_ppl(model, data, ctx, micro, device):
+def eval_ppl(model, data, ctx, micro, device, rt=None):
     model.eval()
     total = used = 0
     for start in range(0,len(data)-1,micro*ctx):
         count = min(micro*ctx,len(data)-1-start)
         if count == 0:
+            continue
+        if rt:
+            total += fixed_tpu_loss(model,data,start,count,ctx,micro,rt).item()
+            used += count
             continue
         whole = count//ctx*ctx
         if whole:
@@ -96,32 +112,55 @@ def eval_ppl(model, data, ctx, micro, device):
     return math.exp(total/used)
 
 
+def save_metrics(root, scores):
+    path = root / f"metrics-{scores['step']:08d}.json"
+    temp = path.with_suffix(".tmp")
+    temp.write_text(json.dumps(scores, allow_nan=False) + "\n")
+    temp.replace(path)
+
+
 def train(args, config, arrays, identity, recipe):
     device, arm = args.device, args.arm
     micro, ctx, batch = args.microbatch, recipe["context"], recipe["batch"]
     if micro < 1 or batch % micro:
         raise ValueError("microbatch must be a positive divisor of global batch")
+    rt = None
+    if device == "tpu":
+        if micro % 8: raise ValueError("TPU microbatch must divide over eight chips")
+        from tpu_backend import setup
+        rt = setup(args.work)
+        device = rt.device
     per_step = batch*ctx
-    epoch = (len(arrays["train"])-1)//per_step
+    # Sweep arms consume identical training prefixes and sample identical token positions.
+    quantum = 256*ctx if getattr(args,"batch",None) else per_step
+    groups = (len(arrays["train"])-1)//quantum
+    epoch = groups*(quantum//per_step)
     if epoch == 0:
         raise ValueError("Corpus smaller than one global update")
     total = epoch*recipe["epochs"]
-    sample = {e*epoch + (q*epoch)//4 for e in range(recipe["epochs"]) for q in range(4)} | {total}
+    sample = {e*epoch + (q*groups//4)*(quantum//per_step) for e in range(recipe["epochs"]) for q in range(4)} | {total}
     torch.manual_seed(recipe["seed"])
     model = GPTNeoXForCausalLM(config).to(device)
+    if rt:
+        for tensor in (*model.parameters(), *model.buffers()):
+            rt.replicate(tensor)
     lr = recipe["peak_lr"][arm]
     if arm == "adamw":
         groups = [{"params": [p for p in model.parameters() if p.ndim>=2], "weight_decay": .1},
                   {"params": [p for p in model.parameters() if p.ndim<2], "weight_decay": 0.}]
-        opt = torch.optim.AdamW(groups,lr=lr,betas=(.9,.95))
+        opt = torch.optim.AdamW(groups,lr=lr,betas=(.9,.95),capturable=bool(rt),foreach=False)
     else:
-        opt = torch.optim.SGD(model.parameters(),lr=lr,momentum=.9)
-    root = args.work / "runs" / arm
+        if rt:
+            from optim import TensorLrSGD
+            opt = TensorLrSGD(model.parameters(),lr=lr,momentum=.9)
+        else:
+            opt = torch.optim.SGD(model.parameters(),lr=lr,momentum=.9)
+    root = run_folder(args)
     root.mkdir(parents=True,exist_ok=True)
     with (root/"train.lock").open("a") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         manifest = {"arm": arm, "recipe": recipe,"data":identity, "model":config.to_dict(),
-                    "microbatch":micro,"device":device, "updates_per_epoch":epoch}
+                    "microbatch":micro,"device":args.device, "updates_per_epoch":epoch}
         manifest = json.loads(json.dumps(manifest,default=str))
         file = root/"protocol.json"
         if file.exists() and json.loads(file.read_text()) != manifest:
@@ -135,77 +174,53 @@ def train(args, config, arrays, identity, recipe):
             model.load_state_dict(ck["model"])
             opt.load_state_dict(ck["optimizer"])
             start = ck["metrics"]["step"]
+            save_metrics(root, ck["metrics"])
             del ck
         for step in range(start,total+1):
             if step in sample and (step != start or not saved):
-                scores = {split+"_ppl":eval_ppl(model,arrays[split],ctx,micro,device) for split in ("validation","test")}
+                scores = {split+"_ppl":eval_ppl(model,arrays[split],ctx,micro,device,rt) for split in ("validation","test")}
                 scores.update(step=step,tokens_seen=step*per_step,
                               train_minibatch_ppl=math.exp(last_nll) if step else None)
                 target = root/f"step-{step:08d}.pt"
                 temp = target.with_suffix(".tmp")
-                torch.save({"metrics":scores,"model":model.state_dict(),"optimizer":opt.state_dict()},temp)
+                payload = {"metrics":scores,"model":model.state_dict(),"optimizer":opt.state_dict()}
+                if rt:
+                    from checkpoint import to_cpu
+                    payload = to_cpu(payload)
+                torch.save(payload,temp)
+                del payload
                 temp.replace(target)
+                save_metrics(root, scores)
                 print(json.dumps(scores),flush=True)
             if step == total:
                 break
             warm = max(1, round(total*recipe["warmup_fraction"]))
             factor = (step+1)/warm if step<warm else (1+math.cos(math.pi*(step-warm)/max(1,total-warm)))/2
             for g in opt.param_groups:
-                g["lr"] = lr*factor
+                g["lr"] = rt.scalar(lr*factor) if rt else lr*factor
             opt.zero_grad(set_to_none=True)
             total_loss = torch.zeros((),device=device)
             for offset in range(0,per_step,micro*ctx):
-                loss = loss_sum(model,arrays["train"],(step%epoch)*per_step+offset,micro*ctx,ctx,device)/per_step
+                pos = (step%epoch)*per_step+offset
+                loss = (fixed_tpu_loss(model,arrays["train"],pos,micro*ctx,ctx,micro,rt) if rt
+                        else loss_sum(model,arrays["train"],pos,micro*ctx,ctx,device))/per_step
                 loss.backward()
                 total_loss += loss.detach()
-            torch.nn.utils.clip_grad_norm_(model.parameters(),recipe["clip"],error_if_nonfinite=True)
+                if rt: rt.step()
+            if rt:
+                grads = [p.grad for p in model.parameters() if p.grad is not None]
+                for grad in grads: rt.replicate(grad)
+                norm = sum(g.float().square().sum() for g in grads).sqrt()
+                scale = torch.clamp(recipe["clip"]/(norm + 1e-6),max=1.)
+                for grad in grads: grad.mul_(scale)
+                if not math.isfinite(norm.item()): raise ValueError("Nonfinite TPU gradient")
+            else:
+                torch.nn.utils.clip_grad_norm_(model.parameters(),recipe["clip"],error_if_nonfinite=True)
             opt.step()
+            if rt: rt.step(wait=True)
             last_nll = total_loss.item()
-
-
-def analyze(root):
-    sys.path.insert(0,str(Path(__file__).resolve().parent.parent / "stock_gpt2_sgdm_december_20261204"))
-    from metrics import WW_COMMON_OPTIONS, _frame_rows, _normalize_fit, _weightwatcher_analyzer
-    summary, layers = [], []
-    for p in sorted(root.glob("step-*.pt")):
-        ck = torch.load(p,map_location="cpu",weights_only=True)
-        state, scores = ck["model"], ck["metrics"]
-        matrices = {}
-        i = 0
-        while f"gpt_neox.layers.{i}.attention.query_key_value.weight" in state:
-            prefix=f"gpt_neox.layers.{i}."
-            w=state[prefix+"attention.query_key_value.weight"]
-            heads=json.loads((root/"protocol.json").read_text())["model"]["num_attention_heads"]
-            # NeoX packs Q, K, V inside each head.
-            for role, part in zip(("Q","K","V"),w.reshape(heads,3,-1,w.shape[1]).unbind(1)):
-                matrices[f"L{i}_{role}"]=part.reshape(-1,w.shape[1])
-            for role,key in (("O","attention.dense"),("MLP_IN","mlp.dense_h_to_4h"),("MLP_OUT","mlp.dense_4h_to_h")):
-                matrices[f"L{i}_{role}"]=state[prefix+key+".weight"]
-            i+=1
-        if not matrices:
-            raise ValueError("No NeoX block matrices")
-        random.seed(SEED); np.random.seed(SEED); torch.manual_seed(SEED)
-        frame=_weightwatcher_analyzer(matrices,**WW_COMMON_OPTIONS,fix_fingers="clip_xmax")
-        found,extra=_frame_rows(frame,list(matrices))
-        if extra: raise ValueError("Unexpected WeightWatcher rows")
-        weights,products=[],[]
-        for key,w in matrices.items():
-            fit=_normalize_fit(found.get(key),"clip_xmax")
-            a,d,k,m=fit["alpha"],fit["D"],fit["n_tail"],min(w.shape)
-            weight=None
-            if fit["status"]=="success" and 0<k<=m:
-                weight=(k/m)/(d+.02)
-                weights.append(weight); products.append(weight*a)
-            layers.append(dict(step=scores["step"],matrix=key,alpha_fixed=a,KS_D=d,k=k,M=m,weight=weight,
-                               status=fit["status"],reason=fit["reason"]))
-        summary.append(dict(**scores,fixed_alpha_conf_k_over_M=math.fsum(products)/math.fsum(weights) if weights else None,
-                            valid=len(weights),expected=len(matrices)))
-    if not summary: raise ValueError("No checkpoints to analyze")
-    for name,rows in (("layers",layers),("trajectory",summary)):
-        with tempfile.NamedTemporaryFile("w",dir=root,delete=False,newline="") as f:
-            writer=csv.DictWriter(f,fieldnames=list(rows[0]))
-            writer.writeheader();writer.writerows(rows)
-        os.replace(f.name,root/(name+".csv"))
+            if rt and (step < 2 or (step+1)%25 == 0):
+                print(f"{arm} batch {batch} step {step+1}/{total} train_nll {last_nll:.5f}",flush=True)
 
 
 if __name__=="__main__":
@@ -214,7 +229,8 @@ if __name__=="__main__":
     parser.add_argument("--arm",choices=("adamw","sgdm"),default="adamw")
     parser.add_argument("--work",type=Path,required=True)
     parser.add_argument("--microbatch",type=int,default=2)
-    parser.add_argument("--device",choices=("cpu","cuda"),default="cpu")
+    parser.add_argument("--batch",type=int,choices=(64,128,256))
+    parser.add_argument("--device",choices=("cpu","cuda","tpu"),default="cpu")
     args=parser.parse_args()
     data=args.work/"data"
     if args.action=="prepare":
@@ -223,8 +239,12 @@ if __name__=="__main__":
             fcntl.flock(lock,fcntl.LOCK_EX)
             prepare(data)
     elif args.action=="analyze":
-        analyze(args.work/"runs"/args.arm)
+        from spectra import analyze
+        analyze(run_folder(args))
     else:
         identity=check_data(data)
         arrays={s:np.memmap(data/(s+".bin"),dtype="<u2",mode="r") for s in identity["tokens"]}
-        train(args,GPTNeoXConfig.from_pretrained(data),arrays,identity,RECIPE)
+        config = GPTNeoXConfig.from_pretrained(data)
+        if args.device == "tpu":
+            config._attn_implementation = "sdpa"
+        train(args,config,arrays,identity,{**RECIPE,"batch":args.batch or RECIPE["batch"]})
