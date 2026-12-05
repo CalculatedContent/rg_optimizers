@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "arm": "kronh",
+  "seed": 1340,
+  "imported_at_step": 24500,
+  "source_checkpoint_sha256": "525684f0ec07b24f7d960e9c3df4490be5eb238b0b1191bd83cd3a40a50f6a9a",
+  "source_provenance": {
+    "arm": "kronh",
+    "seed": 1340,
+    "parent_design_sha256": "fc21a0e5b7a5fc8a0106d8cadc1b685a2ed72a3dea7098ec2833da18f6baa044",
+    "parent_checkpoint_sha256": "83b13ac7d8ab7435e68c7e260f349bccb5ca837433ff47f3784214f8ea327b51",
+    "parent_result_sha256": "07f8e70469949d3872a39bf1d8ae5cf8220125c38b9a862928bdcdef5da912d4",
+    "initial_weights_sha256": "8c257d746cc876c5d3153bf630f1d1e1a303c8582a06937442525e9a2fd81128",
+    "initial_projection_norms": {
+      "transformer.h.0.attn.c_attn.weight": 4.428427219390869,
+      "transformer.h.0.attn.c_proj.weight": 0.9050272107124329,
+      "transformer.h.0.mlp.c_fc.weight": 5.105700492858887,
+      "transformer.h.0.mlp.c_proj.weight": 1.810807704925537,
+      "transformer.h.1.attn.c_attn.weight": 4.432466983795166,
+      "transformer.h.1.attn.c_proj.weight": 0.9003240466117859,
+      "transformer.h.1.mlp.c_fc.weight": 5.125547409057617,
+      "transformer.h.1.mlp.c_proj.weight": 1.8067636489868164,
+      "transformer.h.2.attn.c_attn.weight": 4.456545829772949,
+      "transformer.h.2.attn.c_proj.weight": 0.8997328281402588,
+      "transformer.h.2.mlp.c_fc.weight": 5.135546684265137,
+      "transformer.h.2.mlp.c_proj.weight": 1.8093851804733276,
+      "transformer.h.3.attn.c_attn.weight": 4.433680534362793,
+      "transformer.h.3.attn.c_proj.weight": 0.903954803943634,
+      "transformer.h.3.mlp.c_fc.weight": 5.1315813064575195,
+      "transformer.h.3.mlp.c_proj.weight": 1.8115750551223755
+    },
+    "parent_sources": {
+      "experiment.py": "9b5d48e442d310590cb22f93e7b109f8a0aa1deff1fd33a31d2481ece5b752df",
+      "optimizers.py": "18ffc0d5c1ad22711d2fbdb980cb0998d5f26d7f73d9e445d3c269233730a257",
+      "muon.py": "0b32e9f5ae2fa83f6d4b0cdc34c606c3085db5f0108e39f35f708b4c335be275",
+      "kron.py": "6194e26b096e0c50ac547b71478256699a4621582a4729b83fe729db5163a0d3",
+      "arms.json": "70c1cdfc5988d5b0657fbac4dee5e6490f1c746643d2aa57ffbb2bc139048721"
+    },
+    "continuation_source_sha256": "54a097b21106abc40c6e95e9fa16f7563925e0d8c2fe187aa9203f912c5eac18",
+    "schedule": {
+      "max_steps": 100000,
+      "warmup_steps": 100,
+      "cosine_end": 17000,
+      "floor_fraction": 0.1,
+      "eval_every": 500,
+      "checkpoint_every": 250,
+      "grad_clip": 1.0
+    },
+    "continued_from_step": 20000,
+    "parent_github": {
+      "GITHUB_RUN_ID": "47439551590",
+      "GITHUB_SHA": "350934cdc9d9f100db708e32015f295b73965be2",
+      "RUNNER_OS": "Linux",
+      "ImageVersion": "20261129.29.1"
+    }
+  },
+  "runner_sha256": "3ea27f3b3935edc1cc3a9f3bdf2ebe08910fab0fa4dd3e6ec502d594e54739f9"
+}
