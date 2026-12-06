@@ -145,6 +145,8 @@ def train(args, config, arrays, identity, recipe):
     if recipe.get("eval_every"):
         sample = set(range(0,total+1,recipe["eval_every"])) | {total}
     sample.add(endpoint)
+    if recipe.get("full_train_eval"):
+        sample.update(range(0,total+1,epoch))
     torch.manual_seed(recipe["seed"])
     model = GPTNeoXForCausalLM(config)
     digest = hashlib.sha256()
@@ -197,6 +199,10 @@ def train(args, config, arrays, identity, recipe):
         for step in range(start,endpoint+1):
             if step in sample and (step != start or not saved):
                 scores = {split+"_ppl":eval_ppl(model,arrays[split],ctx,micro,device,rt) for split in (("validation","test") if recipe.get("evaluate_test",True) else ("validation",))}
+                if recipe.get("full_train_eval") and (step % epoch == 0 or step == total):
+                    print(f"FULL TRAIN EVAL step {step}",flush=True)
+                    scores["train_full_ppl"] = eval_ppl(model,arrays["train"],ctx,micro,device,rt)
+                    scores["train_eval_tokens"] = len(arrays["train"])-1
                 scores.update(step=step,tokens_seen=step*per_step,
                               train_minibatch_ppl=math.exp(last_nll) if step else None,
                               gradient_norm=last_norm if step else None,
@@ -279,6 +285,7 @@ if __name__=="__main__":
     parser.add_argument("--min-lr-ratio",type=float,default=0.)
     parser.add_argument("--schedule",choices=("cosine","constant"),default="cosine")
     parser.add_argument("--validation-only",action="store_true")
+    parser.add_argument("--full-train-eval",action="store_true",help="Evaluate all training targets at epoch boundaries and final step")
     parser.add_argument("--device",choices=("cpu","cuda","tpu"),default="cpu")
     args=parser.parse_args()
     data=args.work/"data"
@@ -305,4 +312,5 @@ if __name__=="__main__":
             "peak_lr":{**RECIPE["peak_lr"],**({args.arm:args.peak_lr} if args.peak_lr is not None else {})},
             "momentum":args.momentum,"clip":args.clip,"schedule_steps":args.schedule_steps,"stop_step":args.stop_step,
             "eval_every":args.eval_every,"warmup_steps":args.warmup_steps,"min_lr_ratio":args.min_lr_ratio,
-            "schedule":args.schedule,"evaluate_test":not args.validation_only})
+            "schedule":args.schedule,"evaluate_test":not args.validation_only,
+            **({"full_train_eval":True} if args.full_train_eval else {})})
