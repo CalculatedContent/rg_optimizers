@@ -22,6 +22,7 @@ def analyze(root, *, native_tpu=False):
         if getattr(RMT_Util._tpu_device, "type", None) != "tpu":
             raise RuntimeError("Native WeightWatcher TPU is unavailable")
     options = dict(WW_COMMON_OPTIONS)
+    options["mp_fit"] = False
     if native_tpu:
         options["svd_method"] = "fast"
     summary, layers = [], []
