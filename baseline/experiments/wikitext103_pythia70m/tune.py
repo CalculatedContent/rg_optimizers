@@ -30,6 +30,10 @@ def main():
 def atomic_json(path,value):
     tmp=path.with_suffix(".tmp"); tmp.write_text(json.dumps(value,indent=2)); tmp.replace(path)
 
+def analyze_activations(root):
+    with (root/"activations.log").open("a") as log:
+        subprocess.run([sys.executable,"-u",str(HERE/"offline_activations.py"),str(root)],stdout=log,stderr=subprocess.STDOUT,check=True)
+
 def prune(root):
     paths=sorted(root.glob("step-*.pt"))
     if not paths: return
@@ -37,7 +41,7 @@ def prune(root):
     best=min(records,key=lambda r:r["validation_ppl"])["step"] if records else None
     keep={paths[-1].name,f"step-{best:08d}.pt" if best is not None else ""}
     for path in paths:
-        if path.name not in keep and (root/"spectral_records"/(path.stem+".json")).is_file(): path.unlink()
+        if path.name not in keep and (root/"spectral_records"/(path.stem+".json")).is_file() and (root/"activation_records"/(path.stem+".json")).is_file(): path.unlink()
 
 def run(a):
     if shutil.disk_usage(a.work).free < 30*1024**3:
@@ -113,7 +117,8 @@ def run(a):
                 ret=subprocess.run(chunk_cmd,stdout=log,stderr=subprocess.STDOUT)
             if ret.returncode: break
             with (root/"spectra.log").open("a") as log:
-                subprocess.run([a.ww_python,"-u",str(HERE/"tuned_spectra.py"),str(root),"--native-tpu"],stdout=log,stderr=subprocess.STDOUT,check=True)
+                subprocess.run([a.ww_python,"-u",str(HERE/"tuned_spectra.py"),str(root)],stdout=log,stderr=subprocess.STDOUT,check=True)
+            analyze_activations(root)
             prune(root)
             start=chunk_end
             latest=sorted(root.glob("step-*.pt"))
@@ -127,7 +132,8 @@ def run(a):
             print("DIVERGED",name,flush=True)
             continue
         with (root/"spectra.log").open("a") as log:
-            subprocess.run([a.ww_python,"-u",str(HERE/"tuned_spectra.py"),str(root),"--native-tpu"],stdout=log,stderr=subprocess.STDOUT,check=True)
+            subprocess.run([a.ww_python,"-u",str(HERE/"tuned_spectra.py"),str(root)],stdout=log,stderr=subprocess.STDOUT,check=True)
+        analyze_activations(root)
         with (root/"trajectory.csv").open() as f:
             rows=list(csv.DictReader(f))
         if any(int(r["valid"])==0 or int(r["expected"])!=36 for r in rows):
