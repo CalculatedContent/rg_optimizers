@@ -49,7 +49,7 @@ class Diagnostics:
         self.params=dict(model.named_parameters())
         self.capture=False;self.activations={};self.handles=[]
         for name,module in model.named_modules():
-            if name.startswith("gpt_neox.layers.") and (len(name.split("."))==3 or name.endswith((".attention",".mlp",".input_layernorm",".post_attention_layernorm",".dense_h_to_4h",".dense_4h_to_h"))):
+            if rt is None and name.startswith("gpt_neox.layers.") and (len(name.split("."))==3 or name.endswith((".attention",".mlp",".input_layernorm",".post_attention_layernorm",".dense_h_to_4h",".dense_4h_to_h"))):
                 self.handles.append(module.register_forward_hook(self.hook(name)))
     def hook(self,name):
         def record(module,inputs,output):
@@ -59,15 +59,15 @@ class Diagnostics:
                 self.activations[name]=(stats(x),sampled_quantiles(x))
         return record
     def before(self,step):
-        self.capture=step%250==0
+        self.capture=self.rt is None and step%250==0
         self.activations={}
     def stop_capture(self):
         self.capture=False
     def gradients(self,step):
-        if step%100 and step%250: return None
+        if step%100: return None
         return {n:stats(p.grad) for n,p in self.params.items() if p.grad is not None}
     def pre_update(self,step):
-        if step%100 and step%250: return None
+        if step%100: return None
         return {n:p.detach().clone() for n,p in self.params.items()}
     def after(self,step,old,grads,lr):
         if old is None: return
