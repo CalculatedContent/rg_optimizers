@@ -5,6 +5,7 @@ import hashlib
 import json
 import math
 import time
+from diagnostics import Diagnostics
 import os
 from pathlib import Path
 
@@ -171,7 +172,7 @@ def train(args, config, arrays, identity, recipe):
     with (root/"train.lock").open("a") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         manifest = {"arm": arm, "recipe": {k:v for k,v in recipe.items() if k != "stop_step"},"data":identity, "model":config.to_dict(),
-                    "microbatch":micro,"device":args.device, "updates_per_epoch":epoch,"initial_weights_sha256":initial_hash}
+                    "microbatch":micro,"device":args.device, "updates_per_epoch":epoch,"initial_weights_sha256":initial_hash,"diagnostics_version":1}
         manifest = json.loads(json.dumps(manifest,default=str))
         file = root/"protocol.json"
         if file.exists() and json.loads(file.read_text()) != manifest:
@@ -189,6 +190,7 @@ def train(args, config, arrays, identity, recipe):
             save_metrics(root, ck["metrics"])
             del ck
         if start > endpoint: raise ValueError("Already beyond requested endpoint")
+        diag = Diagnostics(root,model,opt,rt)
         began = time.monotonic()
         clip_count = 0
         interval_updates = 0
@@ -214,6 +216,8 @@ def train(args, config, arrays, identity, recipe):
                 print(json.dumps(scores),flush=True)
             if step == endpoint:
                 break
+            step_began = time.monotonic()
+            diag.before(step+1)
             warm = recipe.get("warmup_steps") or max(1, round(total*recipe["warmup_fraction"]))
             factor = (step+1)/warm if step<warm else (1+math.cos(math.pi*(step-warm)/max(1,total-warm)))/2
             if step >= warm:
@@ -227,24 +231,30 @@ def train(args, config, arrays, identity, recipe):
                 pos = (step%epoch)*per_step+offset
                 loss = (fixed_tpu_loss(model,arrays["train"],pos,micro*ctx,ctx,micro,rt) if rt
                         else loss_sum(model,arrays["train"],pos,micro*ctx,ctx,device))/per_step
+                diag.stop_capture()
                 loss.backward()
                 total_loss += loss.detach()
                 if rt: rt.step()
             if rt:
                 grads = [p.grad for p in model.parameters() if p.grad is not None]
                 for grad in grads: rt.replicate(grad)
+                gradient_stats = diag.gradients(step+1)
                 norm = sum(g.float().square().sum() for g in grads).sqrt()
                 scale = torch.clamp(recipe["clip"]/(norm + 1e-6),max=1.)
                 for grad in grads: grad.mul_(scale)
                 last_norm = norm.item()
                 if not math.isfinite(last_norm): raise ValueError("Nonfinite TPU gradient")
             else:
+                gradient_stats = diag.gradients(step+1)
                 last_norm = torch.nn.utils.clip_grad_norm_(model.parameters(),recipe["clip"],error_if_nonfinite=True).item()
             clip_count += int(last_norm > recipe["clip"])
             interval_updates += 1
+            old_weights = diag.pre_update(step+1)
             opt.step()
             if rt: rt.step(wait=True)
             last_nll = total_loss.item()
+            diag.global_step(step+1,last_nll,lr*factor,last_norm,recipe["clip"],time.monotonic()-step_began)
+            diag.after(step+1,old_weights,gradient_stats,lr*factor)
             if not math.isfinite(last_nll) or last_nll > 30: raise FloatingPointError("Divergent training loss")
             if rt and (step < 2 or (step+1)%25 == 0):
                 print(f"{arm} batch {batch} step {step+1}/{total} train_nll {last_nll:.5f}",flush=True)
