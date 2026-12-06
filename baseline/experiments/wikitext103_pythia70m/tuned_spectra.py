@@ -52,19 +52,40 @@ def analyze(root, *, native_tpu=False):
         found,extra=_frame_rows(frame,list(matrices))
         if extra: raise ValueError("Unexpected WeightWatcher rows")
         weights,products=[],[]
+        exact_spectra={}
         layers = []
         for key,w in matrices.items():
             fit=_normalize_fit(found.get(key),"clip_xmax")
             a,d,k,m=fit["alpha"],fit["D"],fit["n_tail"],min(w.shape)
+            # Independent host-side exact spectrum, in addition to native WW fits.
+            eigenvalues = torch.linalg.svdvals(w.detach().cpu().double()).square().numpy()
+            trace = float(eigenvalues.sum())
+            prob = eigenvalues / trace if trace > 0 else np.zeros_like(eigenvalues)
+            positive = prob[prob > 0]
+            spectral = dict(frobenius_norm=math.sqrt(trace),
+                spectral_norm=math.sqrt(float(eigenvalues[0])),
+                top1_energy=float(prob[0]),top10pct_energy=float(prob[:math.ceil(m/10)].sum()),
+                participation_rank=float(1/np.sum(prob**2)) if trace>0 else None,
+                entropy_rank=float(np.exp(-np.sum(positive*np.log(positive)))) if trace>0 else None,
+                stable_rank=float(trace/eigenvalues[0]) if eigenvalues[0]>0 else None,
+                mean_log_trace_normalized_eigenvalue=float(np.log(prob*m).mean()) if np.all(prob>0) else None,
+                zero_eigenvalues=int(np.count_nonzero(eigenvalues==0)))
             weight=None
             if fit["status"]=="success" and 0<k<=m:
                 weight=(k/m)/(d+.02)
                 weights.append(weight); products.append(weight*a)
             layers.append(dict(step=scores["step"],matrix=key,alpha_fixed=a,KS_D=d,k=k,M=m,weight=weight,
-                               status=fit["status"],reason=fit["reason"], native=fit))
+                               status=fit["status"],reason=fit["reason"], native=fit, **spectral))
+            exact_spectra[key]=dict(shape=list(w.shape),eigenvalues=eigenvalues.tolist())
         from metrics import json_safe, write_json
         row=dict(**scores,fixed_alpha_conf_k_over_M=math.fsum(products)/math.fsum(weights) if weights else None, valid=len(weights),expected=len(matrices))
-        write_json(record, json_safe(dict(summary=row,layers=layers,raw=frame.to_dict(orient="records"))))
+        good=[x for x in layers if x["weight"] is not None]
+        if good:
+            ws=[math.sqrt(x["k"]/x["M"])/(x["KS_D"]+.02) for x in good]
+            row["alpha_sqrt_kM_conf"]=math.fsum(w*x["alpha_fixed"] for w,x in zip(ws,good))/math.fsum(ws)
+            row["fraction_alpha_lt2"]=sum(x["alpha_fixed"]<2 for x in good)/len(good)
+            row["fraction_alpha_gt6"]=sum(x["alpha_fixed"]>6 for x in good)/len(good)
+        write_json(record, json_safe(dict(summary=row,layers=layers,raw=frame.to_dict(orient="records"),exact_spectra=exact_spectra)))
     summary, layers = [], []
     for record in sorted(records.glob("step-*.json")):
         item=json.loads(record.read_text()); summary.append(item["summary"]); layers.extend(item["layers"])
