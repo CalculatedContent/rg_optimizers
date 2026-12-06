@@ -145,7 +145,13 @@ def train(args, config, arrays, identity, recipe):
         sample = set(range(0,total+1,recipe["eval_every"])) | {total}
     sample.add(endpoint)
     torch.manual_seed(recipe["seed"])
-    model = GPTNeoXForCausalLM(config).to(device)
+    model = GPTNeoXForCausalLM(config)
+    digest = hashlib.sha256()
+    for name, tensor in sorted(model.state_dict().items()):
+        digest.update(name.encode()); digest.update(tensor.detach().contiguous().numpy().tobytes())
+    initial_hash = digest.hexdigest()
+    if config.attention_dropout or config.hidden_dropout: raise ValueError("Resume requires deterministic zero-dropout protocol")
+    model = model.to(device)
     if rt:
         for tensor in (*model.parameters(), *model.buffers()):
             rt.replicate(tensor)
@@ -165,7 +171,7 @@ def train(args, config, arrays, identity, recipe):
     with (root/"train.lock").open("a") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         manifest = {"arm": arm, "recipe": {k:v for k,v in recipe.items() if k != "stop_step"},"data":identity, "model":config.to_dict(),
-                    "microbatch":micro,"device":args.device, "updates_per_epoch":epoch}
+                    "microbatch":micro,"device":args.device, "updates_per_epoch":epoch,"initial_weights_sha256":initial_hash}
         manifest = json.loads(json.dumps(manifest,default=str))
         file = root/"protocol.json"
         if file.exists() and json.loads(file.read_text()) != manifest:
@@ -179,6 +185,7 @@ def train(args, config, arrays, identity, recipe):
             model.load_state_dict(ck["model"])
             opt.load_state_dict(ck["optimizer"])
             start = ck["metrics"]["step"]
+            torch.set_rng_state(ck["cpu_rng"])
             save_metrics(root, ck["metrics"])
             del ck
         if start > endpoint: raise ValueError("Already beyond requested endpoint")
@@ -196,7 +203,7 @@ def train(args, config, arrays, identity, recipe):
                 clip_count = interval_updates = 0
                 target = root/f"step-{step:08d}.pt"
                 temp = target.with_suffix(".tmp")
-                payload = {"metrics":scores,"model":model.state_dict(),"optimizer":opt.state_dict()}
+                payload = {"metrics":scores,"model":model.state_dict(),"optimizer":opt.state_dict(),"cpu_rng":torch.get_rng_state()}
                 if rt:
                     from checkpoint import to_cpu
                     payload = to_cpu(payload)
@@ -238,7 +245,7 @@ def train(args, config, arrays, identity, recipe):
             opt.step()
             if rt: rt.step(wait=True)
             last_nll = total_loss.item()
-            if not math.isfinite(last_nll): raise FloatingPointError("Nonfinite training loss")
+            if not math.isfinite(last_nll) or last_nll > 30: raise FloatingPointError("Divergent training loss")
             if rt and (step < 2 or (step+1)%25 == 0):
                 print(f"{arm} batch {batch} step {step+1}/{total} train_nll {last_nll:.5f}",flush=True)
 
@@ -250,7 +257,7 @@ if __name__=="__main__":
     parser.add_argument("--work",type=Path,required=True)
     parser.add_argument("--microbatch",type=int,default=2)
     parser.add_argument("--batch",type=int,choices=(32,64,128,256))
-    parser.add_argument("--run-id")
+    parser.add_argument("--run-id",required=True)
     parser.add_argument("--peak-lr",type=float)
     parser.add_argument("--momentum",type=float,default=.9)
     parser.add_argument("--clip",type=float,default=1.)
