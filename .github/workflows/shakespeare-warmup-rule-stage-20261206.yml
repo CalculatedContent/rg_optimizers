@@ -1,0 +1,166 @@
+name: Shakespeare warmup rule search stage
+on:
+  workflow_call:
+    inputs:
+      endpoint:
+        type: number
+        required: true
+      previous:
+        type: number
+        required: true
+permissions:
+  contents: write
+  actions: read
+env:
+  SOURCE: short_test_adamw_graft/experiments/2026-11-24_five_seeds
+  EXP: short_test_adamw_graft/experiments/2026-12-06_warmup_rule_search
+  OMP_NUM_THREADS: "1"
+  MKL_NUM_THREADS: "1"
+  OPENBLAS_NUM_THREADS: "1"
+  SHORT_GPT_DEVICE: cpu
+  MPLBACKEND: Agg
+jobs:
+  train:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        arm: [adamw, sgdm]
+        seed: [1340, 1341, 1342, 1343, 1344]
+        warmup: [100, 200, 500, 1000, 2000]
+    env:
+      ARM: ${{ matrix.arm }}
+      SEED: ${{ matrix.seed }}
+      WARM: ${{ matrix.warmup }}
+      END: ${{ inputs.endpoint }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/requirements.txt
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/experiment_inputs.zip
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/run_additional_seed.py
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/frozen_source/
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/data/
+            /short_test_adamw_graft/experiments/2026-12-06_warmup_rule_search/*.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.14"
+      - name: Install frozen dependencies
+        run: |
+          set -euo pipefail
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
+          python -m pip install -r "$SOURCE/requirements.txt"
+          python -m zipfile -e "$SOURCE/experiment_inputs.zip" "$SOURCE"
+          python -m py_compile "$EXP/experiment.py" "$EXP/analyze.py"
+      - name: Set result folder
+        shell: bash
+        run: |
+          printf 'RESULT_DIR=%s/runs/warmup_%05d/%s/seed_%s\n' "$EXP" "$WARM" "$ARM" "$SEED" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        if: inputs.previous != 0
+        with:
+          name: rule-${{ matrix.warmup }}-${{ matrix.arm }}-${{ matrix.seed }}-${{ inputs.previous }}
+          path: ${{ env.RESULT_DIR }}
+      - name: Train matched seed to stage endpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RESULT_DIR"
+          timeout --signal=INT --kill-after=45s 310m python -u "$EXP/experiment.py" "$ARM" "$SEED" "$WARM" "$END" 2>&1 | tee -a "$RESULT_DIR/training.log"
+          test -s "$RESULT_DIR/history.json"
+          test -s "$RESULT_DIR/last.pt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rule-${{ matrix.warmup }}-${{ matrix.arm }}-${{ matrix.seed }}-${{ inputs.endpoint }}
+          overwrite: true
+          if-no-files-found: warn
+          retention-days: 90
+          compression-level: 1
+          path: |
+            ${{ env.RESULT_DIR }}/
+            !${{ env.RESULT_DIR }}/*.tmp
+            !${{ env.RESULT_DIR }}/*.lock
+  analyze:
+    needs: train
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      END: ${{ inputs.endpoint }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: shakespeare-warmup-rule-search-20261206
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /short_test_adamw_graft/experiments/2026-12-06_warmup_rule_search/*.py
+            /short_test_adamw_graft/experiments/2026-12-06_warmup_rule_search/analysis/
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.14"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: rule-*-${{ inputs.endpoint }}
+          path: ${{ runner.temp }}/rule-stage
+      - name: Verify complete matched cohorts
+        shell: bash
+        run: |
+          set -euo pipefail
+          for warm in 100 200 500 1000 2000; do
+            for arm in adamw sgdm; do
+              for seed in 1340 1341 1342 1343 1344; do
+                src="$RUNNER_TEMP/rule-stage/rule-$warm-$arm-$seed-$END"
+                d=$(printf '%s/runs/warmup_%05d/%s/seed_%s' "$EXP" "$warm" "$arm" "$seed")
+                mkdir -p "$d"
+                test -s "$src/last.pt"
+                cp "$src/history.json" "$src/design.json" "$d/"
+              done
+            done
+          done
+          python -m pip install matplotlib==3.10.8
+          python "$EXP/analyze.py" "$EXP" "$END"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: warmup-rule-analysis-${{ inputs.endpoint }}
+          path: ${{ env.EXP }}/analysis/through_${{ inputs.endpoint }}/
+          retention-days: 90
+          overwrite: true
+      - name: Publish durable analysis
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add --sparse -f "$EXP/analysis/through_$END"
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish matched warmup rule results through $END updates"
+            git push origin HEAD:shakespeare-warmup-rule-search-20261206
+          fi
+      - name: Archive final seed measurements and diagnostic logs
+        if: inputs.endpoint == 100000
+        shell: bash
+        run: |
+          set -euo pipefail
+          for warm in 100 200 500 1000 2000; do
+            for arm in adamw sgdm; do
+              for seed in 1340 1341 1342 1343 1344; do
+                src="$RUNNER_TEMP/rule-stage/rule-$warm-$arm-$seed-$END"
+                d=$(printf '%s/runs/warmup_%05d/%s/seed_%s' "$EXP" "$warm" "$arm" "$seed")
+                test -s "$src/result.json"
+                cp "$src/progress.json" "$d/"
+                for f in history.json updates.jsonl result.json training.log; do
+                  gzip -c "$src/$f" > "$d/$f.gz"
+                done
+                (cd "$src" && sha256sum last.pt) > "$d/checkpoint.sha256"
+                cp "$src/last.pt" "$d/last.pt"
+                rm -f "$d/history.json"
+                git add --sparse -f "$d"
+              done
+            done
+            git commit -m "Archive all final runs and diagnostics for warmup $warm"
+            git push origin HEAD:shakespeare-warmup-rule-search-20261206
+          done
