@@ -1,0 +1,43 @@
+name: Shakespeare warmup-rule search
+on:
+  push:
+    branches: [shakespeare-warmup-rule-search-20261206]
+    paths:
+      - .github/workflows/shakespeare-warmup-rule-search-20261206.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: shakespeare-warmup-rule-search-20261206
+  cancel-in-progress: false
+jobs:
+  s20:
+    uses: ./.github/workflows/shakespeare-warmup-rule-stage-20261206.yml
+    with:
+      endpoint: 20000
+      previous: 0
+  s40:
+    needs: s20
+    uses: ./.github/workflows/shakespeare-warmup-rule-stage-20261206.yml
+    with:
+      endpoint: 40000
+      previous: 20000
+  s60:
+    needs: s40
+    uses: ./.github/workflows/shakespeare-warmup-rule-stage-20261206.yml
+    with:
+      endpoint: 60000
+      previous: 40000
+  s80:
+    needs: s60
+    uses: ./.github/workflows/shakespeare-warmup-rule-stage-20261206.yml
+    with:
+      endpoint: 80000
+      previous: 60000
+  s100:
+    needs: s80
+    uses: ./.github/workflows/shakespeare-warmup-rule-stage-20261206.yml
+    with:
+      endpoint: 100000
+      previous: 80000
