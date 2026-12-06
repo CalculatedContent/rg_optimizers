@@ -1,0 +1,79 @@
+name: Shakespeare 100k with 10% warmup
+on:
+  push:
+    branches: [shakespeare-long-warmup-20261206]
+    paths:
+      - .github/workflows/shakespeare-long-warmup-20261206.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: shakespeare-long-warmup-20261206
+  cancel-in-progress: false
+jobs:
+  s20:
+    uses: ./.github/workflows/shakespeare-long-warmup-stage-20261206.yml
+    with:
+      endpoint: 20000
+      previous: 0
+  s40:
+    needs: s20
+    uses: ./.github/workflows/shakespeare-long-warmup-stage-20261206.yml
+    with:
+      endpoint: 40000
+      previous: 20000
+  s60:
+    needs: s40
+    uses: ./.github/workflows/shakespeare-long-warmup-stage-20261206.yml
+    with:
+      endpoint: 60000
+      previous: 40000
+  s80:
+    needs: s60
+    uses: ./.github/workflows/shakespeare-long-warmup-stage-20261206.yml
+    with:
+      endpoint: 80000
+      previous: 60000
+  s100:
+    needs: s80
+    uses: ./.github/workflows/shakespeare-long-warmup-stage-20261206.yml
+    with:
+      endpoint: 100000
+      previous: 80000
+  archive:
+    needs: s100
+    runs-on: ubuntu-24.04
+    env:
+      EXP: short_test_adamw_graft/experiments/2026-12-06_long_warmup
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: shakespeare-long-warmup-20261206
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /short_test_adamw_graft/experiments/2026-12-06_long_warmup/
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: warmup-*-100000
+          path: ${{ runner.temp }}/warmup
+      - name: Archive results and final optimizer checkpoints
+        shell: bash
+        run: |
+          set -euo pipefail
+          for arm in adamw sgdm; do
+            for seed in 1340 1341 1342 1343 1344; do
+              src="$RUNNER_TEMP/warmup/warmup-$arm-$seed-100000"
+              d="$EXP/runs/$arm/seed_$seed"
+              test -s "$src/result.json"
+              test -s "$src/last.pt"
+              mkdir -p "$d"
+              cp -a "$src/." "$d/"
+              gzip -f "$d/updates.jsonl"
+            done
+          done
+          git add --sparse -f "$EXP/runs"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Archive five-seed long-warmup AdamW and SGDM experiments"
+          git push origin HEAD:shakespeare-long-warmup-20261206
