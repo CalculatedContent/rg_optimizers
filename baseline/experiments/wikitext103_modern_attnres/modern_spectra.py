@@ -69,7 +69,7 @@ def analyze(root, *, native_tpu=False):
                 weight=(k/m)/(d+.02)
                 weights.append(weight); products.append(weight*a)
             layers.append(dict(step=scores["step"],matrix=key,alpha_fixed=a,KS_D=d,k=k,M=m,weight=weight,
-                               status=fit["status"],reason=fit["reason"], native=fit, **spectral))
+                               status=fit["status"],reason=fit["reason"], num_traps=fit["native"].get("num_traps"), ERG_gap=fit.get("ERG_gap"), detX_num=fit["native"].get("detX_num"), num_pl_spikes=fit["native"].get("num_pl_spikes"), rand_num_spikes=fit["native"].get("rand_num_spikes"), native=fit, **spectral))
             exact_spectra[key]=dict(shape=list(w.shape),eigenvalues=eigenvalues.tolist())
         from metrics import json_safe, write_json
         row=dict(**scores,fixed_alpha_conf_k_over_M=math.fsum(products)/math.fsum(weights) if weights else None, valid=len(weights),expected=len(matrices))
@@ -80,6 +80,9 @@ def analyze(root, *, native_tpu=False):
             row["alpha_sqrt_kM_conf"]=math.fsum(w*x["alpha_fixed"] for w,x in zip(ws,good))/math.fsum(ws)
             row["fraction_alpha_lt2"]=sum(x["alpha_fixed"]<2 for x in good)/len(good)
             row["fraction_alpha_gt6"]=sum(x["alpha_fixed"]>6 for x in good)/len(good)
+        traps=[x["num_traps"] for x in layers if x["num_traps"] is not None]
+        row["num_traps_total"]=math.fsum(traps) if traps else None
+        row["num_traps_available"]=len(traps)
         write_json(record, json_safe(dict(summary=row,layers=layers,raw=frame.to_dict(orient="records"),exact_spectra=exact_spectra)))
     summary, layers = [], []
     for record in sorted(records.glob("step-*.json")):
