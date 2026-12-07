@@ -86,7 +86,7 @@ export PYTHONNOUSERSITE=1 PJRT_DEVICE=TPU HF_HOME="$work/huggingface"
 export UV_PYTHON_INSTALL_DIR="$work/python-tools/cpython"
 
 if [[ "$action" == install ]]; then
-  # Use the standard pinned TPU setup, but install in the isolated 14M directory.
+  # Use the standard pinned TPU setup, but install in the isolated modern directory.
   SGDM_MOUNT_ROOT="$mnt" SGDM_WORK_DIR="$work" bash "$shared/setup_tpu.sh" install
   uv="$work/python-tools/bin/uv"
   "$uv" python install 3.11
@@ -116,7 +116,7 @@ sha=$(git -C "$exp" rev-parse HEAD)
 if [[ -f "$work/source-sha" ]]; then
   [[ "$(cat "$work/source-sha")" == "$sha" ]] || { echo "Source revision changed; preserve the previous run and checkout its commit" >&2; exit 1; }
 else
-  echo "$sha" > "$work/source-sha"
+  : # Pin only after a successful preflight, immediately before training.
 fi
 bash -n "$exp/setup_tpu.sh"
 "$trainpy" -m py_compile "$exp/run.py" "$exp/analysis.py" "$exp/model.py" "$exp/modern_spectra.py" "$exp/offline_activations.py"
@@ -134,7 +134,7 @@ np.testing.assert_allclose(rmt.svd_vals(np.array([[0,0,3],[2,0,0]],dtype=np.floa
 print("PASS: native TPU WeightWatcher PR 403", commit)
 PY
 if [[ "$action" != analyze ]]; then
-  # Width 128 / 4 heads means head_dim 32, unlike the 70M's 64.
+  # Six query heads, head dimension 64.
   # Do not begin training if real eight-chip forward/backward fails.
   "$trainpy" - "$p70" "$work" <<'PY'
 import sys
@@ -155,7 +155,7 @@ rt=setup(Path(sys.argv[3]))
 c=config()
 m=Decoder(c).to(rt.device)
 for t in (*m.parameters(),*m.buffers()): rt.replicate(t)
-ids=rt.put(torch.arange(8*128,dtype=torch.long).view(8,128)%c.vocab_size)
+ids=rt.put(torch.arange(32*1024,dtype=torch.long).view(32,1024)%c.vocab_size)
 with rt.autocast():
     logits=m(ids).logits
     loss=torch.nn.functional.cross_entropy(logits.flatten(0,1),ids.flatten())
@@ -163,6 +163,7 @@ loss.backward()
 rt.step(wait=True)
 assert torch.isfinite(loss).item()
 assert all(p.grad is not None for p in m.parameters())
+assert torch.stack([p.grad.float().square().sum() for p in m.parameters()]).isfinite().all().item()
 print("PASS: actual AttnRes eight-chip forward/backward",float(loss.item()))
 PY
 
@@ -171,6 +172,7 @@ fi
 case "$action" in
   install|verify) echo "Preflight passed";;
   start|resume)
+    echo "$sha" > "$work/source-sha"
     rm -f "$work/pause.request"
     "$trainpy" -u "$exp/run.py" start --work "$work" --ww-python "$wwpy";;
   analyze)
