@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Matched WikiText-103 Pythia-14M baseline; use the existing instrumented trainer.
+"""Matched WikiText-103 modern AttnRes baseline; use the existing instrumented trainer.
 
 No resource allocation. All model weights are randomly initialized. The 70M
-tokenizer/corpus is reused read-only; the 14M architecture is a separate config.
+tokenizer/corpus is reused read-only; the modern architecture has a separate config.
 """
 import argparse
 import csv
@@ -26,7 +26,7 @@ import numpy as np
 BATCH, CTX, MICRO, EPOCHS, SEED = 128, 1024, 32, 50, 42
 LR = 0.001
 RUN = "adamw-modern-attnres-b128-lr0.001-e50"
-CONFIG_URL = "https://huggingface.co/EleutherAI/pythia-14m/blob/d31f659f077f9ea500c4d7faa999893d7f28cbdf/config.json"
+
 
 def atomic(path, obj):
     tmp = path.with_suffix(".tmp")
@@ -143,12 +143,6 @@ def campaign(a):
         if saved:
             status(work, f"Analyzing checkpoints through step {start}/{total}")
             rows = archive(work, root, epoch, a.ww_python)
-            # Keep all epoch-end and initial checkpoints. Quarter-epoch full optimizer
-            # checkpoints may be pruned only after both analyses are durably archived.
-            for ck in saved:
-                step = int(ck.stem.split("-")[1])
-                if step != start and step % epoch and (root/"spectral_records"/(ck.stem+".json")).is_file() and (root/"activation_records"/(ck.stem+".json")).is_file():
-                    ck.unlink()
         if start == total:
             if len(rows) != EPOCHS:
                 raise RuntimeError("Missing epoch reports")
@@ -160,9 +154,9 @@ def campaign(a):
         if (work / "pause.request").exists():
             status(work, f"PAUSED after durable checkpoint {start}/{total}")
             return
-        # Retain all checkpoints. Budget ~0.2 GiB per remaining checkpoint plus headroom.
-        remaining = max(1, EPOCHS - start // epoch + 4)
-        if shutil.disk_usage(work).free < (10 + 0.4 * remaining) * 1024**3:
+        # Retain all checkpoints. Budget ~0.36 GiB per remaining checkpoint plus headroom.
+        remaining = max(1, 4 * (EPOCHS - start // epoch) + 1)
+        if shutil.disk_usage(work).free < (10 + 0.36 * remaining) * 1024**3:
             raise RuntimeError("Insufficient disk for all remaining checkpoints and analysis")
         end = min(total, ((start // epoch) + 1) * epoch)
         status(work, f"Training steps {start} to {end}/{total}; warmup {p['warmup_steps']}")
