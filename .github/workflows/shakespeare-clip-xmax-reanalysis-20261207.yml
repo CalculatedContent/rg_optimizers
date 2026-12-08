@@ -1,0 +1,75 @@
+name: Matched Shakespeare clip_xmax post-hoc refit
+on:
+  push:
+    branches: [shakespeare-clip-xmax-reanalysis-20261207]
+    paths: ['.github/workflows/shakespeare-clip-xmax-reanalysis-20261207.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: shakespeare-clip-xmax-reanalysis-20261207
+  cancel-in-progress: false
+env:
+  EXP: short_test_adamw_graft/experiments/2026-12-07_clip_xmax
+  SOURCE: short_test_adamw_graft/experiments/2026-11-24_five_seeds
+  OMP_NUM_THREADS: "1"
+  MKL_NUM_THREADS: "1"
+  OPENBLAS_NUM_THREADS: "1"
+  NUMEXPR_NUM_THREADS: "1"
+jobs:
+  refit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/workflows/shakespeare-clip-xmax-reanalysis-20261207.yml
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/requirements.txt
+            /short_test_adamw_graft/experiments/2026-11-24_sgdm_replay/runs/seed_1340/
+            /short_test_adamw_graft/experiments/2026-11-24_adamw_replay/runs/seed_1340/
+            /short_test_adamw_graft/experiments/2026-12-07_clip_xmax/
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.14"
+      - name: Install identical pinned spectral-analysis runtime
+        run: |
+          set -euo pipefail
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
+          python -m pip install -r "$SOURCE/requirements.txt"
+          python -m py_compile "$EXP/refit.py"
+      - uses: actions/download-artifact@v4
+        with:
+          name: shakespeare-standard-muon-seed-1340
+          run-id: 47951256352
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ env.EXP }}/inputs/pilot
+      - uses: actions/download-artifact@v4
+        with:
+          name: muon-grid-diagnostics-lr-0.005-m-0.95
+          run-id: 47955908663
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ env.EXP }}/inputs/grid
+      - uses: actions/download-artifact@v4
+        with:
+          name: muon-grid-weights-lr-0.005-m-0.95
+          run-id: 47955908663
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ env.EXP }}/inputs/grid
+      - name: Refit saved weights (no training)
+        run: python -u "$EXP/refit.py"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: matched-shakespeare-clip-xmax
+          path: ${{ env.EXP }}/results/
+          retention-days: 90
+      - name: Commit spectral refits and plots to this branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$EXP/results/"
+          git commit -m "Archive matched raw and clip_xmax spectral refits"
+          git push origin HEAD:shakespeare-clip-xmax-reanalysis-20261207
