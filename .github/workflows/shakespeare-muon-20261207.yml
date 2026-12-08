@@ -1,0 +1,76 @@
+name: Shakespeare standard Muon (original benchmark)
+on:
+  push:
+    branches: [shakespeare-muon-20261207]
+    paths:
+      - .github/workflows/shakespeare-muon-20261207.yml
+      - short_test_adamw_graft/experiments/2026-12-07_muon/experiment.py
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  SOURCE: short_test_adamw_graft/experiments/2026-11-24_five_seeds
+  EXP: short_test_adamw_graft/experiments/2026-12-07_muon
+  OMP_NUM_THREADS: "1"
+  MKL_NUM_THREADS: "1"
+  OPENBLAS_NUM_THREADS: "1"
+  NUMEXPR_NUM_THREADS: "1"
+  SHORT_GPT_DEVICE: cpu
+
+jobs:
+  train:
+    name: Standard Muon seed 1340, 20k updates
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/requirements.txt
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/experiment_inputs.zip
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/run_additional_seed.py
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/frozen_source/
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/data/
+            /short_test_adamw_graft/experiments/2026-12-07_muon/experiment.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.14"
+      - name: Install frozen runtime and inputs
+        run: |
+          set -euo pipefail
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
+          python -m pip install -r "$SOURCE/requirements.txt"
+          python -m zipfile -e "$SOURCE/experiment_inputs.zip" "$SOURCE"
+          python -m py_compile "$EXP/experiment.py"
+      - name: Preflight and train
+        run: |
+          set -euo pipefail
+          D="$EXP/runs/seed_1340"
+          mkdir -p "$D"
+          python -u "$EXP/experiment.py" 2>&1 | tee "$D/training.log"
+          test -s "$D/muon/seed_1340/result.json"
+      - name: Preserve weights, checkpoint, and WeightWatcher data
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shakespeare-standard-muon-seed-1340
+          path: ${{ env.EXP }}/runs/seed_1340/
+          if-no-files-found: warn
+          retention-days: 90
+      - name: Archive raw diagnostics on the experiment branch
+        if: always()
+        run: |
+          set -euo pipefail
+          D="$EXP/runs/seed_1340"
+          if [[ ! -d "$D" ]]; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for f in "$D/design.json" "$D/training.log" "$D/muon/seed_1340/result.json" "$D/muon/seed_1340/progress.json"; do
+            if [[ -e "$f" ]]; then git add --sparse -f "$f"; fi
+          done
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Archive standard Muon Shakespeare diagnostics for Actions run $GITHUB_RUN_ID"
+          git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
