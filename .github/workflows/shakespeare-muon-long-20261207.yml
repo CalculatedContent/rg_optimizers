@@ -1,0 +1,142 @@
+name: Shakespeare standard Muon long horizon (five parallel 400k pilots)
+on:
+  push:
+    branches: [shakespeare-muon-long-20261207]
+    paths:
+      - .github/workflows/shakespeare-muon-long-20261207.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shakespeare-muon-long-20261207
+  cancel-in-progress: false
+
+env:
+  SOURCE: short_test_adamw_graft/experiments/2026-11-24_five_seeds
+  EXP: short_test_adamw_graft/experiments/2026-12-07_muon_long
+  OMP_NUM_THREADS: "1"
+  MKL_NUM_THREADS: "1"
+  OPENBLAS_NUM_THREADS: "1"
+  NUMEXPR_NUM_THREADS: "1"
+  SHORT_GPT_DEVICE: cpu
+
+jobs:
+  retire-short-grid:
+    name: Stop superseded 20k Muon grid (preserve existing artifacts)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      OLD_RUN: "47955908663"
+    steps:
+      - name: Cancel only the specified superseded workflow run
+        shell: bash
+        run: |
+          set -euo pipefail
+          BRANCH="$(gh run view "$OLD_RUN" --repo "$GITHUB_REPOSITORY" --json headBranch --jq .headBranch)"
+          test "$BRANCH" = "shakespeare-muon-grid-20261207"
+          STATUS="$(gh run view "$OLD_RUN" --repo "$GITHUB_REPOSITORY" --json status --jq .status)"
+          if [ "$STATUS" = completed ]; then
+            echo "Short grid is already terminal; no cancellation needed."
+          else
+            if ! gh run cancel "$OLD_RUN" --repo "$GITHUB_REPOSITORY"; then
+              test "$(gh run view "$OLD_RUN" --repo "$GITHUB_REPOSITORY" --json status --jq .status)" = completed
+            fi
+            echo "Cancellation requested; already uploaded artifacts are not deleted."
+          fi
+  train:
+    name: Long Muon ${{ matrix.config }}
+    needs: retire-short-grid
+    if: ${{ always() && !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        config: [control, hold005, hold010, hold020, momentum99]
+    env:
+      CONFIG: ${{ matrix.config }}
+    steps:
+      - name: Set a five-hour-ten-minute soft training deadline
+        shell: bash
+        run: echo "DEADLINE=$(($(date +%s) + 18600))" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/requirements.txt
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/experiment_inputs.zip
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/run_additional_seed.py
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/frozen_source/
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/data/
+            /short_test_adamw_graft/experiments/2026-12-07_muon_grid/experiment.py
+            /short_test_adamw_graft/experiments/2026-12-07_muon_long/experiment.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.14"
+      - name: Install and verify frozen runtime and inputs
+        run: |
+          set -euo pipefail
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
+          python -m pip install -r "$SOURCE/requirements.txt"
+          python -m zipfile -e "$SOURCE/experiment_inputs.zip" "$SOURCE"
+          python -m py_compile "$EXP/experiment.py"
+      - name: First 20k updates with dense diagnostics
+        run: |
+          set -euo pipefail
+          mkdir -p "$EXP/runs/$CONFIG"
+          python -u "$EXP/experiment.py" --config "$CONFIG" --until 20000 --deadline "$DEADLINE" 2>&1 | tee -a "$EXP/runs/$CONFIG/training.log"
+      - name: Publish early diagnostics and resumable checkpoint
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: muon-long-${{ matrix.config }}-early
+          path: |
+            ${{ env.EXP }}/runs/${{ matrix.config }}/design.json
+            ${{ env.EXP }}/runs/${{ matrix.config }}/status.json
+            ${{ env.EXP }}/runs/${{ matrix.config }}/history.json
+            ${{ env.EXP }}/runs/${{ matrix.config }}/training.log
+            ${{ env.EXP }}/runs/${{ matrix.config }}/observations/
+            ${{ env.EXP }}/runs/${{ matrix.config }}/muon/seed_1340/last.pt
+          if-no-files-found: warn
+          retention-days: 90
+      - name: Continue to 100k updates without resetting learning rate or optimizer
+        run: |
+          set -euo pipefail
+          if [ "$(date +%s)" -lt "$DEADLINE" ]; then
+            python -u "$EXP/experiment.py" --config "$CONFIG" --until 100000 --deadline "$DEADLINE" 2>&1 | tee -a "$EXP/runs/$CONFIG/training.log"
+          fi
+      - name: Publish intermediate diagnostics and checkpoint
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: muon-long-${{ matrix.config }}-intermediate
+          path: |
+            ${{ env.EXP }}/runs/${{ matrix.config }}/design.json
+            ${{ env.EXP }}/runs/${{ matrix.config }}/status.json
+            ${{ env.EXP }}/runs/${{ matrix.config }}/history.json
+            ${{ env.EXP }}/runs/${{ matrix.config }}/training.log
+            ${{ env.EXP }}/runs/${{ matrix.config }}/observations/
+            ${{ env.EXP }}/runs/${{ matrix.config }}/muon/seed_1340/last.pt
+          if-no-files-found: warn
+          retention-days: 90
+      - name: Extend to 400k updates or soft time limit
+        run: |
+          set -euo pipefail
+          if [ "$(date +%s)" -lt "$DEADLINE" ]; then
+            python -u "$EXP/experiment.py" --config "$CONFIG" --until 400000 --deadline "$DEADLINE" 2>&1 | tee -a "$EXP/runs/$CONFIG/training.log"
+          fi
+      - name: Preserve entire trajectory, weights and final restart state
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: muon-long-${{ matrix.config }}-final
+          path: ${{ env.EXP }}/runs/${{ matrix.config }}/
+          if-no-files-found: warn
+          retention-days: 90
