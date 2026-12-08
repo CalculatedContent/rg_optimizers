@@ -1,0 +1,127 @@
+name: Shakespeare standard Muon grid (25 trials, five parallel runners)
+on:
+  push:
+    branches: [shakespeare-muon-grid-20261207]
+    paths:
+      - .github/workflows/shakespeare-muon-grid-20261207.yml
+      - short_test_adamw_graft/experiments/2026-12-07_muon_grid/experiment.py
+      - short_test_adamw_graft/experiments/2026-12-07_muon_grid/summarize.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SOURCE: short_test_adamw_graft/experiments/2026-11-24_five_seeds
+  EXP: short_test_adamw_graft/experiments/2026-12-07_muon_grid
+  OMP_NUM_THREADS: "1"
+  MKL_NUM_THREADS: "1"
+  OPENBLAS_NUM_THREADS: "1"
+  NUMEXPR_NUM_THREADS: "1"
+  SHORT_GPT_DEVICE: cpu
+
+jobs:
+  train:
+    name: Muon LR ${{ matrix.lr }} momentum ${{ matrix.momentum }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        lr: ["0.005", "0.01", "0.02", "0.04", "0.08"]
+        momentum: ["0.85", "0.90", "0.95", "0.97", "0.99"]
+    env:
+      MUON_LR: ${{ matrix.lr }}
+      MUON_MOMENTUM: ${{ matrix.momentum }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/requirements.txt
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/experiment_inputs.zip
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/run_additional_seed.py
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/frozen_source/
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/data/
+            /short_test_adamw_graft/experiments/2026-12-07_muon_grid/experiment.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.14"
+      - name: Install frozen runtime and inputs
+        run: |
+          set -euo pipefail
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
+          python -m pip install -r "$SOURCE/requirements.txt"
+          python -m zipfile -e "$SOURCE/experiment_inputs.zip" "$SOURCE"
+          python -m py_compile "$EXP/experiment.py"
+      - name: Preflight and train 20k updates
+        run: |
+          set -euo pipefail
+          D="$EXP/runs/lr_${MUON_LR}_m_${MUON_MOMENTUM}/seed_1340"
+          mkdir -p "$D"
+          python -u "$EXP/experiment.py" --lr "$MUON_LR" --momentum "$MUON_MOMENTUM" 2>&1 | tee "$D/training.log"
+          test -s "$D/muon/seed_1340/result.json"
+      - name: Preserve raw WeightWatcher diagnostics and perplexity
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: muon-grid-diagnostics-lr-${{ matrix.lr }}-m-${{ matrix.momentum }}
+          path: |
+            ${{ env.EXP }}/runs/lr_${{ matrix.lr }}_m_${{ matrix.momentum }}/seed_1340/design.json
+            ${{ env.EXP }}/runs/lr_${{ matrix.lr }}_m_${{ matrix.momentum }}/seed_1340/training.log
+            ${{ env.EXP }}/runs/lr_${{ matrix.lr }}_m_${{ matrix.momentum }}/seed_1340/muon/seed_1340/*.json
+          if-no-files-found: warn
+          retention-days: 90
+      - name: Preserve weights and restart checkpoint
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: muon-grid-weights-lr-${{ matrix.lr }}-m-${{ matrix.momentum }}
+          path: |
+            ${{ env.EXP }}/runs/lr_${{ matrix.lr }}_m_${{ matrix.momentum }}/seed_1340/weights/
+            ${{ env.EXP }}/runs/lr_${{ matrix.lr }}_m_${{ matrix.momentum }}/seed_1340/muon/seed_1340/last.pt
+          if-no-files-found: warn
+          retention-days: 90
+  archive:
+    name: Archive all diagnostics and rank by validation perplexity
+    needs: train
+    if: always()
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /short_test_adamw_graft/experiments/2026-12-07_muon_grid/
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.14"
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: muon-grid-diagnostics-*
+          path: grid-diagnostics
+          merge-multiple: false
+      - name: Rank and archive raw results
+        run: |
+          set -euo pipefail
+          D="$EXP/archived/$GITHUB_RUN_ID"
+          python "$EXP/summarize.py" grid-diagnostics "$D"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add --sparse -f "$D"
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Archive standard Muon grid diagnostics for Actions run $GITHUB_RUN_ID"
+          git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
+      - name: Preserve final grid summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: muon-grid-summary
+          path: ${{ env.EXP }}/archived/${{ github.run_id }}/summary.*
+          if-no-files-found: warn
+          retention-days: 90
