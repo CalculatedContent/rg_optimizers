@@ -1,0 +1,97 @@
+name: Shakespeare long Muon second training segment
+on:
+  push:
+    branches: [shakespeare-muon-long-resume-20261207]
+    paths: ['.github/workflows/shakespeare-muon-long-resume-20261207.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: shakespeare-muon-long-resume-20261207
+  cancel-in-progress: false
+env:
+  SOURCE: short_test_adamw_graft/experiments/2026-11-24_five_seeds
+  EXP: short_test_adamw_graft/experiments/2026-12-07_muon_long
+  OMP_NUM_THREADS: "1"
+  MKL_NUM_THREADS: "1"
+  OPENBLAS_NUM_THREADS: "1"
+  NUMEXPR_NUM_THREADS: "1"
+  SHORT_GPT_DEVICE: cpu
+jobs:
+  await-source:
+    name: Wait for original five runners to save final checkpoints
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Verify source identity and wait for final artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh run view 47968834029 --repo "$GITHUB_REPOSITORY" --json headSha --jq .headSha)" = 4c8ac22da7910c9b1222a900787f4872485ab591
+          until [ "$(gh run view 47968834029 --repo "$GITHUB_REPOSITORY" --json status --jq .status)" = completed ]; do
+            echo "Original segment remains active. No duplicate training launched."
+            sleep 120
+          done
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/47968834029/artifacts?per_page=100" --jq '.artifacts[] | select(.expired==false) | .name' > /tmp/source-artifacts
+          for config in control hold005 hold010 hold020 momentum99; do
+            grep -Fx "muon-long-$config-final" /tmp/source-artifacts
+          done
+  resume:
+    name: Resume Muon ${{ matrix.config }} from final checkpoint
+    needs: await-source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        config: [control, hold005, hold010, hold020, momentum99]
+    env:
+      CONFIG: ${{ matrix.config }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/requirements.txt
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/experiment_inputs.zip
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/run_additional_seed.py
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/frozen_source/
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/data/
+            /short_test_adamw_graft/experiments/2026-12-07_muon_grid/experiment.py
+            /short_test_adamw_graft/experiments/2026-12-07_muon_long/experiment.py
+            /short_test_adamw_graft/experiments/2026-12-07_muon_long/resume.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.14"
+      - name: Install pinned runtime
+        run: |
+          set -euo pipefail
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
+          python -m pip install -r "$SOURCE/requirements.txt"
+          python -m zipfile -e "$SOURCE/experiment_inputs.zip" "$SOURCE"
+          python -m py_compile "$EXP/resume.py"
+      - uses: actions/download-artifact@v4
+        with:
+          name: muon-long-${{ matrix.config }}-final
+          run-id: 47968834029
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ env.EXP }}/runs/${{ matrix.config }}
+      - name: Resume exact checkpoint for a second five-hour training segment
+        run: |
+          set -euo pipefail
+          test -s "$EXP/runs/$CONFIG/muon/seed_1340/last.pt"
+          test -s "$EXP/runs/$CONFIG/design.json"
+          deadline=$(($(date +%s) + 18600))
+          python -u "$EXP/resume.py" --config "$CONFIG" --ceiling 2000000 --deadline "$deadline" 2>&1 | tee -a "$EXP/runs/$CONFIG/continuation.log"
+      - name: Save full continuation trajectory and restart state
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: muon-long-${{ matrix.config }}-segment2
+          path: ${{ env.EXP }}/runs/${{ matrix.config }}/
+          if-no-files-found: warn
+          retention-days: 90
