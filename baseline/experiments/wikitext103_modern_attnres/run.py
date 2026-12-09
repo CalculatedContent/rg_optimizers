@@ -12,20 +12,27 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import time
 
 HERE = Path(__file__).resolve().parent
 P70 = HERE.parent / "wikitext103_pythia70m"
-sys.path.insert(0, str(P70))
+sys.path.insert(1, str(P70))
 
-from tuned_train import check_data, train, RECIPE
-import tuned_train
-from model import Decoder, config
-tuned_train.GPTNeoXForCausalLM = Decoder
+from tuned_train import check_data, train, RECIPE, save_metrics
+from model import config
+from residual_model import build_decoder
 import numpy as np
 
 BATCH, CTX, MICRO, EPOCHS, SEED = 128, 1024, 32, 50, 42
 LR = 0.001
 RUN = "adamw-modern-attnres-b128-lr0.001-e50"
+MODES = ("full", "gated", "hybrid")
+
+
+def run_name(mode):
+    if mode == "full":
+        return RUN
+    return f"adamw-modern-{mode}-b128-lr0.001-e50"
 
 
 def atomic(path, obj):
@@ -33,7 +40,7 @@ def atomic(path, obj):
     tmp.write_text(json.dumps(obj, indent=2, allow_nan=False) + "\n")
     tmp.replace(path)
 
-def protocol(work):
+def protocol(work, mode="full"):
     data = work / "data"
     identity = check_data(data)
     epoch = ((identity["tokens"]["train"] - 1) // (256 * CTX)) * 2
@@ -50,21 +57,39 @@ def protocol(work):
                    betas=[0.9, 0.95], clip=1.0,
                    init="Normal std .02; tied embeddings; zero depth pseudo-queries",
                    note="Matched WikiText experiment, not a Pile reproduction; LR is a starting point, not tuned.")
+    if mode != "full":
+        cfg.residual_mode = mode
+        cfg.residual_streams = 4
+        cfg.gate_rank = cfg.hidden_size // 8
+        cfg.architecture_tag = f"modern_{mode}_v1"
+        receipt.update(
+            architecture=f"Modern-29M-backbone-{mode}",
+            residual_mode=mode,
+            streams=cfg.residual_streams,
+            gate_rank=cfg.gate_rank,
+            config_source=[
+                "https://arxiv.org/abs/2603.15031",
+                "https://huggingface.co/Qwen/Qwen4-35B-A3B",
+            ],
+            init="Same seed and backbone as Full AttnRes; low-rank four-stream residual gates.",
+        )
+        if mode == "hybrid":
+            receipt["residual_read"] = "Equal mean of separately RMS-normalized depth and stream reads"
     return cfg, identity, receipt
 
-def train_until(work, endpoint):
-    cfg, identity, p = protocol(work)
+def train_until(work, endpoint, mode="full"):
+    cfg, identity, p = protocol(work, mode)
     arrays = {s: np.memmap(work / "data" / (s + ".bin"), dtype="<u2", mode="r")
               for s in identity["tokens"]}
     args = argparse.Namespace(work=work, arm="adamw", device="tpu",
-                              microbatch=MICRO, batch=BATCH, run_id=RUN)
+                              microbatch=MICRO, batch=BATCH, run_id=run_name(mode))
     recipe = {**RECIPE, "epochs": EPOCHS, "batch": BATCH, "seed": SEED,
               "peak_lr": {**RECIPE["peak_lr"], "adamw": LR},
               "schedule_steps": p["total_steps"], "stop_step": endpoint,
               "warmup_steps": p["warmup_steps"], "min_lr_ratio": 0.1,
               "momentum": 0.9, "schedule": "cosine",
               "evaluate_test": True, "full_train_eval": True}
-    train(args, cfg, arrays, identity, recipe)
+    train(args, cfg, arrays, identity, recipe, model_factory=lambda c: build_decoder(c, mode))
 
 def archive(work, root, epoch, ww_python):
     with (root / "spectra.log").open("a") as log:
@@ -78,14 +103,24 @@ def archive(work, root, epoch, ww_python):
     for ck in sorted(root.glob("step-*.pt")):
         step = int(ck.stem.split("-")[1])
         spectral = json.loads((root / "spectral_records" / (ck.stem + ".json")).read_text())["summary"]
-        if spectral["expected"] != 42 or not (root / "activation_records" / (ck.stem + ".json")).is_file():
+        if (spectral["expected"] != 42
+                or not (root / "activation_records" / (ck.stem + ".json")).is_file()
+                or not (root / "routing_records" / (ck.stem + ".csv")).is_file()):
             raise RuntimeError(f"Incomplete analysis: {ck}")
         if step == 0 or step % epoch:
             continue
         path = out / f"{step // epoch:03d}.json"
         if path.exists():
             continue
-        scores = json.loads((root / f"metrics-{step:08d}.json").read_text())
+        metrics_file = root / f"metrics-{step:08d}.json"
+        if not metrics_file.exists():
+            # An interruption between the checkpoint rename and its sidecar write
+            # leaves the authoritative copy of these metrics inside the checkpoint.
+            import torch
+            scores = torch.load(ck, map_location="cpu", weights_only=True)["metrics"]
+            save_metrics(root, scores)
+        else:
+            scores = json.loads(metrics_file.read_text())
         nll = []
         for i in range(step - epoch + 1, step + 1):
             record = json.loads((root / "diagnostics" / "steps" / f"{i:08d}.json").read_text())
@@ -121,13 +156,13 @@ def status(work, text):
 
 def campaign(a):
     work = a.work
-    _, _, p = protocol(work)
+    _, _, p = protocol(work, a.residual_mode)
     receipt = work / "protocol.json"
     if receipt.exists() and json.loads(receipt.read_text()) != p:
         raise RuntimeError("Existing campaign protocol differs; do not overwrite")
     atomic(receipt, p)
     print("PROTOCOL", json.dumps(p), flush=True)
-    root = work / "runs" / RUN
+    root = work / "runs" / run_name(a.residual_mode)
     root.mkdir(parents=True, exist_ok=True)
     total, epoch = p["total_steps"], p["steps_per_epoch"]
     if a.action == "analyze":
@@ -151,18 +186,23 @@ def campaign(a):
                                                 best_epoch_validation=best, epochs=EPOCHS))
             status(work, "COMPLETE: see epoch_reports.csv and trajectory.csv")
             return
+        if a.stop_at_unix is not None and time.time() >= a.stop_at_unix:
+            status(work, f"PAUSED after overnight window at checkpoint {start}/{total}; use resume")
+            return
         if (work / "pause.request").exists():
             status(work, f"PAUSED after durable checkpoint {start}/{total}")
             return
-        # Retain all checkpoints. Budget ~0.36 GiB per remaining checkpoint plus headroom.
-        remaining = max(1, 4 * (EPOCHS - start // epoch) + 1)
-        if shutil.disk_usage(work).free < (10 + 0.36 * remaining) * 1024**3:
-            raise RuntimeError("Insufficient disk for all remaining checkpoints and analysis")
+        # Let an available night make progress even if the disk cannot yet hold
+        # all 50 epochs. Reserve an epoch of checkpoints and analysis headroom.
+        typical_bytes = max([ck.stat().st_size for ck in saved] + [int(0.40 * 1024**3)])
+        if shutil.disk_usage(work).free < 5 * typical_bytes + 5 * 1024**3:
+            raise RuntimeError("Insufficient disk for the next epoch; free space and resume")
         end = min(total, ((start // epoch) + 1) * epoch)
         status(work, f"Training steps {start} to {end}/{total}; warmup {p['warmup_steps']}")
         with (root / "training.log").open("a") as log:
             subprocess.run([sys.executable, "-u", str(HERE / "run.py"), "train-segment",
-                            "--work", str(work), "--endpoint", str(end)],
+                            "--work", str(work), "--endpoint", str(end),
+                            "--residual-mode", a.residual_mode],
                            stdout=log, stderr=subprocess.STDOUT, check=True)
         if not (root / f"step-{end:08d}.pt").is_file():
             raise RuntimeError("Missing epoch endpoint")
@@ -173,13 +213,18 @@ def main():
     parser.add_argument("--work", required=True, type=Path)
     parser.add_argument("--ww-python")
     parser.add_argument("--endpoint", type=int)
+    parser.add_argument("--residual-mode", choices=MODES, default="full")
+    parser.add_argument("--stop-at-unix", type=int,
+                        help="Finish the current epoch and analysis, then pause at or after this time")
     a = parser.parse_args()
+    if a.stop_at_unix is not None and (a.action != "start" or a.stop_at_unix <= 0):
+        parser.error("--stop-at-unix requires start and a positive Unix timestamp")
     if a.action == "protocol":
-        print(json.dumps(protocol(a.work)[2], indent=2))
+        print(json.dumps(protocol(a.work, a.residual_mode)[2], indent=2))
     elif a.action == "train-segment":
         if a.endpoint is None or a.endpoint <= 0:
             parser.error("Positive endpoint required")
-        train_until(a.work, a.endpoint)
+        train_until(a.work, a.endpoint, a.residual_mode)
     else:
         if not a.ww_python:
             parser.error("--ww-python required")

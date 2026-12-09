@@ -121,7 +121,7 @@ def save_metrics(root, scores):
     temp.replace(path)
 
 
-def train(args, config, arrays, identity, recipe):
+def train(args, config, arrays, identity, recipe, *, model_factory=None):
     device, arm = args.device, args.arm
     micro, ctx, batch = args.microbatch, recipe["context"], recipe["batch"]
     if micro < 1 or batch % micro:
@@ -148,7 +148,7 @@ def train(args, config, arrays, identity, recipe):
     if recipe.get("full_train_eval"):
         sample.update(range(0,total+1,epoch))
     torch.manual_seed(recipe["seed"])
-    model = GPTNeoXForCausalLM(config)
+    model = (model_factory or GPTNeoXForCausalLM)(config)
     digest = hashlib.sha256()
     for name, tensor in sorted(model.state_dict().items()):
         digest.update(name.encode()); digest.update(tensor.detach().contiguous().numpy().tobytes())
@@ -180,7 +180,9 @@ def train(args, config, arrays, identity, recipe):
         if file.exists() and json.loads(file.read_text()) != manifest:
             raise ValueError("Existing run protocol differs")
         if not file.exists():
-            file.write_text(json.dumps(manifest,indent=2))
+            temp = file.with_suffix(".tmp")
+            temp.write_text(json.dumps(manifest, indent=2))
+            temp.replace(file)
         start = 0
         saved = sorted(root.glob("step-*.pt"))
         if saved:

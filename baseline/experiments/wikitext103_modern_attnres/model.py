@@ -9,16 +9,24 @@ from torch.nn import functional as F
 def rms(x):
     return (x.float() * torch.rsqrt(x.float().square().mean(-1, keepdim=True) + 1e-6)).to(x.dtype)
 
+def site_name(depth):
+    return f"block_{depth // 2}." + ("mlp" if depth % 2 else "attn")
+
+
 class DepthMix(nn.Module):
     def __init__(self,d):
         super().__init__()
         self.query = nn.Parameter(torch.zeros(d))
         self.key_scale = nn.Parameter(torch.ones(d))
-    def forward(self, sources):
+    def forward(self, sources, route_collector=None, destination=None):
         v = torch.stack(sources, dim=0)
         k = rms(v).float() * self.key_scale.float()
         scores = (k * self.query.float()).sum(-1)
         a = scores.softmax(dim=0).to(v.dtype)
+        if route_collector is not None:
+            names = ["embedding"] + [site_name(i) for i in range(len(sources) - 1)]
+            destination = destination or site_name(len(sources) - 1)
+            route_collector.record("depth", destination, names, a.detach().movedim(0, -1))
         return (a.unsqueeze(-1)*v).sum(0)
 
 class Attention(nn.Module):
@@ -71,9 +79,9 @@ class Block(nn.Module):
         self.mlp_norm=nn.RMSNorm(d,eps=1e-6)
         self.attention=Attention(c)
         self.mlp=MLP(c)
-    def forward(self,sources):
-        sources.append(self.attention(self.attn_norm(self.attn_mix(sources))))
-        sources.append(self.mlp(self.mlp_norm(self.mlp_mix(sources))))
+    def forward(self, sources, route_collector=None):
+        sources.append(self.attention(self.attn_norm(self.attn_mix(sources, route_collector))))
+        sources.append(self.mlp(self.mlp_norm(self.mlp_mix(sources, route_collector))))
         return sources
 
 class Decoder(nn.Module):
@@ -86,11 +94,14 @@ class Decoder(nn.Module):
         for m in self.modules():
             if isinstance(m,(nn.Linear,nn.Embedding)):
                 nn.init.normal_(m.weight,std=.02)
-    def forward(self,input_ids,use_cache=False):
-        sources=[self.embed(input_ids)]
+    def hidden_states(self, input_ids, route_collector=None):
+        sources = [self.embed(input_ids)]
         for layer in self.layers:
-            sources=layer(sources)
-        h=self.final_norm(self.final_mix(sources))
+            sources = layer(sources, route_collector)
+        return self.final_norm(self.final_mix(sources, route_collector, "final"))
+
+    def forward(self, input_ids, use_cache=False, route_collector=None):
+        h = self.hidden_states(input_ids, route_collector)
         return SimpleNamespace(logits=F.linear(h,self.embed.weight))
 
 def config():
