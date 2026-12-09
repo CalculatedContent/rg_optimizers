@@ -107,8 +107,11 @@ def build_decoder(config, mode=None, streams=None, gate_rank=None):
     if mode == "depth":
         from depth_attention import DepthDecoder
         return DepthDecoder(config)
+    if mode == "head-gated-depth":
+        from head_gated_depth_attention import HeadGatedDepthDecoder
+        return HeadGatedDepthDecoder(config)
     if mode not in ("gated", "hybrid"):
-        raise ValueError(f"Unknown residual mode {mode!r}, expected full, gated or hybrid")
+        raise ValueError(f"Unknown residual mode {mode!r}, expected full, gated, hybrid, depth or head-gated-depth")
     if streams is None:
         streams = getattr(config, "residual_streams", 4)
     if gate_rank is None:
