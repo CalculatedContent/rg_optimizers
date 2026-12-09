@@ -63,12 +63,17 @@ if [[ "$action" == start || "$action" == resume || "$action" == status || "$acti
 fi
 if [[ "$action" == install || "$action" == start ]]; then
   # Preflight the actual work volume before downloading packages.
-  "${PYTHON:-python3}" - "$script_dir" "$work_dir" <<'PY'
+  min_free_gib=100
+  if [[ "$action" == install ]]; then min_free_gib=${SGDM_INSTALL_MIN_FREE_GIB:-100}; fi
+  "${PYTHON:-python3}" - "$script_dir" "$work_dir" "$min_free_gib" <<'PY'
 import sys
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
 from preflight import check_output
-check_output(Path(sys.argv[2]), device="tpu", min_free_gib=100)
+minimum = int(sys.argv[3])
+if minimum <= 0:
+    raise ValueError("Installation free-space threshold must be positive")
+check_output(Path(sys.argv[2]), device="tpu", min_free_gib=minimum)
 PY
   mkdir -p "$work_dir"
   tools_dir="$work_dir/python-tools"
