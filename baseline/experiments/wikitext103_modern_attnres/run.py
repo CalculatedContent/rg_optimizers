@@ -26,7 +26,7 @@ import numpy as np
 BATCH, CTX, MICRO, EPOCHS, SEED = 128, 1024, 32, 50, 42
 LR = 0.001
 RUN = "adamw-modern-attnres-b128-lr0.001-e50"
-MODES = ("full", "gated", "hybrid", "depth")
+MODES = ("full", "gated", "hybrid", "depth", "head-gated-depth")
 
 
 def run_name(mode):
@@ -57,7 +57,25 @@ def protocol(work, mode="full"):
                    betas=[0.9, 0.95], clip=1.0,
                    init="Normal std .02; tied embeddings; zero depth pseudo-queries",
                    note="Matched WikiText experiment, not a Pile reproduction; LR is a starting point, not tuned.")
-    if mode == "depth":
+    if mode == "head-gated-depth":
+        from head_gated_depth_attention import GATE_INIT
+        cfg.residual_mode = mode
+        cfg.architecture_tag = "modern_full_attnres_head_gated_depth_v1"
+        cfg.head_depth_gate_init = GATE_INIT
+        cfg.depth_source_stride = 1
+        receipt.update(
+            architecture="Modern-29M-Full-AttnRes-Head-Gated-Depth-Attention",
+            residual_mode=mode,
+            depth_source_stride=1,
+            depth_query="Independent depth softmax for each query head; shared GQA keys",
+            depth_values="Blend current value and depth mixture using independent token-dependent query-head gates; recursively retain gated head values",
+            head_depth_gate_init=GATE_INIT,
+            gate_parameters=(cfg.num_hidden_layers-1)*cfg.num_attention_heads*(cfg.hidden_size//cfg.num_attention_heads+1),
+            init="Bit-identical Full AttnRes backbone; zero gate weights, logit(0.05) biases; fresh training from scratch.",
+            optimizer="AdamW",
+            config_source=["https://arxiv.org/abs/2603.15031", "https://arxiv.org/abs/2606.05014"],
+        )
+    elif mode == "depth":
         cfg.residual_mode = mode
         cfg.architecture_tag = "modern_full_attnres_depth_v1"
         cfg.depth_source_stride = 1
@@ -160,6 +178,8 @@ def archive(work, root, epoch, ww_python):
             writer.writerows(rows)
         tmp.replace(root / "epoch_reports.csv")
     subprocess.run([sys.executable, str(HERE / "analysis.py"), "plots", str(root)], check=True)
+    if root.name == run_name("head-gated-depth"):
+        subprocess.run([sys.executable, str(HERE / "head_gated_depth_attention" / "report.py"), str(root)], check=True)
     return rows
 
 def status(work, text):
