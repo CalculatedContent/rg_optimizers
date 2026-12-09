@@ -5,8 +5,8 @@ action=${1:-plan}
 mode=${2:-hybrid}
 hours=${OVERNIGHT_HOURS:-8}
 [[ $hours =~ ^[1-9][0-9]*$ ]] || { echo "OVERNIGHT_HOURS must be a positive whole number." >&2; exit 2; }
-case "$mode" in hybrid|gated|full|depth) ;; *) echo "Unknown residual mode: $mode" >&2; exit 2;; esac
-case "$action" in plan|status|start|resume|pause|verify|worker) ;; *) echo "Usage: $0 {plan|status|start|resume|pause|verify} [hybrid|gated|full]" >&2; exit 2;; esac
+case "$mode" in hybrid|gated|full|depth|head-gated-depth) ;; *) echo "Unknown residual mode: $mode" >&2; exit 2;; esac
+case "$action" in plan|status|start|resume|pause|verify|worker) ;; *) echo "Usage: $0 {plan|status|start|resume|pause|verify} [hybrid|gated|full|depth|head-gated-depth]" >&2; exit 2;; esac
 exp=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 mount_root=/mnt/disks/rg-data
 data_root="$mount_root/wiki103-seed42"
@@ -96,7 +96,7 @@ export PJRT_DEVICE=TPU PYTHONNOUSERSITE=1 HF_HOME="$work/huggingface" UV_PYTHON_
 # install into this run's own directory using the same PR 403 and TPU/XLA pins.
 shared="$exp/../stock_gpt2_sgdm_december_20261204"
 envroot=
-for candidate in "$work" "$mount_root/wiki103-modern-attnres" "$data_root"; do
+for candidate in "$work" "$mount_root/wiki103-modern-attnres" "$mount_root/wiki103-modern-depth-overnight" "$data_root"; do
   if [[ -x $candidate/venv-tpu-xla26/bin/python && -x $candidate/venv-ww-native/bin/python ]] &&
       "$candidate/venv-tpu-xla26/bin/python" -c 'import torch, torch_xla, transformers, pyarrow; from importlib.metadata import version; import sys; assert sys.version_info[:2] == (3, 11) and version("torch").split("+")[0] == version("torch-xla").split("+")[0] == "2.6.0" and transformers.__version__ == "4.46.3"' &&
       "$candidate/venv-ww-native/bin/python" -c 'import json, sys; from importlib.metadata import distribution, version; assert sys.version_info[:2] == (3,12); assert version("torch_tpu") == "0.3.0"; assert json.loads(distribution("weightwatcher").read_text("direct_url.json"))["vcs_info"]["commit_id"] == "ed0ea2a308ca052588c700d2a4b774934111c2b1"'; then
@@ -161,6 +161,8 @@ PY
 if [[ $action == verify ]]; then
   if [[ $mode == depth ]]; then
     "$trainpy" "$exp/depth_attention/test_depth.py"
+  elif [[ $mode == head-gated-depth ]]; then
+    "$trainpy" "$exp/head_gated_depth_attention/test_model.py"
   fi
   exit 0
 fi
