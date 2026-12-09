@@ -26,7 +26,7 @@ import numpy as np
 BATCH, CTX, MICRO, EPOCHS, SEED = 128, 1024, 32, 50, 42
 LR = 0.001
 RUN = "adamw-modern-attnres-b128-lr0.001-e50"
-MODES = ("full", "gated", "hybrid")
+MODES = ("full", "gated", "hybrid", "depth")
 
 
 def run_name(mode):
@@ -57,7 +57,20 @@ def protocol(work, mode="full"):
                    betas=[0.9, 0.95], clip=1.0,
                    init="Normal std .02; tied embeddings; zero depth pseudo-queries",
                    note="Matched WikiText experiment, not a Pile reproduction; LR is a starting point, not tuned.")
-    if mode != "full":
+    if mode == "depth":
+        cfg.residual_mode = mode
+        cfg.architecture_tag = "modern_full_attnres_depth_v1"
+        cfg.depth_source_stride = 1
+        receipt.update(
+            architecture="Modern-29M-Full-AttnRes-Depth-Attention",
+            residual_mode=mode,
+            depth_source_stride=1,
+            depth_query="Mean of three normalized query heads in each GQA group",
+            depth_values="Current raw value plus recursively mixed values from all previous blocks",
+            config_source=["https://arxiv.org/abs/2603.15031", "https://arxiv.org/abs/2606.05014"],
+            init="Identical parameters and initialization to the Full AttnRes baseline; no additional parameters.",
+        )
+    elif mode != "full":
         cfg.residual_mode = mode
         cfg.residual_streams = 4
         cfg.gate_rank = cfg.hidden_size // 8

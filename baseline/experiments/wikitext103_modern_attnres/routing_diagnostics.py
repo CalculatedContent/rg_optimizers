@@ -33,7 +33,7 @@ class RouteCollector:
             source, target = (destination, label) if kind == "write" else (label, destination)
             self.rows.append(dict(kind=kind, source=source, destination=target,
                                   n_values=observations, mean=avg, std=sd,
-                                  uniform_weight=1 / count if kind == "depth" else None))
+                                  uniform_weight=1 / count if kind in ("depth", "depth_kv", "depth_kv_head") else None))
 
     def write(self, root, step):
         if not self.rows:

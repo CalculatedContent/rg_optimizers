@@ -48,12 +48,23 @@ class Attention(nn.Module):
         a,b=x[...,0::2],x[...,1::2]
         c,s=self.cos[:t].to(x.dtype),self.sin[:t].to(x.dtype)
         return torch.stack((a*c-b*s,a*s+b*c),dim=-1).flatten(-2)
-    def forward(self,x):
+    def forward(self,x,depth_history=None,route_collector=None,depth_index=None):
         b,t,d=x.shape
         q=self.q(x).reshape(b,t,self.h,self.hd).transpose(1,2)
         k=self.k(x).reshape(b,t,self.g,self.hd).transpose(1,2)
         v=self.v(x).reshape(b,t,self.g,self.hd).transpose(1,2)
         q,k=self.rope(rms(q)),self.rope(rms(k))
+        if depth_history is not None:
+            from depth_attention.mix import mix_values
+            v, weights = mix_values(q, k, v, depth_history)
+            depth_history.append((k, v))
+            if route_collector is not None:
+                names = [f"block_{i}.attn" for i in range(len(depth_history))]
+                dest = f"block_{depth_index}.attn"
+                route_collector.record("depth_kv", dest, names, weights.detach())
+                for group in range(self.g):
+                    route_collector.record("depth_kv_head", f"{dest}.kv{group}", names,
+                                           weights[:, group].detach())
         k=k.repeat_interleave(self.h//self.g,dim=1)
         v=v.repeat_interleave(self.h//self.g,dim=1)
         z=F.scaled_dot_product_attention(q,k,v,is_causal=True)

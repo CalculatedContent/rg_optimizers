@@ -104,6 +104,9 @@ def build_decoder(config, mode=None, streams=None, gate_rank=None):
         mode = getattr(config, "residual_mode", "full")
     if mode == "full":
         return Decoder(config)
+    if mode == "depth":
+        from depth_attention import DepthDecoder
+        return DepthDecoder(config)
     if mode not in ("gated", "hybrid"):
         raise ValueError(f"Unknown residual mode {mode!r}, expected full, gated or hybrid")
     if streams is None:
