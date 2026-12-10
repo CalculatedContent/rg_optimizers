@@ -1,0 +1,60 @@
+name: Shakespeare SGDM architecture grid
+on:
+  push:
+    branches: [shakespeare-sgdm-grid-20261209]
+    paths: ['.github/workflows/shakespeare-sgdm-grid.yml']
+permissions:
+  contents: read
+jobs:
+  train:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        arm: [qk_projection_mix, realformer, m3_qk, m3_full, bounded_streams]
+        lr: ['0.05', '0.1', '0.2', '0.4']
+        momentum: ['0.9']
+    env:
+      SOURCE: short_test_adamw_graft/experiments/2026-11-24_five_seeds
+      EXP: short_test_adamw_graft/experiments/2026-12-09_correlation_architectures
+      OMP_NUM_THREADS: 1
+      MKL_NUM_THREADS: 1
+      OPENBLAS_NUM_THREADS: 1
+      NUMEXPR_NUM_THREADS: 1
+      SHORT_GPT_DEVICE: cpu
+      MPLBACKEND: Agg
+      SGDM_LR: ${{ matrix.lr }}
+      SGDM_MOMENTUM: ${{ matrix.momentum }}
+      VARIANT: ${{ matrix.arm }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/requirements.txt
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/experiment_inputs.zip
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/run_additional_seed.py
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/frozen_source/
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/data/
+            /short_test_adamw_graft/experiments/2026-12-09_correlation_architectures/experiment.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.14'
+      - run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
+          python -m pip install -r "$SOURCE/requirements.txt"
+          python -m zipfile -e "$SOURCE/experiment_inputs.zip" "$SOURCE"
+          python -m py_compile "$EXP/experiment.py"
+      - run: |
+          set -euo pipefail
+          d="$EXP/runs/$VARIANT/seed_1340"
+          mkdir -p "$d"
+          python -u "$EXP/experiment.py" "$VARIANT" 2>&1 | tee "$d/training.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sgdm-${{ matrix.arm }}-lr${{ matrix.lr }}-m${{ matrix.momentum }}-seed1340
+          path: short_test_adamw_graft/experiments/2026-12-09_correlation_architectures/runs/
+          retention-days: 90
