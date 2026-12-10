@@ -1,0 +1,52 @@
+name: Verify SETOL truncation with native WeightWatcher
+on:
+  push:
+    branches: [ww-msd-setol-replication-20261210]
+    paths: ['.github/workflows/msd-native.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            experiments/setol_msd/2026-12-10_replication
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48641196478
+          pattern: 'setol-*'
+          path: download
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48641625757
+          name: sgdm-five
+          path: download/sgdm-five
+      - name: Pin CPU and spectral dependencies
+        run: |
+          ln -s download/setol-mnist-idx mnist
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
+          python -m pip install 'git+https://github.com/CalculatedContent/weightwatcher.git@69881fe07cedd1c4f640096f69d3b594afb8a988' powerlaw==2.0.0 matplotlib==3.10.8 pandas==2.2.3 numpy==2.3.5 scipy==1.17.0
+      - name: Score all layers, then rerun joint FC1 and FC2 truncations
+        run: python experiments/setol_msd/2026-12-10_replication/native_check.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: msd-native-verification
+          path: verified/
+          if-no-files-found: error
+
