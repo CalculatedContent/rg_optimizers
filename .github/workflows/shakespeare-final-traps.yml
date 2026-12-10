@@ -9,7 +9,7 @@ permissions:
 jobs:
   traps:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/setup-python@v5
         with:
@@ -44,7 +44,10 @@ jobs:
                       torch.manual_seed(1340)
                       m=nn.Sequential(nn.Linear(v.shape[1],v.shape[0],bias=False))
                       with torch.no_grad(): m[0].weight.copy_(v)
-                      d=ww.WeightWatcher(model=m).analyze(randomize=True,plot=False,ERG=True,fix_fingers="clip_xmax")
+                      plotdir=pathlib.Path("trap-results")/"spectra"/arm/(name+"."+role)
+                      plotdir.mkdir(parents=True,exist_ok=True)
+                      d=ww.WeightWatcher(model=m).analyze(randomize=True,plot=True,savefig=str(plotdir.resolve()),ERG=True,fix_fingers="clip_xmax")
+                      plt.close("all")
                       assert len(d)==1,(arm,name,role,len(d))
                       col=next((c for c in ("rand_num_spikes","num_rand_spikes") if c in d),None)
                       assert col is not None,list(d.columns)
@@ -56,6 +59,7 @@ jobs:
           df=pd.DataFrame(rows)
           assert df.architecture.nunique()==5 and (df.groupby("architecture").size()==26).all(),df.groupby("architecture").size()
           out=pathlib.Path("trap-results");out.mkdir(exist_ok=True)
+          assert any((out/"spectra").rglob("*.png")),"No spectral PNGs saved"
           df.to_csv(out/"per_matrix.csv",index=False)
           tot=df.groupby("architecture").traps.sum()
           tot.to_csv(out/"totals.csv")
@@ -66,6 +70,6 @@ jobs:
           python /tmp/traps.py
       - uses: actions/upload-artifact@v4
         with:
-          name: shakespeare-final-erg-fingers
+          name: shakespeare-final-erg-fingers-plots
           path: trap-results/
           if-no-files-found: error
