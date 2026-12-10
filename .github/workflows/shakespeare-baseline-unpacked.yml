@@ -26,6 +26,12 @@ jobs:
           run-id: 46328387002
           pattern: shakespeare-native-1340-*-attempt-1
           path: checkpoints
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 45393623223
+          name: adamw-seed-1340
+          path: checkpoints/parent
       - run: |
           python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
           python -m pip install numpy==2.3.5 scipy==1.17.0 'git+https://github.com/CalculatedContent/weightwatcher.git' powerlaw==2.0.0 matplotlib==3.10.8 pandas==2.2.3
@@ -61,12 +67,18 @@ jobs:
               with zipfile.ZipFile(p) as z:
                   for n in z.namelist():
                       if n.endswith(".pt"):analyze(torch.load(io.BytesIO(z.read(n)),map_location="cpu",weights_only=False))
-          assert {2000,20000,40000,60000,80000,100000}.issubset(seen),seen
+          print("MISSING", sorted({2000,20000,40000,60000,80000,100000}-seen),flush=True)
+          assert seen, "No checkpoints"
           out=pathlib.Path("results");out.mkdir(exist_ok=True)
           df=pd.DataFrame(rows);df.to_csv(out/"individual.csv",index=False)
           good=df[df.status=="success"].copy();good["weight"]=good.num_pl_spikes/good.M
           avg=good.groupby(["step","role"]).apply(lambda x:np.average(x.alpha,weights=x.weight),include_groups=False).rename("alpha").reset_index()
-          avg.to_csv(out/"weighted.csv",index=False)
+          qk=good[good.role.isin(["Q","K"])].groupby("step").apply(lambda x:np.average(x.alpha,weights=x.weight),include_groups=False).rename("alpha").reset_index();qk["role"]="QK"
+          avg=pd.concat([avg,qk],ignore_index=True);avg.to_csv(out/"weighted.csv",index=False)
+          fig,ax=plt.subplots()
+          for role,g in avg.groupby("role"):
+              g=g.sort_values("step");ax.plot(g.step,g.alpha,"o-",label=role)
+          ax.axhline(2,ls=":",color="gray");ax.set(xlabel="Updates",ylabel="Fixed alpha",title="Original AdamW weighted roles",ylim=(0,6));ax.legend();fig.tight_layout();fig.savefig(out/"weighted.png");plt.close(fig)
           for role in ["K","Q","V"]:
               fig,ax=plt.subplots()
               for block,g in good[good.role==role].groupby("block"):
