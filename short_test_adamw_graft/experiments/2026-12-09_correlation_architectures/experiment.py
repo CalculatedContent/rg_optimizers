@@ -29,6 +29,7 @@ import weightwatcher as ww
 ARMS = ("qk_projection_mix", "realformer", "m3_qk", "m3_full", "bounded_streams")
 SEED = 1340
 SCHEDULE = dict(run.SCHEDULE)
+RECIPE = dict(run.SGDM, peak_lr=float(os.environ["SGDM_LR"]), momentum=float(os.environ["SGDM_MOMENTUM"]))
 GROUPS = 4
 GAMMA = .25
 
@@ -150,8 +151,8 @@ def setup(arm,seed):
     params=list(model.parameters())
     groups=[dict(params=[p for p in params if p.ndim>=2],weight_decay=run.ADAM["weight_decay"]),
             dict(params=[p for p in params if p.ndim<2],weight_decay=0.)]
-    opt=torch.optim.AdamW(groups,lr=run.ADAM["peak_lr"],betas=tuple(run.ADAM["betas"]),eps=1e-8,fused=False,foreach=False)
-    return model,opt,rng,run.ADAM
+    opt=torch.optim.SGD(groups,lr=RECIPE["peak_lr"],momentum=RECIPE["momentum"],dampening=0.,nesterov=False,foreach=False)
+    return model,opt,rng,RECIPE
 
 def valid(f):
     return f.get("status")=="success" and all(isinstance(f.get(k),(int,float)) and math.isfinite(f[k]) for k in ("alpha","M","num_pl_spikes","D")) and 0<f["num_pl_spikes"]<=f["M"] and f["D"]>=0
@@ -206,7 +207,7 @@ def spectra(model):
     for method in ("raw","clip_xmax"):
         subset=[r for r in rows if r["method"]==method]
         summary[method]={tag:metrics([r["fit"] for r in subset if r["role"] in roles]) for tag,roles in
-                         (("all",("packed","matrix")),("Q",("Q",)),("K",("K",)),("V",("V",)),("QK",("Q","K")))}
+                         (("all",("matrix","Q","K","V")),("Q",("Q",)),("K",("K",)),("V",("V",)),("QK",("Q","K")))}
     return dict(rows=rows,summary=summary)
 
 def routing_snapshot(model):
@@ -232,7 +233,7 @@ def preflight(arm,data):
         x2[:,32:]=(x2[:,32:]+1)%model.config.vocab_size
         b,_=model(x2,y)
         torch.testing.assert_close(a[:,:32],b[:,:32],atol=2e-5,rtol=2e-5)
-    loss,norm=run.previous.update(model,opt,rng,data["train"],0,run.ADAM,SCHEDULE)
+    loss,norm=run.previous.update(model,opt,rng,data["train"],0,RECIPE,SCHEDULE)
     assert math.isfinite(loss) and math.isfinite(norm)
     for name,p in model.named_parameters():
         assert p.grad is not None and torch.isfinite(p.grad).all(),name
@@ -253,7 +254,7 @@ def train(arm):
     design=run.design()
     design.pop("device",None)
     design.update(arms=[arm],seeds=[SEED],schedule=SCHEDULE,variant=arm,
-                  source_sha256=base.sha(Path(__file__)),
+                  source_sha256=base.sha(Path(__file__)), optimizer_recipe=RECIPE,
                   notes="Exploratory single seed. Same historical 20k recipe; no alpha regularization. M3 and bounded streams are simplified inspired variants.",
                   spectral="Per-matrix raw and clip_xmax; individual Q K V slices; k/M weighting; legacy KS-adjusted weighting also saved.")
     run.previous.freeze(manifest,design)
@@ -265,7 +266,7 @@ def train(arm):
                  routing=routing_snapshot(model))
         base.write_json(folder/f"evaluation_{step:06d}.json",row)
         print(json.dumps(dict(variant=arm,step=step,validation_ppl=val["perplexity"],
-                              QK_fixed=spec["summary"]["clip_xmax"]["QK"])),flush=True)
+                              all_fixed=spec["summary"]["clip_xmax"]["all"], QK_fixed=spec["summary"]["clip_xmax"]["QK"])),flush=True)
         return row
     with patch.object(run,"setup",setup),patch.object(run,"examine",examine):
         run.trial(ROOT/"runs",data,arm,SEED,SCHEDULE,SCHEDULE["max_steps"],base.sha(manifest))
