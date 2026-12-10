@@ -22,7 +22,7 @@ jobs:
           path: checkpoints
       - run: |
           python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
-          python -m pip install numpy==2.3.5 scipy==1.17.0 weightwatcher==0.8.8 powerlaw==2.0.0 matplotlib==3.10.8 pandas==2.2.3
+          python -m pip install numpy==2.3.5 scipy==1.17.0 'git+https://github.com/CalculatedContent/weightwatcher.git' powerlaw==2.0.0 matplotlib==3.10.8 pandas==2.2.3
       - name: Analyze final checkpoints only
         run: |
           cat > /tmp/traps.py <<'PY'
