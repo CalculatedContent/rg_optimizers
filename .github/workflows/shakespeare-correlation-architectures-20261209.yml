@@ -1,0 +1,72 @@
+name: Shakespeare correlation-flow architecture pilots (five parallel)
+on:
+  push:
+    branches: [shakespeare-correlation-architectures-20261209]
+    paths:
+      - .github/workflows/shakespeare-correlation-architectures-20261209.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: shakespeare-correlation-architectures-20261209
+  cancel-in-progress: false
+env:
+  SOURCE: short_test_adamw_graft/experiments/2026-11-24_five_seeds
+  EXP: short_test_adamw_graft/experiments/2026-12-09_correlation_architectures
+  OMP_NUM_THREADS: "1"
+  MKL_NUM_THREADS: "1"
+  OPENBLAS_NUM_THREADS: "1"
+  NUMEXPR_NUM_THREADS: "1"
+  SHORT_GPT_DEVICE: cpu
+  MPLBACKEND: Agg
+jobs:
+  train:
+    name: ${{ matrix.variant }} / seed 1340
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        variant: [qk_projection_mix, realformer, m3_qk, m3_full, bounded_streams]
+    env:
+      VARIANT: ${{ matrix.variant }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/requirements.txt
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/experiment_inputs.zip
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/run_additional_seed.py
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/frozen_source/
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/data/
+            /short_test_adamw_graft/experiments/2026-12-09_correlation_architectures/experiment.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.14"
+      - name: Install frozen runtime and check syntax
+        run: |
+          set -euo pipefail
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
+          python -m pip install -r "$SOURCE/requirements.txt"
+          python -m zipfile -e "$SOURCE/experiment_inputs.zip" "$SOURCE"
+          python -m py_compile "$EXP/experiment.py"
+      - name: Preflight and train matched 20k pilot
+        shell: bash
+        run: |
+          set -euo pipefail
+          d="$EXP/runs/$VARIANT/seed_1340"
+          mkdir -p "$d"
+          timeout --signal=INT --kill-after=45s 310m python -u "$EXP/experiment.py" "$VARIANT" 2>&1 | tee "$d/training.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shakespeare-correlation-${{ matrix.variant }}-seed-1340
+          path: |
+            ${{ env.EXP }}/runs/${{ matrix.variant }}/seed_1340/
+            !${{ env.EXP }}/runs/${{ matrix.variant }}/seed_1340/*.tmp
+            !${{ env.EXP }}/runs/${{ matrix.variant }}/seed_1340/*.lock
+          if-no-files-found: warn
+          retention-days: 90
+          compression-level: 1
