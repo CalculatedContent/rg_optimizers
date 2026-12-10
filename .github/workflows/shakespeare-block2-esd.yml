@@ -60,7 +60,12 @@ jobs:
           np.random.seed(1340)
           torch.manual_seed(1340)
           model = GPT(GPTConfig(**design["architecture"]))
-          data = load_data(experiments / "2026-11-24_five_seeds/data/input.txt")
+          corpus = experiments / "2026-11-24_five_seeds/data/input.txt"
+          if not corpus.exists():
+              from urllib.request import urlretrieve
+              corpus.parent.mkdir(exist_ok=True)
+              urlretrieve("https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt", corpus)
+          data = load_data(corpus)
           np.save(out / "validation.npy", data["validation"])
           check = {"torch": torch.__version__, "seed": 1340}
           archive = run / "checkpoints.zip"
