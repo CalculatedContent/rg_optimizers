@@ -1,0 +1,101 @@
+name: Original Shakespeare SGDM unpacked QKV 200k
+on:
+  push:
+    branches: [shakespeare-sgdm-unpacked-200k-20261209]
+    paths: ['.github/workflows/shakespeare-sgdm-unpacked.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  refit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: shakespeare-sgdm-replay-20261124
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /short_test_adamw_graft/experiments/2026-11-24_sgdm_replay/runs/seed_1340/checkpoints.zip
+      - name: Recover original parent archive
+        run: |
+          mkdir -p checkpoints/parent
+          git show HEAD:short_test_adamw_graft/experiments/2026-11-24_sgdm_replay/runs/seed_1340/checkpoints.zip > checkpoints/parent/checkpoints.zip
+          test -s checkpoints/parent/checkpoints.zip
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46210513189
+          name: shakespeare-sgdm-100k-seed-1340-46210513189-1
+          path: checkpoints/100k
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47393916493
+          name: sgdm-post-47393916493-seed-1340
+          path: checkpoints/200k
+      - run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
+          python -m pip install numpy==2.3.5 scipy==1.17.0 'git+https://github.com/CalculatedContent/weightwatcher.git' powerlaw==2.0.0 matplotlib==3.10.8 pandas==2.2.3
+      - name: Unpack and fit actual saved checkpoints
+        run: |
+          cat > /tmp/refit.py <<'PY'
+          import pathlib, zipfile, io, torch, numpy as np, pandas as pd, weightwatcher as ww
+          import matplotlib
+          matplotlib.use("Agg")
+          import matplotlib.pyplot as plt
+          from torch import nn
+          torch.set_num_threads(1)
+          paths=list(pathlib.Path("checkpoints").rglob("*.pt"))
+          archives=list(pathlib.Path("checkpoints").rglob("*.zip"))+list(pathlib.Path("short_test_adamw_graft").rglob("*.zip"))
+          seen=set(); rows=[]
+          def analyze(ck):
+              step=ck["progress"]["step"]
+              if step in seen:return
+              assert ck["identity"]["seed"]==1340 and ck["identity"]["arm"]=="sgdm"
+              seen.add(step)
+              for name,w in ck["model"].items():
+                  if not name.endswith(".attn.c_attn.weight"):continue
+                  for role,v in zip(("Q","K","V"),w.chunk(3,dim=0)):
+                      np.random.seed(1340);torch.manual_seed(1340)
+                      m=nn.Sequential(nn.Linear(v.shape[1],v.shape[0],bias=False))
+                      with torch.no_grad():m[0].weight.copy_(v)
+                      d=ww.WeightWatcher(model=m).analyze(randomize=True,ERG=True,fix_fingers="clip_xmax")
+                      row=dict(d.iloc[0].to_dict(),step=step,role=role,block=int(name.split(".")[2]))
+                      rows.append(row)
+                      print("FIT",step,role,row["block"],row["alpha"],row["num_pl_spikes"],row["M"],row["status"],flush=True)
+          for p in paths:analyze(torch.load(p,map_location="cpu",weights_only=False))
+          for p in archives:
+              with zipfile.ZipFile(p) as z:
+                  for n in z.namelist():
+                      if n.endswith(".pt"):analyze(torch.load(io.BytesIO(z.read(n)),map_location="cpu",weights_only=False))
+          print("MISSING", sorted({2000,20000,100000,200000}-seen),flush=True)
+          assert seen, "No checkpoints"
+          out=pathlib.Path("results");out.mkdir(exist_ok=True)
+          df=pd.DataFrame(rows);df.to_csv(out/"individual.csv",index=False)
+          good=df[df.status=="success"].copy();good["weight"]=good.num_pl_spikes/good.M
+          avg=good.groupby(["step","role"]).apply(lambda x:np.average(x.alpha,weights=x.weight),include_groups=False).rename("alpha").reset_index()
+          qk=good[good.role.isin(["Q","K"])].groupby("step").apply(lambda x:np.average(x.alpha,weights=x.weight),include_groups=False).rename("alpha").reset_index();qk["role"]="QK"
+          avg=pd.concat([avg,qk],ignore_index=True);avg.to_csv(out/"weighted.csv",index=False)
+          fig,ax=plt.subplots()
+          for role,g in avg.groupby("role"):
+              g=g.sort_values("step");ax.plot(g.step,g.alpha,"o-",label=role)
+          ax.axhline(2,ls=":",color="gray");ax.set(xlabel="Updates",ylabel="Fixed alpha",title="Original SGDM weighted roles",ylim=(0,6));ax.legend();fig.tight_layout();fig.savefig(out/"weighted.png");plt.close(fig)
+          for role in ["K","Q","V"]:
+              fig,ax=plt.subplots()
+              for block,g in good[good.role==role].groupby("block"):
+                  g=g.sort_values("step");ax.plot(g.step,g.alpha,"o-",label=f"L{block}")
+              g=avg[avg.role==role].sort_values("step");ax.plot(g.step,g.alpha,"k--o",label="k/M weighted")
+              ax.axhline(2,ls=":",color="gray");ax.set(xlabel="Updates",ylabel="Fixed alpha",title=f"Original SGDM {role}, saved checkpoints",ylim=(0,6));ax.legend();fig.tight_layout();fig.savefig(out/f"{role}.png");plt.close(fig)
+          print("CHECKPOINTS",sorted(seen),flush=True)
+          print(avg.to_string(index=False),flush=True)
+          PY
+          python /tmp/refit.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: original-sgdm-unpacked-200k
+          path: results/
