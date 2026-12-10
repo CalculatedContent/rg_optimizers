@@ -22,7 +22,7 @@ jobs:
           path: checkpoints
       - run: |
           python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
-          python -m pip install numpy==2.3.5 scipy==1.17.0 weightwatcher==0.7.7 powerlaw==2.0.0 matplotlib==3.10.8 pandas==2.2.3
+          python -m pip install numpy==2.3.5 scipy==1.17.0 weightwatcher==0.8.8 powerlaw==2.0.0 matplotlib==3.10.8 pandas==2.2.3
       - name: Analyze final checkpoints only
         run: |
           cat > /tmp/traps.py <<'PY'
@@ -44,13 +44,14 @@ jobs:
                       torch.manual_seed(1340)
                       m=nn.Sequential(nn.Linear(v.shape[1],v.shape[0],bias=False))
                       with torch.no_grad(): m[0].weight.copy_(v)
-                      d=ww.WeightWatcher(model=m).analyze(randomize=True,plot=False,fix_fingers="clip_xmax")
+                      d=ww.WeightWatcher(model=m).analyze(randomize=True,plot=False,ERG=True,fix_fingers="clip_xmax")
                       assert len(d)==1,(arm,name,role,len(d))
                       col=next((c for c in ("rand_num_spikes","num_rand_spikes") if c in d),None)
                       assert col is not None,list(d.columns)
                       count=d.iloc[0][col]
                       assert np.isfinite(count) and count>=0 and int(count)==count
-                      rows.append(dict(architecture=arm,matrix=name,role=role,traps=int(count),alpha=d.iloc[0]["alpha"]))
+                      assert "ERG_gap" in d and "D" in d,list(d.columns)
+                      rows.append(dict(d.iloc[0].to_dict(),architecture=arm,matrix=name,role=role,traps=int(count)))
                       print(rows[-1],flush=True)
           df=pd.DataFrame(rows)
           assert df.architecture.nunique()==5 and (df.groupby("architecture").size()==26).all(),df.groupby("architecture").size()
@@ -65,6 +66,6 @@ jobs:
           python /tmp/traps.py
       - uses: actions/upload-artifact@v4
         with:
-          name: shakespeare-final-correlation-traps
+          name: shakespeare-final-erg-fingers
           path: trap-results/
           if-no-files-found: error
