@@ -1,0 +1,115 @@
+name: Verify five frozen Shakespeare SGDM checkpoint pairs
+on:
+  push:
+    branches: [ww-msd-setol-replication-20261210]
+    paths: ['.github/workflows/msd-five-seeds.yml']
+permissions:
+  contents: read
+env:
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+jobs:
+  shakespeare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c98a8d5b6d5828da2b6c2fd2d98291dcc2997eb8
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/frozen_source/
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/data/input.txt
+            /short_test_adamw_graft/experiments/2026-11-24_sgdm_replay/runs/
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.14'
+      - name: Match the recorded CPU setup
+        run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
+          python -m pip install numpy==2.3.5 scipy==1.17.0
+      - name: Reconstruct initialization and verify both models
+        run: |
+          python - <<'PY'
+          """Export model tensors and verify the replay's step-zero fingerprint."""
+          import hashlib
+          import json
+          from pathlib import Path
+          import random
+          import sys
+          import zipfile
+          
+          import numpy as np
+          import torch
+          
+          experiments = Path("short_test_adamw_graft/experiments")
+          source = experiments / "2026-11-24_five_seeds/frozen_source"
+          expected_archives = {"1340":"9951cf00516ff0490c8355a2736cc463d1a08129","1341":"1fc488d79f99977213ee8dbe43753fe3f5bad06c","1342":"10853a6d46406d554a12df46d31fc557f6cf836e","1343":"49debd3a91a556fd43ed5113ab6bda1e49c7c5c4","1344":"75898711e6cf39c8b47396d5e9bb3f682acd4121"}
+          for seed in range(1340,1345):
+              run = experiments / f"2026-11-24_sgdm_replay/runs/seed_{seed}"
+              out = Path("spectral-inputs") / f"seed_{seed}"
+              out.mkdir(exist_ok=True,parents=True)
+              design = json.loads((run / "design.json").read_text())
+              results = json.loads((run / f"sgdm/seed_{seed}/result.json").read_text())
+              for path, expected in design["sources"].items():
+                  assert hashlib.sha256((source / path).read_bytes()).hexdigest() == expected, path
+              sys.path.insert(0, str(source / "short_test"))
+              from common import GPT, GPTConfig, full_eval, load_data
+              
+              torch.set_num_threads(1)
+              random.seed(seed)
+              np.random.seed(seed)
+              torch.manual_seed(seed)
+              model = GPT(GPTConfig(**design["architecture"]))
+              corpus = experiments / "2026-11-24_five_seeds/data/input.txt"
+              if not corpus.exists():
+                  from urllib.request import urlretrieve
+                  corpus.parent.mkdir(exist_ok=True)
+                  urlretrieve("https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt", corpus)
+              data = load_data(corpus)
+              np.save(out / "validation.npy", data["validation"])
+              check = {"torch": torch.__version__, "seed": seed}
+              archive = run / "checkpoints.zip"
+              raw = archive.read_bytes()
+              git_hash = hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()
+              assert git_hash == expected_archives[str(seed)]
+              check["archive_git_blob"] = git_hash
+              for tag, step in [("initial", 0), ("final", 20000), ("early", 2000)]:
+                  if step:
+                      with zipfile.ZipFile(archive) as z:
+                          with z.open(f"checkpoint_{step}.pt") as fp:
+                              ck = torch.load(fp, map_location="cpu", weights_only=False)
+                      assert ck["identity"] == results["identity"] and ck["progress"]["step"] == step
+                      model.load_state_dict(ck["model"])
+                  arrays = {k: w.detach().cpu().numpy() for k, w in model.state_dict().items()}
+                  np.savez_compressed(out / (tag + ".npz"), **arrays)
+                  row = next(r for r in results["history"] if r["step"] == step)
+                  observed = full_eval(model, data["validation"])["loss_nats_per_character"]
+                  errors = {}
+                  for matrix in row["alpha"]["matrices"]:
+                      w = arrays[matrix["matrix"]].astype(float)
+                      lmax = np.linalg.svd(w, compute_uv=False)[0]**2
+                      errors[matrix["matrix"]] = float(lmax / matrix["fits"][0]["lambda_max"] - 1)
+                  check[tag] = dict(loss=observed, recorded=row["validation_loss"], relative_errors=errors)
+                  print(tag, check[tag], flush=True)
+              (out / "checks.json").write_text(json.dumps(check, indent=2))
+              (out / "design.json").write_bytes((run / "design.json").read_bytes())
+              for tag in ("initial", "final", "early"):
+                  assert abs(check[tag]["loss"] - check[tag]["recorded"]) < 1e-5
+                  assert max(map(abs, check[tag]["relative_errors"].values())) < 1e-4
+              
+              
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sgdm-five
+          path: spectral-inputs/
+          if-no-files-found: error
+
