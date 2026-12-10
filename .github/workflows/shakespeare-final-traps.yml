@@ -1,0 +1,70 @@
+name: Shakespeare final checkpoint correlation traps
+on:
+  push:
+    branches: [shakespeare-final-traps-20261209]
+    paths: ['.github/workflows/shakespeare-final-traps.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  traps:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48443254130
+          pattern: shakespeare-correlation-*-seed-1340
+          path: checkpoints
+      - run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
+          python -m pip install numpy==2.3.5 scipy==1.17.0 weightwatcher==0.7.7 powerlaw==2.0.0 matplotlib==3.10.8 pandas==2.2.3
+      - name: Analyze final checkpoints only
+        run: |
+          cat > /tmp/traps.py <<'PY'
+          import pathlib, torch, numpy as np, pandas as pd, weightwatcher as ww
+          import matplotlib
+          matplotlib.use("Agg")
+          import matplotlib.pyplot as plt
+          from torch import nn
+          rows=[]
+          for p in sorted(pathlib.Path("checkpoints").rglob("last.pt")):
+              ck=torch.load(p,map_location="cpu",weights_only=False)
+              arm=ck["identity"]["arm"]
+              assert ck["identity"]["seed"]==1340
+              for name,w in ck["model"].items():
+                  if w.ndim!=2 or not name.startswith("transformer."): continue
+                  parts=list(zip(("Q","K","V"),w.chunk(3,dim=0))) if name.endswith(".attn.c_attn.weight") else [("O" if ".attn.c_proj." in name else "MLP" if ".mlp." in name else "embedding",w)]
+                  for role,v in parts:
+                      np.random.seed(1340)
+                      torch.manual_seed(1340)
+                      m=nn.Sequential(nn.Linear(v.shape[1],v.shape[0],bias=False))
+                      with torch.no_grad(): m[0].weight.copy_(v)
+                      d=ww.WeightWatcher(model=m).analyze(randomize=True,plot=False,fix_fingers="clip_xmax")
+                      assert len(d)==1,(arm,name,role,len(d))
+                      col=next((c for c in ("rand_num_spikes","num_rand_spikes") if c in d),None)
+                      assert col is not None,list(d.columns)
+                      count=d.iloc[0][col]
+                      assert np.isfinite(count) and count>=0 and int(count)==count
+                      rows.append(dict(architecture=arm,matrix=name,role=role,traps=int(count),alpha=d.iloc[0]["alpha"]))
+                      print(rows[-1],flush=True)
+          df=pd.DataFrame(rows)
+          assert df.architecture.nunique()==5 and (df.groupby("architecture").size()==26).all(),df.groupby("architecture").size()
+          out=pathlib.Path("trap-results");out.mkdir(exist_ok=True)
+          df.to_csv(out/"per_matrix.csv",index=False)
+          tot=df.groupby("architecture").traps.sum()
+          tot.to_csv(out/"totals.csv")
+          print(tot)
+          ax=tot.plot.bar(ylabel="Correlation traps",rot=20);ax.figure.tight_layout();ax.figure.savefig(out/"totals.png");plt.close()
+          ax=df.groupby(["architecture","role"]).traps.sum().unstack(fill_value=0).plot.bar(stacked=True,ylabel="Correlation traps",rot=20);ax.figure.tight_layout();ax.figure.savefig(out/"by_role.png")
+          PY
+          python /tmp/traps.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shakespeare-final-correlation-traps
+          path: trap-results/
+          if-no-files-found: error
