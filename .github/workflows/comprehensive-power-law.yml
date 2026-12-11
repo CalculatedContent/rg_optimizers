@@ -1,0 +1,192 @@
+name: Comprehensive paired power-law and RG evaluation
+on:
+  push:
+    branches: [joint-mp-tail-estimator-20261210]
+    paths: ['.github/workflows/comprehensive-power-law.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  OMP_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  NUMEXPR_NUM_THREADS: '1'
+  SHORT_GPT_DEVICE: cpu
+  AUDIT: experiments/power_law_fit
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      synthetic: ${{ steps.plan.outputs.synthetic }}
+      real: ${{ steps.plan.outputs.real }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/power_law_fit
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install numpy==2.5.5 scipy==1.18.1 pandas scikit-learn
+      - run: python -m compileall -q "$AUDIT"
+      - name: Verify all estimator rows, paired omission and SVD reconstruction
+        run: |
+          PYTHONPATH="$AUDIT" python - <<'PY'
+          import numpy as np
+          import comprehensive as c
+          from functional_audit import Eval
+          rng=np.random.default_rng(122)
+          W=rng.normal(size=(32,64))/8
+          U,s,V=np.linalg.svd(W,full_matrices=False)
+          ev=Eval(lambda state:dict(norm=float(np.linalg.norm(state['w.weight']))),{'w.weight':W})
+          f=ev.intervention('w.weight',W,U,s,V)
+          assert abs(f(tuple(range(32)))['norm_delta'])<1e-10
+          rows=c.audit(s*s,W.shape,np.zeros(32),dict(cohort='smoke'),rng,99,func=f)
+          assert len(rows)==218,(len(rows),[r['method'] for r in rows])
+          assert len({r['method'] for r in rows})==109
+          for omit in (0,1):
+              rr=[r for r in rows if r['omit_top']==omit]
+              assert len(rr)==109
+              assert next(r for r in rr if r['method']=='MLE')['status']=='ok'
+              if omit: assert all(0 not in r['intervention_indices'] for r in rr)
+          assert any(r.get('functional_status')=='ok' for r in rows)
+          print('218 rows; paired omission and functional reconstruction validated')
+          PY
+      - id: plan
+        run: |
+          python - <<'PY'
+          import json,os
+          shapes=[(64,64),(128,128),(128,256),(100,300),(64,512),(300,784),(128,1024)]
+          cases=['pure_mp','lognormal','spike_only','overlap','separated','deep_overlap','smooth','finite','finger','collapse','additive_matrix','covariance','nonpareto_covariance']
+          syn=[dict(m=m,n=n,case=c,tag=f'{m}x{n}-{c}') for m,n in shapes for c in cases]
+          real=[]
+          def cohort(name,run,kind,shards,ref):
+              real.extend(dict(artifact=name,run=run,kind=kind,shards=shards,shard=i,ref=ref) for i in range(shards))
+          cohort('sgdm-five',48641625757,'shakespeare',48,'c98a8d5b6d5828da2b6c2fd2d98291dcc2997eb8')
+          for factor in (1,2,4,8,16,32):
+              cohort(f'setol-LR-{factor}',48641196478,'mnist',6,'')
+          for v in ('m3_qk','m3_full','realformer','bounded_streams','qk_projection_mix'):
+              cohort('joint-mp-tail-input-'+v,48680103982,'architecture',16,'3bf39744c0bdd683d2d4f2591d739b3b84baa95a')
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:
+              print('synthetic='+json.dumps({'include':syn},separators=(',',':')),file=f)
+              print('real='+json.dumps({'include':real},separators=(',',':')),file=f)
+          print(f'Planned {len(syn)} synthetic jobs and {len(real)} checkpoint jobs')
+          PY
+  synthetic:
+    needs: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix: ${{ fromJSON(needs.smoke.outputs.synthetic) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/power_law_fit
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install numpy==2.5.5 scipy==1.18.1
+      - run: python -u "$AUDIT/comprehensive.py" --shape ${{ matrix.m }} ${{ matrix.n }} --case ${{ matrix.case }} --reps 3 --bootstrap 1000 --out results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: comp-syn-${{ matrix.tag }}
+          path: results/
+          if-no-files-found: warn
+          retention-days: 90
+  checkpoints:
+    needs: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix: ${{ fromJSON(needs.smoke.outputs.real) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/power_law_fit
+      - uses: actions/checkout@v4
+        if: matrix.kind != 'mnist'
+        with:
+          ref: ${{ matrix.ref }}
+          path: frozen
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/frozen_source/
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/data/
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/requirements.txt
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/experiment_inputs.zip
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/run_additional_seed.py
+            /short_test_adamw_graft/experiments/2026-12-09_correlation_architectures/experiment.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.14'
+      - run: pip install numpy==2.5.5 scipy==1.18.1
+      - if: matrix.kind != 'mnist'
+        run: python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
+      - if: matrix.kind == 'architecture'
+        run: |
+          SOURCE=frozen/short_test_adamw_graft/experiments/2026-11-24_five_seeds
+          python -m pip install -r "$SOURCE/requirements.txt"
+          python -m zipfile -e "$SOURCE/experiment_inputs.zip" "$SOURCE"
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          run-id: ${{ matrix.run }}
+          github-token: ${{ github.token }}
+          path: inputs
+      - uses: actions/download-artifact@v4
+        if: matrix.kind == 'mnist'
+        with:
+          name: setol-mnist-idx
+          run-id: 48641196478
+          github-token: ${{ github.token }}
+          path: evaluation
+      - name: Fit, refit, shuffle and test exact SVD interventions
+        run: |
+          python -u "$AUDIT/comprehensive.py" --inputs inputs --evaluation evaluation --source frozen --cohort ${{ matrix.artifact }} --shards ${{ matrix.shards }} --shard ${{ matrix.shard }} --bootstrap 1000 --shuffles 8 --functional --out results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: comp-real-${{ matrix.artifact }}-${{ matrix.shard }}
+          path: results/
+          if-no-files-found: warn
+          retention-days: 90
+  summarize:
+    needs: [synthetic, checkpoints]
+    if: ${{ always() && (needs.synthetic.result != 'skipped' || needs.checkpoints.result != 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/power_law_fit
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install numpy pandas scipy scikit-learn
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: comp-*
+          path: inputs
+      - name: Record job-level completion before analyzing available rows
+        run: |
+          mkdir -p results
+          printf 'synthetic=%s\ncheckpoints=%s\n' '${{ needs.synthetic.result }}' '${{ needs.checkpoints.result }}' > results/job_status.txt
+          python -u "$AUDIT/comprehensive_summary.py" inputs results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: comprehensive-summary
+          path: results/
+          if-no-files-found: warn
+          retention-days: 90

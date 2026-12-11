@@ -99,6 +99,8 @@ def diag(x,ids,r,gauge,original,shape,cache,rng,B):
         if len(tail):
             t=np.log(tail/gauge)
             o.update(trace_log_fixed=float(t.sum()),trace_log_per_retained_fixed=float(t.mean()),trace_log_per_matrix_fixed=float(t.sum()/len(original)))
+    if len(bulk)>=4 and (not q or not mu):
+        q=min(1.,len(bulk)/max(shape));mu=float(bulk.mean());o.update(bulk_auxiliary_geometry=True,Q_effective=1/q,bulk_auxiliary_mean=mu)
     if len(bulk)>=4 and q and mu and q>0 and mu>0:
         F=distinct.mp(np.sort(bulk),q,mu)[0];emp=(np.arange(len(F))+.5)/len(F)
         o.update(bulk_hard_ks=ks(F),bulk_hard_cvm=float(np.mean((F-emp)**2)+1/(12*len(F)**2)),
@@ -183,7 +185,7 @@ def synthetic(args,rng):
 
 def real(args,rng):
     from functional_audit import evaluator
-    paths=sorted(p for p in args.inputs.rglob('*.npz') if p.name in ('initial.npz','best.npz','endpoint.npz','final.npz'))
+    paths=sorted(p for p in args.inputs.rglob('*.npz') if p.name in ('initial.npz','early.npz','best.npz','endpoint.npz','final.npz'))
     if not paths:raise RuntimeError('no checkpoint files')
     for ck in paths:
         ev=evaluator(args,ck) if args.functional else None
@@ -195,10 +197,12 @@ def real(args,rng):
             meta=dict(cohort=args.cohort,checkpoint=str(ck.relative_to(args.inputs)),matrix=name,matrix_id=args.cohort+'|'+key,control='original')
             f=ev.intervention(name,w,U,s,V) if ev else None
             original=audit(lam,w.shape,loc,meta,rng,args.bootstrap,fast=args.fast,func=f)
-            controls=[]
+            controls=[];ds=[]
             for i in range(args.shuffles):
                 Z=rng.permutation(w.ravel()).reshape(w.shape)
                 u,t,v=np.linalg.svd(Z.astype(float),full_matrices=False)
+                z=t*t
+                ds.append(ks(distinct.mp(np.sort(z),min(w.shape)/max(w.shape),z.mean())[0]))
                 controls.extend(audit(t*t,w.shape,np.maximum(distinct.loc_z(u),distinct.loc_z(v.T)),dict(meta,control='entry_shuffle',shuffle=i),rng,args.bootstrap,fast=args.fast))
             for r in original:
                 match=[v for v in controls if v['method']==r['method'] and v['omit_top']==r['omit_top']]
@@ -209,10 +213,6 @@ def real(args,rng):
                         r['shuffle_tail_rank_p']=(1+sum(v['selected_rank']>=r['selected_rank'] for v in valid))/(1+len(valid))
                     r['shuffle_successes']=len(valid);r['shuffle_reps']=len(match)
             # Compute physical matrix randomization distance independently of estimator.
-            ds=[]
-            for i in range(args.shuffles):
-                z=np.linalg.svd(rng.permutation(w.ravel()).reshape(w.shape),compute_uv=False)**2
-                ds.append(ks(distinct.mp(np.sort(z),min(w.shape)/max(w.shape),z.mean())[0]))
             for r in original:
                 if ds:r.update(randomized_mp_ks_mean=float(np.mean(ds)),randomized_mp_ks_sd=float(np.std(ds)),randomized_mp_ks_max=float(np.max(ds)))
             yield original+controls
