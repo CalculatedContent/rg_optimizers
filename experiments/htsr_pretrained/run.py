@@ -8,7 +8,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"power_law_fit"))
 import grid
 name=sys.argv[1]
 out=Path("results");out.mkdir(exist_ok=True)
-weights=getattr(models,{"vgg16":"VGG16_Weights","vgg19":"VGG19_Weights","alexnet":"AlexNet_Weights"}[name]).IMAGENET1K_V1
+weights=getattr(models,{"vgg11":"VGG11_Weights","vgg13":"VGG13_Weights","vgg16":"VGG16_Weights","vgg19":"VGG19_Weights"}[name]).IMAGENET1K_V1
 model=getattr(models,name)(weights=weights).eval()
 rows=[]
 for i,layer in enumerate(m for m in model.classifier if isinstance(m,torch.nn.Linear)):
