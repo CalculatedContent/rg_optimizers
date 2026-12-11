@@ -1,0 +1,117 @@
+name: Native WeightWatcher SETOL LR32 diagnostics
+on:
+  push:
+    branches: [ww-setol-lr32-native-diagnostics-20261210]
+    paths: [.github/workflows/ww-setol-lr32-native.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  diagnostics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Download and verify archived SETOL checkpoint ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl --fail --silent --show-error --location --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/CalculatedContent/rg_optimizers/actions/artifacts/16452838159/zip" -o setol-LR-32.zip
+          echo '38e7afd9234ab736dce78cf27577559e90ca5a4ff07ebaff43291d1b501c594b  setol-LR-32.zip' | sha256sum -c -
+          unzip -q setol-LR-32.zip -d checkpoints
+          test "$(find checkpoints -name final.npz | wc -l)" -eq 5
+      - name: Install pinned native WeightWatcher
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "numpy==1.26.4" "scipy==1.13.1" "pandas==2.2.3" "powerlaw==1.5"
+          python -m pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install "git+https://github.com/CalculatedContent/WeightWatcher.git@69881fe07cedd1c4f640096f69d3b594afb8a988"
+          python -m pip check
+      - name: Run native MP fit, randomization, ERG and finger correction
+        run: |
+          mkdir -p results
+          python -m pip freeze > results/environment.txt
+          python -u - <<'PY' 2>&1 | tee results/diagnostics.log
+          import hashlib, inspect, json, random
+          from pathlib import Path
+          from collections import OrderedDict
+          import numpy as np
+          import pandas as pd
+          import torch
+          from torch import nn
+          import weightwatcher as ww
+
+          out=Path("results")
+          flags=dict(mp_fit=True, randomize=True, ERG=True, fix_fingers="clip_xmax", xmax=None, pl_package="ww", min_evals=10, plot=False, savefig=False)
+          meta=dict(weightwatcher_version=getattr(ww,"__version__","unknown"), weightwatcher_commit="69881fe07cedd1c4f640096f69d3b594afb8a988", source_run=48641196478, artifact_id=16452838159, checkpoint_sha256=hashlib.sha256(Path("setol-LR-32.zip").read_bytes()).hexdigest(), flags=flags, randomization_seed_rule="32100 + training seed")
+          (out/"provenance.json").write_text(json.dumps(meta,indent=2))
+          print(meta,flush=True)
+          sig=inspect.signature(ww.WeightWatcher.analyze)
+          assert all(key in sig.parameters for key in flags), str(sig)
+          torch.set_num_threads(1)
+          frames=[]
+          errors=[]
+          for seed in range(5):
+              p=Path(f"checkpoints/LR_32/seed_{seed}/final.npz")
+              try:
+                  random.seed(32100+seed)
+                  np.random.seed(32100+seed)
+                  torch.manual_seed(32100+seed)
+                  with np.load(p,allow_pickle=False) as ck:
+                      assert int(ck["seed"])==seed and float(ck["lr"])==32
+                      model=nn.Sequential(OrderedDict([
+                          ("fc1",nn.Linear(784,300)),("relu1",nn.ReLU()),
+                          ("fc2",nn.Linear(300,100)),("relu2",nn.ReLU()),
+                          ("fc3",nn.Linear(100,10))]))
+                      with torch.no_grad():
+                          for idx, name in [(0,"fc1"),(2,"fc2"),(4,"fc3")]:
+                              layer=getattr(model,name)
+                              layer.weight.copy_(torch.from_numpy(ck[f"{idx}.weight"]))
+                              layer.bias.copy_(torch.from_numpy(ck[f"{idx}.bias"]))
+                      epoch=int(ck["epoch"])
+                  d=ww.WeightWatcher(model=model.eval()).analyze(**flags)
+                  d.insert(0,"seed",seed)
+                  d.insert(1,"checkpoint_epoch",epoch)
+                  d.insert(2,"learning_rate",32)
+                  d.insert(3,"checkpoint_sha256",hashlib.sha256(p.read_bytes()).hexdigest())
+                  d.to_csv(out/f"seed_{seed}.csv",index=False)
+                  required=["M","N","alpha","num_pl_spikes","num_ERG_spikes","ERG_gap","rand_num_spikes","num_traps","rand_bulk_max","bulk_max"]
+                  missing=set(required)-set(d.columns)
+                  assert not missing, f"Missing native WW metrics: {missing}"
+                  fc1=d[(d.M==300)&(d.N==784)]
+                  assert len(fc1)==1, f"FC1 rows: {len(fc1)}"
+                  assert fc1[required].notna().all().all(), f"Missing FC1 values: {fc1[required]}"
+                  frames.append(d)
+                  print(fc1[["seed","alpha","num_pl_spikes","num_ERG_spikes","ERG_gap","rand_num_spikes","num_traps","bulk_max","rand_bulk_max"]].to_string(index=False),flush=True)
+              except Exception as e:
+                  import traceback
+                  traceback.print_exc()
+                  errors.append({"seed":seed,"error":repr(e)})
+          (out/"errors.json").write_text(json.dumps(errors,indent=2))
+          if frames:
+              all_rows=pd.concat(frames,ignore_index=True)
+              all_rows.to_csv(out/"details.csv",index=False)
+              focus=all_rows[(all_rows.M==300)&(all_rows.N==784)]
+              focus.to_csv(out/"fc1.csv",index=False)
+              print(f"Completed {len(focus)} of 5 FC1 checkpoints",flush=True)
+          if errors or len(frames)!=5:
+              raise SystemExit("Incomplete diagnostics: see errors.json and native per-seed CSVs")
+          PY
+      - name: Preserve native per-seed results and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ww-setol-lr32-native-results
+          path: results/
+          if-no-files-found: warn
+          retention-days: 90
