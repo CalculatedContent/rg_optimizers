@@ -1,0 +1,170 @@
+name: Power-law restart • recover missing matrices and merge
+on:
+  push:
+    branches: [joint-mp-tail-estimator-20261210]
+    paths: ['.github/workflows/comprehensive-reconcile.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  OMP_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  NUMEXPR_NUM_THREADS: '1'
+  SHORT_GPT_DEVICE: cpu
+  AUDIT: experiments/power_law_fit
+concurrency:
+  group: comprehensive-resume-48699110765
+  cancel-in-progress: false
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 335
+    strategy:
+      max-parallel: 1
+      fail-fast: true
+      matrix:
+        window: [1, 2, 3, 4, 5, 6, 7, 8, 9]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/power_law_fit
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: receipts-*
+          path: receipts
+      - name: Validate arriving outputs from the two pinned runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo '{}' > receipt.json
+          python3 -u "$AUDIT/reconcile.py" collect
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: receipts-${{ matrix.window }}
+          path: receipt.json
+          overwrite: true
+          if-no-files-found: error
+  plan:
+    needs: collect
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      count: ${{ steps.check.outputs.count }}
+      matrix: ${{ steps.check.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/power_law_fit
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: receipts-*
+          path: receipts
+      - name: Select missing or invalid matrices only
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -u "$AUDIT/reconcile.py" plan
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-plan
+          path: plan
+          overwrite: true
+          if-no-files-found: error
+  retry:
+    needs: plan
+    if: needs.plan.outputs.count != '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/power_law_fit
+      - uses: actions/checkout@v4
+        if: matrix.kind == 'shakespeare' || matrix.kind == 'architecture'
+        with:
+          ref: ${{ matrix.ref }}
+          path: frozen
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/frozen_source/
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/data/
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/requirements.txt
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/experiment_inputs.zip
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/run_additional_seed.py
+            /short_test_adamw_graft/experiments/2026-12-09_correlation_architectures/experiment.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.14'
+      - run: pip install numpy==2.5.5 scipy==1.18.1
+      - if: matrix.kind == 'shakespeare' || matrix.kind == 'architecture'
+        run: python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
+      - if: matrix.kind == 'architecture'
+        run: |
+          SOURCE=frozen/short_test_adamw_graft/experiments/2026-11-24_five_seeds
+          python -m pip install -r "$SOURCE/requirements.txt"
+          python -m zipfile -e "$SOURCE/experiment_inputs.zip" "$SOURCE"
+      - uses: actions/download-artifact@v4
+        if: matrix.kind != 'synthetic'
+        with:
+          name: ${{ matrix.artifact }}
+          run-id: ${{ matrix.run }}
+          github-token: ${{ github.token }}
+          path: inputs
+      - uses: actions/download-artifact@v4
+        if: matrix.kind == 'mnist'
+        with:
+          name: setol-mnist-idx
+          run-id: 48641196478
+          github-token: ${{ github.token }}
+          path: evaluation
+      - uses: actions/download-artifact@v4
+        with:
+          name: coverage-plan
+          path: plan
+      - name: Replay missing matrices with the original seeds and controls
+        run: python -u "$AUDIT/reconcile.py" retry ${{ matrix.number }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: retry-${{ matrix.number }}
+          path: results/fits.jsonl
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 90
+  merge:
+    needs: [plan, retry]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.retry.result == 'success' || needs.retry.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/power_law_fit
+      - uses: actions/download-artifact@v4
+        with:
+          name: coverage-plan
+          path: plan
+      - name: Check every matrix identity and summarize the combined sweep
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -u "$AUDIT/reconcile.py" combine
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: comprehensive-merged-summary
+          path: summary
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 90
