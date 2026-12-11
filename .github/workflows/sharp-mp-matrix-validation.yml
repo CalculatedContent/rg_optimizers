@@ -1,0 +1,31 @@
+name: Sharp MP matrix validation
+on:
+  push:
+    branches: [sharp-mp-matrix-validation-20261211]
+    paths: ['.github/workflows/sharp-mp-matrix-validation.yml']
+  workflow_dispatch:
+jobs:
+  matrix-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        m: [64, 128, 256, 512, 1024]
+        q: [1, 2, 4]
+        shard: [0, 1, 2]
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy scipy pandas weightwatcher torch
+      - run: python experiments/sharp_mp_matrix_validation/run.py ${{ matrix.m }} ${{ matrix.q }} ${{ matrix.shard }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: matrix-${{ matrix.m }}-${{ matrix.q }}-${{ matrix.shard }}
+          path: results/
