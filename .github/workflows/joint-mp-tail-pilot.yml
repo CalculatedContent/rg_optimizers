@@ -1,0 +1,81 @@
+name: Joint MP-tail estimator pilot
+on:
+  push:
+    branches: [joint-mp-tail-estimator-20261210]
+    paths: ['.github/workflows/joint-mp-tail-pilot.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  OMP_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {tag: square-calibration, m: 128, n: 128, seed: 1210}
+          - {tag: square-holdout, m: 128, n: 128, seed: 1211}
+          - {tag: rectangular-calibration, m: 100, n: 300, seed: 1210}
+          - {tag: rectangular-holdout, m: 300, n: 784, seed: 1211}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/power_law_fit
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy scipy
+      - run: python -u experiments/power_law_fit/pilot.py --shape ${{ matrix.m }} ${{ matrix.n }} --seed ${{ matrix.seed }} --reps 20 --out results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pilot-${{ matrix.tag }}
+          path: results
+  checkpoints:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        include:
+          - {artifact: sgdm-five, run: 48641625757}
+          - {artifact: setol-LR-1, run: 48641196478}
+          - {artifact: setol-LR-2, run: 48641196478}
+          - {artifact: setol-LR-4, run: 48641196478}
+          - {artifact: setol-LR-8, run: 48641196478}
+          - {artifact: setol-LR-16, run: 48641196478}
+          - {artifact: setol-LR-32, run: 48641196478}
+          - {artifact: joint-mp-tail-input-m3_qk, run: 48680103982}
+          - {artifact: joint-mp-tail-input-m3_full, run: 48680103982}
+          - {artifact: joint-mp-tail-input-realformer, run: 48680103982}
+          - {artifact: joint-mp-tail-input-bounded_streams, run: 48680103982}
+          - {artifact: joint-mp-tail-input-qk_projection_mix, run: 48680103982}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/power_law_fit
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy scipy
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ matrix.run }}
+          name: ${{ matrix.artifact }}
+          github-token: ${{ github.token }}
+          path: inputs
+      - run: python -u experiments/power_law_fit/pilot.py --inputs inputs --out results --cohort ${{ matrix.artifact }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pilot-${{ matrix.artifact }}
+          path: results
