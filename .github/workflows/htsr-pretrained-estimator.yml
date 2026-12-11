@@ -1,0 +1,32 @@
+name: HTSR pretrained estimator
+on:
+  push:
+    branches: [htsr-pretrained-estimator-20261211]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [vgg16, vgg19, alexnet]
+    env:
+      OPENBLAS_NUM_THREADS: 4
+      OMP_NUM_THREADS: 4
+      MKL_NUM_THREADS: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install weightwatcher scipy numpy
+      - run: python experiments/htsr_pretrained/run.py ${{ matrix.model }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: htsr-${{ matrix.model }}
+          path: results/
