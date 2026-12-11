@@ -1,0 +1,51 @@
+name: Shakespeare Sharp MP at every archived state
+on:
+  push:
+    branches: [shakespeare-sharp-mp-checkpoints-20261211]
+    paths:
+      - '.github/workflows/shakespeare-sharp-mp-checkpoints.yml'
+      - 'experiments/power_law_fit/shakespeare_checkpoints/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  EXP: experiments/power_law_fit/shakespeare_checkpoints
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  WORKERS: '3'
+jobs:
+  refit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/power_law_fit
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.3.5 scipy==1.17.0
+      - name: Retrieve versioned model weights and embedded best states
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python "$EXP/recover.py" history
+          python "$EXP/recover.py" artifacts
+      - name: Verify states and compute original split-QKV spectra
+        run: python "$EXP/extract.py" results archives
+      - name: Refit Sharp MP for all 26 matrices and check M3-QK
+        run: |
+          python -u "$EXP/refit.py" results
+          python "$EXP/check.py" results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shakespeare-checkpoint-sharp-mp
+          path: |
+            results/*.csv
+            results/spectra.jsonl
+          if-no-files-found: error
+          retention-days: 90
