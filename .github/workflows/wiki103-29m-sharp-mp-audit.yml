@@ -1,0 +1,26 @@
+name: Wiki103 29M Sharp MP audit preflight
+on:
+  pull_request:
+    paths:
+      - 'experiments/wiki103_29m_sharp_mp/**'
+      - '.github/workflows/wiki103-29m-sharp-mp-audit.yml'
+  push:
+    branches: [wiki103-29m-sharp-mp-audit-20261211]
+    paths:
+      - 'experiments/wiki103_29m_sharp_mp/**'
+      - '.github/workflows/wiki103-29m-sharp-mp-audit.yml'
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/wiki103_29m_sharp_mp
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install numpy
+      - run: |
+          bash -n experiments/wiki103_29m_sharp_mp/launch.sh
+          python -m py_compile experiments/wiki103_29m_sharp_mp/audit.py
+          python experiments/wiki103_29m_sharp_mp/audit.py selftest
