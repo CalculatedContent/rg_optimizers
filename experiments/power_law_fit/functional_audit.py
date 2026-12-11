@@ -63,6 +63,8 @@ def shakespeare(args,ck,state):
     import torch
     root=args.source/'short_test_adamw_graft'/'experiments'
     src=root/'2026-11-24_five_seeds'
+    from corpus import ensure_corpus
+    corpus=ensure_corpus(src)
     variant=args.cohort.removeprefix('joint-mp-tail-input-')
     if args.cohort.startswith('joint-mp-tail-input-'):
         sys.path.insert(0,str(root/'2026-12-09_correlation_architectures'))
@@ -73,7 +75,7 @@ def shakespeare(args,ck,state):
         sys.path.insert(0,str(src/'frozen_source'/'short_test'))
         import common as base
         model=base.GPT(base.GPTConfig(**base.ARCHITECTURE))
-    data=base.load_data(src/'data'/'input.txt')
+    data=base.load_data(corpus)
     def fn(s):
         model.load_state_dict({k:torch.from_numpy(np.asarray(v).copy()) for k,v in s.items()},strict=True)
         out={}

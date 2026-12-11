@@ -188,14 +188,19 @@ def real(args,rng):
     paths=sorted(p for p in args.inputs.rglob('*.npz') if p.name in ('initial.npz','early.npz','best.npz','endpoint.npz','final.npz'))
     if not paths:raise RuntimeError('no checkpoint files')
     for ck in paths:
-        ev=evaluator(args,ck) if args.functional else None
+        ev=None
         for name,w in weights(ck):
             key=str(ck.relative_to(args.inputs))+'|'+name
             if int(hashlib.sha256(key.encode()).hexdigest(),16)%args.shards!=args.shard:continue
+            # Keep the original random stream even on a partial restart. Earlier
+            # matrices still consume the same fit/shuffle draws, without inference.
+            needed = getattr(args, 'only', None) is None or args.cohort+'|'+key in args.only
+            if needed and args.functional and ev is None:
+                ev=evaluator(args,ck)
             U,s,V=np.linalg.svd(w.astype(float),full_matrices=False);lam=s*s
             loc=np.maximum(distinct.loc_z(U),distinct.loc_z(V.T))
             meta=dict(cohort=args.cohort,checkpoint=str(ck.relative_to(args.inputs)),matrix=name,matrix_id=args.cohort+'|'+key,control='original')
-            f=ev.intervention(name,w,U,s,V) if ev else None
+            f=ev.intervention(name,w,U,s,V) if needed and ev else None
             original=audit(lam,w.shape,loc,meta,rng,args.bootstrap,fast=args.fast,func=f)
             controls=[];ds=[]
             for i in range(args.shuffles):
@@ -204,6 +209,7 @@ def real(args,rng):
                 z=t*t
                 ds.append(ks(distinct.mp(np.sort(z),min(w.shape)/max(w.shape),z.mean())[0]))
                 controls.extend(audit(t*t,w.shape,np.maximum(distinct.loc_z(u),distinct.loc_z(v.T)),dict(meta,control='entry_shuffle',shuffle=i),rng,args.bootstrap,fast=args.fast))
+            if not needed:continue
             for r in original:
                 match=[v for v in controls if v['method']==r['method'] and v['omit_top']==r['omit_top']]
                 if match:
@@ -223,13 +229,21 @@ def main():
     p.add_argument('--reps',type=int,default=3);p.add_argument('--bootstrap',type=int,default=199);p.add_argument('--shuffles',type=int,default=8)
     p.add_argument('--inputs',type=Path);p.add_argument('--evaluation',type=Path);p.add_argument('--source',type=Path);p.add_argument('--cohort',default='unknown')
     p.add_argument('--shards',type=int,default=1);p.add_argument('--shard',type=int,default=0);p.add_argument('--functional',action='store_true');p.add_argument('--fast',action='store_true')
+    p.add_argument('--only',type=Path,help='JSON list of missing matrix IDs within the same original shard')
     p.add_argument('--out',type=Path,required=True);a=p.parse_args();a.out.mkdir(parents=True,exist_ok=True)
+    if a.only is not None:
+        a.only=set(json.loads(a.only.read_text()))
+        if not a.only or a.shape:raise ValueError('--only needs real matrix IDs')
     rng=np.random.default_rng(a.seed); batches=synthetic(a,rng) if a.shape else real(a,rng)
     # Stream results, preserving completed matrices on failure or timeout.
     with (a.out/'fits.jsonl').open('w') as f:
         for rows in batches:
             for r in rows:f.write(json.dumps(r,default=lambda x:x.item() if hasattr(x,'item') else str(x),allow_nan=True)+'\n')
             f.flush()
+            if a.only is not None and rows:
+                a.only.remove(rows[0]['matrix_id'])
+                if not a.only:break
+    if a.only:raise ValueError(f'Missing requested matrices: {a.only}')
     rows=[json.loads(l) for l in (a.out/'fits.jsonl').read_text().splitlines()]
     if rows:
         with (a.out/'fits.csv').open('w',newline='') as f:
