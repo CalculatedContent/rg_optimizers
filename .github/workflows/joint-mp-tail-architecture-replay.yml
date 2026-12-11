@@ -1,0 +1,118 @@
+name: Joint MP-tail architecture checkpoint replay
+on:
+  push:
+    branches: [joint-mp-tail-estimator-20261210]
+    paths: ['.github/workflows/joint-mp-tail-architecture-replay.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  SOURCE: short_test_adamw_graft/experiments/2026-11-24_five_seeds
+  EXP: short_test_adamw_graft/experiments/2026-12-09_correlation_architectures
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  NUMEXPR_NUM_THREADS: '1'
+  SHORT_GPT_DEVICE: cpu
+jobs:
+  replay:
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        include:
+          - {variant: m3_qk, best: 19000}
+          - {variant: m3_full, best: 16000}
+          - {variant: realformer, best: 16000}
+          - {variant: bounded_streams, best: 19000}
+          - {variant: qk_projection_mix, best: 17500}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 3bf39744c0bdd683d2d4f2591d739b3b84baa95a
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/requirements.txt
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/experiment_inputs.zip
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/run_additional_seed.py
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/frozen_source/
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/data/
+            /short_test_adamw_graft/experiments/2026-12-09_correlation_architectures/experiment.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.14'
+      - name: Install original runtime
+        run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
+          python -m pip install -r "$SOURCE/requirements.txt"
+          python -m zipfile -e "$SOURCE/experiment_inputs.zip" "$SOURCE"
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48443254130
+          name: shakespeare-correlation-${{ matrix.variant }}-seed-1340
+          github-token: ${{ github.token }}
+          path: inputs
+      - name: Reproduce initial, best and endpoint inference
+        env:
+          VARIANT: ${{ matrix.variant }}
+          EXPECTED_BEST: ${{ matrix.best }}
+        run: |
+          python - <<'PY'
+          import hashlib, json, os, sys
+          from pathlib import Path
+          import numpy as np
+          import torch
+          sys.path.insert(0, os.environ['EXP'])
+          import experiment as ex
+          ex.frozen.verify()
+          ex.run.runtime.DEVICE='cpu'
+          ex.run.runtime.initialize()
+          variant=os.environ['VARIANT']
+          seed=1340
+          paths=list(Path('inputs').rglob('last.pt'))
+          assert len(paths)==1, paths
+          p=paths[0]
+          ck=torch.load(p,map_location='cpu',weights_only=False)
+          assert ck['identity']['arm']==variant and ck['identity']['seed']==seed
+          progress=ck['progress']
+          assert progress['step']==20000
+          best=min((r for r in progress['history'] if r['step']>0),key=lambda r:r['validation_loss'])
+          assert best['step']==progress['best_step']==int(os.environ['EXPECTED_BEST'])
+          data=ex.base.load_data(ex.SOURCE/'data/input.txt')
+          model,_,_,_=ex.setup(variant,seed)
+          out=Path('replay')
+          out.mkdir()
+          rows=[]
+          for label,step,state in [('initial',0,None),('best',best['step'],progress['best_state']),('endpoint',20000,ck['model'])]:
+              if state is not None:
+                  model.load_state_dict(state,strict=True)
+              row=next(r for r in progress['history'] if r['step']==step)
+              val=ex.base.full_eval(model,data['validation'])
+              assert abs(val['loss_nats_per_character']-row['validation_loss'])<1e-5, (label,val,row['validation_loss'])
+              test=ex.base.full_eval(model,data['test'])
+              arrays={k:t.detach().cpu().numpy() for k,t in model.state_dict().items()}
+              assert all(np.isfinite(w).all() for w in arrays.values())
+              # Preserve routing tensors and original packed layout for inference.
+              np.savez_compressed(out/(label+'.npz'),**arrays)
+              record=dict(role=label,step=step,validation=val,test=test,
+                          recorded_validation_loss=row['validation_loss'],
+                          state_sha256=hashlib.sha256((out/(label+'.npz')).read_bytes()).hexdigest(),
+                          tensors={k:list(t.shape) for k,t in arrays.items()})
+              rows.append(record)
+              print(json.dumps(dict(role=label,step=step,validation=val,test=test)),flush=True)
+          for split in ('validation','test'):
+              a=data[split]
+              if hasattr(a,'detach'): a=a.detach().cpu().numpy()
+              np.save(out/(split+'.npy'),np.asarray(a))
+          (out/'manifest.json').write_text(json.dumps(dict(variant=variant,seed=seed,source_commit='3bf39744c0bdd683d2d4f2591d739b3b84baa95a',archive_sha256=hashlib.sha256(p.read_bytes()).hexdigest(),rows=rows),indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: joint-mp-tail-input-${{ matrix.variant }}
+          path: replay/
+          if-no-files-found: warn
