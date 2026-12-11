@@ -1,4 +1,4 @@
-name: Native WeightWatcher SETOL LR32 diagnostics
+name: Native WeightWatcher SETOL LR0.32 diagnostics
 on:
   push:
     branches: [ww-setol-lr32-native-diagnostics-20261210]
@@ -38,7 +38,9 @@ jobs:
           python -m pip install "git+https://github.com/CalculatedContent/WeightWatcher.git@69881fe07cedd1c4f640096f69d3b594afb8a988"
           python -m pip check
       - name: Run native MP fit, randomization, ERG and finger correction
+        shell: bash
         run: |
+          set -euo pipefail
           mkdir -p results
           python -m pip freeze > results/environment.txt
           python -u - <<'PY' 2>&1 | tee results/diagnostics.log
@@ -53,7 +55,7 @@ jobs:
 
           out=Path("results")
           flags=dict(mp_fit=True, randomize=True, ERG=True, fix_fingers="clip_xmax", xmax=None, pl_package="ww", min_evals=10, plot=False, savefig=False)
-          meta=dict(weightwatcher_version=getattr(ww,"__version__","unknown"), weightwatcher_commit="69881fe07cedd1c4f640096f69d3b594afb8a988", source_run=48641196478, artifact_id=16452838159, checkpoint_sha256=hashlib.sha256(Path("setol-LR-32.zip").read_bytes()).hexdigest(), flags=flags, randomization_seed_rule="32100 + training seed")
+          meta=dict(weightwatcher_version=getattr(ww,"__version__","unknown"), weightwatcher_commit="69881fe07cedd1c4f640096f69d3b594afb8a988", source_run=48641196478, artifact_id=16452838159, checkpoint_sha256=hashlib.sha256(Path("setol-LR-32.zip").read_bytes()).hexdigest(), learning_rate=0.32, archive_setting_label="LR_32 (learning rate 0.32)", flags=flags, randomization_seed_rule="32100 + training seed")
           (out/"provenance.json").write_text(json.dumps(meta,indent=2))
           print(meta,flush=True)
           sig=inspect.signature(ww.WeightWatcher.analyze)
@@ -68,7 +70,10 @@ jobs:
                   np.random.seed(32100+seed)
                   torch.manual_seed(32100+seed)
                   with np.load(p,allow_pickle=False) as ck:
-                      assert int(ck["seed"])==seed and float(ck["lr"])==32
+                      checkpoint_seed=int(ck["seed"])
+                      learning_rate=float(ck["lr"])
+                      assert checkpoint_seed==seed, f"Seed mismatch: expected {seed}, found {checkpoint_seed}"
+                      assert np.isclose(learning_rate,0.32,rtol=0,atol=1e-12), f"LR_32 archive means learning rate 0.32; found {learning_rate}"
                       model=nn.Sequential(OrderedDict([
                           ("fc1",nn.Linear(784,300)),("relu1",nn.ReLU()),
                           ("fc2",nn.Linear(300,100)),("relu2",nn.ReLU()),
@@ -82,7 +87,7 @@ jobs:
                   d=ww.WeightWatcher(model=model.eval()).analyze(**flags)
                   d.insert(0,"seed",seed)
                   d.insert(1,"checkpoint_epoch",epoch)
-                  d.insert(2,"learning_rate",32)
+                  d.insert(2,"learning_rate",learning_rate)
                   d.insert(3,"checkpoint_sha256",hashlib.sha256(p.read_bytes()).hexdigest())
                   d.to_csv(out/f"seed_{seed}.csv",index=False)
                   required=["M","N","alpha","num_pl_spikes","num_ERG_spikes","ERG_gap","rand_num_spikes","num_traps","rand_bulk_max","bulk_max"]
