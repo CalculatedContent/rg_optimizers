@@ -3,6 +3,7 @@
 import argparse,csv,json,functools
 from pathlib import Path
 import numpy as np
+from benchmark_diagnostics import cdf_ks
 from scipy.integrate import cumulative_trapezoid
 from scipy.optimize import least_squares, minimize
 from scipy.special import ndtr, softmax
@@ -43,7 +44,7 @@ def metrics(x,c):
         cd=np.diff(sd,n=1)/np.maximum(np.diff(mid[w:]),.08)
     else:cd=np.array([0.])
     diff=np.diff(np.r_[0,c,1])*(n+1)
-    return dict(cdf_rmse=float(np.sqrt(np.mean((c-u)**2))),
+    return dict(mixture_cdf_ks=cdf_ks(c),cdf_rmse=float(np.sqrt(np.mean((c-u)**2))),
        spacing=float(np.mean(np.abs(np.log(np.maximum(c[j]-c[i],1e-10)/(w/n))))),
        density_slope_error=float(np.mean(np.minimum(abs(sd),8))) if len(sd) else 0.,
        density_curvature_error=float(np.mean(np.minimum(abs(cd),20))),
