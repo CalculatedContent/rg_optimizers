@@ -6,6 +6,8 @@ from scipy.stats import norm
 from scipy.optimize import minimize_scalar
 import grid, distinct, population_evt as evt
 from pilot import ww_reference, weights
+from benchmark_diagnostics import (vector_entropy_profile, vector_entropy_metrics,
+    spectral_selection_metrics, bootstrap_mc_se, tail_classification_metrics)
 
 def ks(u):
     u=np.sort(np.clip(u,0,1)); n=len(u)
@@ -101,6 +103,8 @@ def diag(x,ids,r,gauge,original,shape,cache,rng,B):
             o.update(trace_log_fixed=float(t.sum()),trace_log_per_retained_fixed=float(t.mean()),trace_log_per_matrix_fixed=float(t.sum()/len(original)))
     if len(bulk)>=4 and (not q or not mu):
         q=min(1.,len(bulk)/max(shape));mu=float(bulk.mean());o.update(bulk_auxiliary_geometry=True,Q_effective=1/q,bulk_auxiliary_mean=mu)
+    if q and mu and q>0 and mu>0:
+        o.update(mp_edge_lower=float(mu*(1-np.sqrt(q))**2),mp_edge_upper=float(mu*(1+np.sqrt(q))**2))
     if len(bulk)>=4 and q and mu and q>0 and mu>0:
         F=distinct.mp(np.sort(bulk),q,mu)[0];emp=(np.arange(len(F))+.5)/len(F)
         o.update(bulk_hard_ks=ks(F),bulk_hard_cvm=float(np.mean((F-emp)**2)+1/(12*len(F)**2)),
@@ -119,17 +123,19 @@ def diag(x,ids,r,gauge,original,shape,cache,rng,B):
         if mu and mu>0:o['bulk_gauge_trace_log_per_retained']=float(np.log(tail/mu).mean())
     return o
 
-def audit(lam,shape,loc,meta,rng,B,truth=None,fast=False,func=None):
+def audit(lam,shape,loc,meta,rng,B,truth=None,fast=False,func=None,entropy=None,fit_provider=None):
     order=np.argsort(lam)[::-1]; original=np.asarray(lam)[order]; gauge=float(original.mean())
     if gauge<=0:return []
     truth=np.asarray(truth)[order] if truth is not None else None
     loc=np.asarray(loc)[order] if loc is not None else None
+    if entropy is not None:
+        entropy=dict(entropy,left=np.asarray(entropy['left'])[order],right=np.asarray(entropy['right'])[order])
     out=[]
     for omit in (0,1):
         x=original[omit:]; sh=(min(shape)-omit,max(shape))
         if len(x)<2:continue
         cache={}
-        fits=all_fits(x,sh,None if loc is None else loc[omit:],fast)
+        fits=(fit_provider or all_fits)(x,sh,None if loc is None else loc[omit:],fast)
         base=next(r for r in fits if r['method']=='MLE')
         for r in fits:
             ids=selected(r,len(x)); o=diag(x,ids,r,gauge,original,shape,cache,rng,B)
@@ -137,14 +143,25 @@ def audit(lam,shape,loc,meta,rng,B,truth=None,fast=False,func=None):
             ta=meta.get('truth_alpha');tp=meta.get('truth_population_alpha')
             if ta is not None and a is not None and np.isfinite(a):
                 o['alpha_abs_error']=abs(a-ta)
+                o['alpha_signed_error']=float(a-ta)
+                o['alpha_squared_error']=float((a-ta)**2)
+                lo,hi=o.get('tail_alpha_ci_low'),o.get('tail_alpha_ci_high')
+                if lo is not None and hi is not None:o['tail_aux_ci_covers_truth']=bool(lo<=ta<=hi)
                 if base.get('alpha') is not None:o['paired_mle_error_delta']=abs(a-ta)-abs(base['alpha']-ta)
             if tp is not None and ap is not None:o['population_alpha_abs_error']=abs(ap-tp)
             if truth is not None:
                 t=truth[omit:]==1; p=np.zeros(len(x),bool);p[list(ids)]=True
                 ntrue=int(t.sum());hit=int((p&t).sum());o.update(truth_k=ntrue,rank_abs_error=abs(len(ids)-ntrue),tail_f1=2*hit/max(1,int(p.sum())+ntrue),top_truth_label=int(truth[0]))
             orig_ids=tuple(i+omit for i in ids)
+            o.update(spectral_selection_metrics(original,orig_ids))
+            if entropy is not None:o.update(vector_entropy_metrics(entropy,orig_ids))
+            if truth is not None:o.update(tail_classification_metrics(truth[omit:],ids))
+            if o.get('tail_iid_fixed_cutoff_p') is not None:
+                p=o['tail_iid_fixed_cutoff_p']
+                o['tail_iid_bootstrap_mc_se']=bootstrap_mc_se(p,o.get('tail_iid_bootstrap_reps'))
+                o['tail_iid_reject_05']=bool(p<.05)
             o['intervention_indices']=list(orig_ids)
-            if func is not None and ids and r.get('status')=='ok':
+            if func is not None and r.get('status')=='ok':
                 o.update(func(orig_ids))
                 if omit:o.update({'retain_top_'+k:v for k,v in func((0,)+orig_ids).items()})
                 for delta in (-.1,.1):
@@ -181,7 +198,8 @@ def synthetic(args,rng):
                         W=(U*np.sqrt(lam))@V
                     loc=np.maximum(distinct.loc_z(U),distinct.loc_z(V.T))
                     meta['matrix_id']=f'{split}:{seed}:{case}:{a}:{trial}:{m}x{n}'
-                    yield audit(lam,W.shape,loc,meta,rng,args.bootstrap,truth,args.fast)
+                    meta['matrix_sha256']=hashlib.sha256(np.ascontiguousarray(W).tobytes()).hexdigest()
+                    yield audit(lam,W.shape,loc,meta,rng,args.bootstrap,truth,args.fast,entropy=vector_entropy_profile(U,V))
 
 def real(args,rng):
     from functional_audit import evaluator
@@ -201,14 +219,15 @@ def real(args,rng):
             loc=np.maximum(distinct.loc_z(U),distinct.loc_z(V.T))
             meta=dict(cohort=args.cohort,checkpoint=str(ck.relative_to(args.inputs)),matrix=name,matrix_id=args.cohort+'|'+key,control='original')
             f=ev.intervention(name,w,U,s,V) if needed and ev else None
-            original=audit(lam,w.shape,loc,meta,rng,args.bootstrap,fast=args.fast,func=f)
+            meta['matrix_sha256']=hashlib.sha256(np.ascontiguousarray(w).tobytes()).hexdigest()
+            original=audit(lam,w.shape,loc,meta,rng,args.bootstrap,fast=args.fast,func=f,entropy=vector_entropy_profile(U,V))
             controls=[];ds=[]
             for i in range(args.shuffles):
                 Z=rng.permutation(w.ravel()).reshape(w.shape)
                 u,t,v=np.linalg.svd(Z.astype(float),full_matrices=False)
                 z=t*t
                 ds.append(ks(distinct.mp(np.sort(z),min(w.shape)/max(w.shape),z.mean())[0]))
-                controls.extend(audit(t*t,w.shape,np.maximum(distinct.loc_z(u),distinct.loc_z(v.T)),dict(meta,control='entry_shuffle',shuffle=i),rng,args.bootstrap,fast=args.fast))
+                controls.extend(audit(t*t,w.shape,np.maximum(distinct.loc_z(u),distinct.loc_z(v.T)),dict(meta,control='entry_shuffle',shuffle=i,matrix_sha256=hashlib.sha256(np.ascontiguousarray(Z).tobytes()).hexdigest()),rng,args.bootstrap,fast=args.fast,entropy=vector_entropy_profile(u,v)))
             if not needed:continue
             for r in original:
                 match=[v for v in controls if v['method']==r['method'] and v['omit_top']==r['omit_top']]
