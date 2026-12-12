@@ -1,0 +1,39 @@
+name: Sharp MP historical Thamm source audit
+on:
+  push:
+    branches: [sharp-mp-thamm-source-audit-20261212]
+    paths: ['.github/workflows/sharp-mp-thamm-source-audit.yml']
+permissions:
+  contents: read
+jobs:
+  source-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Retrieve and verify public archival supplement
+        run: |
+          set -eu
+          curl --fail --location --retry 3 --max-time 600 'https://zenodo.org/records/7075360/files/papers-code-RMT_Analysis_of_DNNs.zip?download=1' -o thamm.zip
+          echo '7017e0c15270849e7a64cbbc28301515  thamm.zip' | md5sum -c -
+          mkdir -p audit
+          sha256sum thamm.zip > audit/archive_sha256.txt
+          python - <<'PY'
+          import zipfile, pathlib
+          with zipfile.ZipFile('thamm.zip') as z:
+              names = z.namelist()
+              pathlib.Path('audit/archive_listing.txt').write_text('\n'.join(names))
+              for name in names:
+                  p = pathlib.PurePosixPath(name)
+                  if p.name in ('compute_powerlaw_pValues_example.py','powerlaw_table.txt','README.md','nn_utils.py','rmt_utils.py','LICENSE') or ('vgg19Torch' in name and p.suffix == '.npy'):
+                      if not p.is_absolute() and '..' not in p.parts and not name.endswith('/'):
+                          out = pathlib.Path('audit') / p
+                          out.parent.mkdir(parents=True, exist_ok=True)
+                          out.write_bytes(z.read(name))
+                          if p.name in ('compute_powerlaw_pValues_example.py','powerlaw_table.txt'):
+                              print(name, '\n', out.read_text(errors='replace'))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: thamm-original-source-audit
+          path: audit/
+          if-no-files-found: error
