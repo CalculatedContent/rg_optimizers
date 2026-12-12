@@ -153,7 +153,9 @@ def matrix_sample(shape,m,ref,rng,deformed):
     # ratio in this model is (m-k)/(n-k), not a free fitted q.
     orig_m,n=sorted(shape)
     assert m<=orig_m<=n
-    k=int(np.clip(ref["k"],MIN_K,m)); r=m-k
+    k=int(ref["k"])
+    if not MIN_K<=k<=m: raise ValueError('matrix block rank outside supported range')
+    r=m-k
     pop=draw(rng,k,ref["alpha"],ref["lo"],ref["cap"])
     tail=deformed_wishart(pop,n-r,rng) if deformed else pop
     bulk=ref["bulk_mean"]*wishart(r,n-k,rng)
@@ -198,13 +200,18 @@ def run_cell(x,shape,fc,protocol,source,B,seed,out):
         summary=dict(protocol=protocol,source=source,status="null_fit_unresolved",shape=shape,input_sha256=digest(x),observed=obs)
         (out/"summary.json").write_text(json.dumps(summary,indent=2));return summary
     ref=obs[source]
-    if protocol!="bounded_iid":ref=matrix_ref(x,ref,fc,source)
+    if protocol!="bounded_iid":
+        ref=matrix_ref(x,ref,fc,source)
+        if len(x)<min(shape):ref["k"]+=min(shape)-len(x)
     rng=np.random.default_rng(seed)
     rows=[]
     with (out/"refits.jsonl").open("w") as f:
         for b in range(B):
             try:
-                y=semiparametric(x,ref,rng) if protocol=="bounded_iid" else matrix_sample(shape,len(x),ref,rng,protocol=="matrix_deformed")
+                if protocol=="bounded_iid":y=semiparametric(x,ref,rng)
+                else:
+                    y=matrix_sample(shape,min(shape),ref,rng,protocol=="matrix_deformed")
+                    y=y[:len(x)] # repeat top-mode removal on full-size matrix draws
                 row=dict(rep=b,sample_sha256=digest(y),fits=all_fits(y,shape,fc))
             except Exception as e:row=dict(rep=b,error=str(e),fits={})
             rows.append(row); f.write(json.dumps(row)+"\n")
@@ -234,6 +241,33 @@ def selftest():
     assert r["p_low"]==2/3 and r["p_high"]==1.
     print("SELFTEST PASS",flush=True)
 
+def historical_fit(x):
+    import powerlaw, contextlib, io
+    with contextlib.redirect_stdout(io.StringIO()),contextlib.redirect_stderr(io.StringIO()):
+        f=powerlaw.Fit(x,verbose=False,xmax=float(x[-1]))
+    a=float(f.power_law.alpha); lo=float(f.power_law.xmin)
+    if not a>1:raise ValueError("historical alpha <= 1")
+    return dict(alpha=a,cutoff=lo,k=int(np.sum(x>=lo)),KS=float(f.power_law.D))
+
+def historical_calibration(x,B,seed):
+    # Original generator and explicit-xmax refits; independent outer seeds.
+    # Plus-one p for comparison, plus original interpolated p if fully resolved.
+    try:o=historical_fit(x)
+    except Exception as exc:return dict(status="null_fit_unresolved",observed={"historical_mle":{"error":str(exc)}},statistics={})
+    bulk=x[x<o["cutoff"]];n=len(x);rng=np.random.RandomState(seed)
+    rows=[]
+    for b in range(B):
+        try:
+            nb=int(np.sum(rng.rand(n)<len(bulk)/n))
+            tail=rng.rand(n-nb)**(1/(1-o["alpha"]))*o["cutoff"]
+            y=np.sort(np.r_[rng.choice(bulk,size=nb) if nb else [],tail])
+            rows.append(dict(fits={"historical_mle":historical_fit(y)}))
+        except Exception:rows.append(dict(fits={}))
+    stat=report({"historical_mle":o},rows,B)
+    ds=np.sort([r["fits"]["historical_mle"]["KS"] for r in rows if "historical_mle" in r["fits"]])
+    if len(ds)==B:stat["historical_mle"]["KS"]["p_interpolated"]=float(1-np.interp(o["KS"],ds,np.arange(B)/B))
+    return dict(status="completed",observed={"historical_mle":o},statistics=stat)
+
 def calibration(args):
     # Independent outer draws, nested parametric bootstrap. This is a pilot
     # calibration of the chosen fitted-null procedure, not a proof of size.
@@ -258,6 +292,8 @@ def calibration(args):
             p=out/f"trial{trial:03d}"/protocol
             s=run_cell(x,shape,1,protocol,source,args.reps,args.seed+100000+trial*10+len(records)%3,p)
             records.append(dict(trial=trial,truth=args.truth,alpha=args.alpha,protocol=protocol,source=source,status=s["status"],statistics=s.get("statistics",{}),observed=s["observed"]))
+        h=historical_calibration(x,args.reps,args.seed+200000+trial)
+        records.append(dict(trial=trial,truth=args.truth,alpha=args.alpha,protocol="historical_thamm",source="historical_mle",**h))
         (out/"calibration.json").write_text(json.dumps(records,indent=2))
     print("CALIBRATION COMPLETE",len(records),flush=True)
 
