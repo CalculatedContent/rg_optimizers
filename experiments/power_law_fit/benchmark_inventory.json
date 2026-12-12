@@ -1,0 +1,156 @@
+{
+  "schema_version": 1,
+  "synthetic": {
+    "seed": 41221,
+    "holdout_seed": 141221,
+    "reps_per_case_alpha_split": 3,
+    "shapes": [
+      [
+        64,
+        64
+      ],
+      [
+        128,
+        128
+      ],
+      [
+        128,
+        256
+      ],
+      [
+        100,
+        300
+      ],
+      [
+        64,
+        512
+      ],
+      [
+        300,
+        784
+      ],
+      [
+        128,
+        1024
+      ]
+    ],
+    "alphas": [
+      1.4,
+      1.7,
+      1.95,
+      2,
+      2.05,
+      2.3,
+      3,
+      4
+    ],
+    "cases": [
+      "pure_mp",
+      "lognormal",
+      "spike_only",
+      "overlap",
+      "separated",
+      "deep_overlap",
+      "smooth",
+      "finite",
+      "finger",
+      "collapse",
+      "additive_matrix",
+      "covariance",
+      "nonpareto_covariance"
+    ],
+    "planned_matrices": 3192,
+    "notes": "Synthetic spectrum exponent, signal exponent and population exponent are distinct; see comprehensive.py. Historical RNG stream couples generation and bootstrap; exact cross-version identity is not guaranteed until input matrices are persisted or generation is isolated."
+  },
+  "real": {
+    "planned_matrices": 960,
+    "cohorts": [
+      {
+        "name": "sgdm-five",
+        "run": 48641625757,
+        "artifact_id": 16453657998,
+        "expected_matrices": 390,
+        "source_ref": "c98a8d5b6d5828da2b6c2fd2d98291dcc2997eb8"
+      },
+      {
+        "name": "setol-LR-1",
+        "run": 48641196478,
+        "artifact_id": 16453828565,
+        "expected_matrices": 30
+      },
+      {
+        "name": "setol-LR-2",
+        "run": 48641196478,
+        "artifact_id": 16454061949,
+        "expected_matrices": 30
+      },
+      {
+        "name": "setol-LR-4",
+        "run": 48641196478,
+        "artifact_id": 16454201748,
+        "expected_matrices": 30
+      },
+      {
+        "name": "setol-LR-8",
+        "run": 48641196478,
+        "artifact_id": 16453258137,
+        "expected_matrices": 30
+      },
+      {
+        "name": "setol-LR-16",
+        "run": 48641196478,
+        "artifact_id": 16454066605,
+        "expected_matrices": 30
+      },
+      {
+        "name": "setol-LR-32",
+        "run": 48641196478,
+        "artifact_id": 16452838159,
+        "expected_matrices": 30
+      },
+      {
+        "name": "joint-mp-tail-input-m3_qk",
+        "run": 48680103982,
+        "artifact_id": 16471456516,
+        "expected_matrices": 78,
+        "source_ref": "3bf39744c0bdd683d2d4f2591d739b3b84baa95a"
+      },
+      {
+        "name": "joint-mp-tail-input-m3_full",
+        "run": 48680103982,
+        "artifact_id": 16470798599,
+        "expected_matrices": 78,
+        "source_ref": "3bf39744c0bdd683d2d4f2591d739b3b84baa95a"
+      },
+      {
+        "name": "joint-mp-tail-input-realformer",
+        "run": 48680103982,
+        "artifact_id": 16470703834,
+        "expected_matrices": 78,
+        "source_ref": "3bf39744c0bdd683d2d4f2591d739b3b84baa95a"
+      },
+      {
+        "name": "joint-mp-tail-input-bounded_streams",
+        "run": 48680103982,
+        "artifact_id": 16471808164,
+        "expected_matrices": 78,
+        "source_ref": "3bf39744c0bdd683d2d4f2591d739b3b84baa95a"
+      },
+      {
+        "name": "joint-mp-tail-input-qk_projection_mix",
+        "run": 48680103982,
+        "artifact_id": 16471621126,
+        "expected_matrices": 78,
+        "source_ref": "3bf39744c0bdd683d2d4f2591d739b3b84baa95a"
+      }
+    ],
+    "evaluation": {
+      "mnist": {
+        "run": 48641196478,
+        "name": "setol-mnist-idx",
+        "artifact_id": 16452867996
+      }
+    },
+    "notes": "Source archives were listed as unexpired on 2026-12-11 PST; counts are planned, not a claim of full byte-level extraction or durable storage. Individual matrix hashes emitted by comprehensive.py. Fashion-MNIST and TPU checkpoints are not included."
+  }
+}
