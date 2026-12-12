@@ -1,0 +1,155 @@
+name: Sharp MP common historical Thamm null VGG
+on:
+  push:
+    branches: [sharp-mp-thamm-common-null-20261212]
+    paths: ['.github/workflows/sharp-mp-thamm-common-null-vgg.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+jobs:
+  sharp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - {model: vgg11, fc: 1, variant: full}
+          - {model: vgg11, fc: 1, variant: trimmed}
+          - {model: vgg11, fc: 2, variant: full}
+          - {model: vgg11, fc: 2, variant: trimmed}
+          - {model: vgg11, fc: 3, variant: full}
+          - {model: vgg11, fc: 3, variant: trimmed}
+          - {model: vgg13, fc: 1, variant: full}
+          - {model: vgg13, fc: 1, variant: trimmed}
+          - {model: vgg13, fc: 2, variant: full}
+          - {model: vgg13, fc: 2, variant: trimmed}
+          - {model: vgg13, fc: 3, variant: full}
+          - {model: vgg13, fc: 3, variant: trimmed}
+          - {model: vgg16, fc: 1, variant: full}
+          - {model: vgg16, fc: 1, variant: trimmed}
+          - {model: vgg16, fc: 2, variant: full}
+          - {model: vgg16, fc: 2, variant: trimmed}
+          - {model: vgg16, fc: 3, variant: full}
+          - {model: vgg16, fc: 3, variant: trimmed}
+          - {model: vgg19, fc: 1, variant: full}
+          - {model: vgg19, fc: 1, variant: trimmed}
+          - {model: vgg19, fc: 2, variant: full}
+          - {model: vgg19, fc: 2, variant: trimmed}
+          - {model: vgg19, fc: 3, variant: full}
+          - {model: vgg19, fc: 3, variant: trimmed}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: htsr-${{ matrix.model }}
+          run-id: '48898139319'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: input
+      - run: pip install numpy==1.26.4 scipy==1.11.4 powerlaw==1.5
+      - name: Sharp MP refits on the historical conventional-null draws
+        env:
+          MODEL: ${{ matrix.model }}
+          FC: ${{ matrix.fc }}
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          mkdir -p results
+          python - <<'PY'
+          import numpy as np, powerlaw, pathlib, json, contextlib, io, os, hashlib, sys, csv
+          from scipy.stats import binomtest
+          sys.path.insert(0, str(pathlib.Path('experiments/power_law_fit').resolve()))
+          import grid
+          out=pathlib.Path('results')
+          fc=int(os.environ['FC'])
+          variant=os.environ['VARIANT']
+          x=np.sort(np.load(f'input/fc{fc}.npy',allow_pickle=False))
+          if variant=='trimmed': x=x[:-1]
+          assert np.all(np.isfinite(x)) and np.all(x>0)
+          original=json.loads(pathlib.Path('input/summary.json').read_text())
+          shape=next(row['shape'] for row in original if row['layer']==fc)
+          assert min(shape)==len(x)+int(variant=='trimmed')
+          # Match the ongoing exact conventional workflow's generator and seeds.
+          # Do not repeat its expensive conventional bootstrap refits.
+          with contextlib.redirect_stdout(io.StringIO()):
+              f=powerlaw.Fit(x,verbose=False,xmax=np.max(x))
+              a=float(f.power_law.alpha)
+              xmin=float(f.power_law.xmin)
+              old_D=float(f.power_law.D)
+          bulk=x[x<xmin]
+          n=len(x)
+          config=('sharp','effective','free','survival_slope')
+          def statistic(y):
+              # Use the frozen estimator and uncontaminated-tail threshold.
+              z=np.sort(np.asarray(y,dtype=float))
+              fit=grid.fit(z,shape,config)
+              if not fit or not fit['converged']:
+                  return dict(reason='joint_fit_nonconvergence')
+              alpha=float(fit['alpha'])
+              t=max(fit['tail_onset'],fit['bulk_mean']*(1+np.sqrt(fit['q']))**2)
+              tail=z[z>=t]
+              k=len(tail)
+              row=dict(alpha=alpha,k=k,cutoff=float(t))
+              if k<10 or not np.isfinite(alpha) or alpha<=1:
+                  return dict(row,reason='insufficient_uncontaminated_support')
+              c=-np.expm1(-(alpha-1)*np.log(tail/t))
+              i=np.arange(k)/k
+              j=np.arange(1,k+1)/k
+              D=float(max(np.max(abs(c-i)),np.max(abs(c-j))))
+              row['D_unbounded']=D
+              # Separate sensitivity adaptation: condition the CDF at xmax,
+              # retaining the original unbounded joint-fit alpha and cutoff.
+              denom=-np.expm1(-(alpha-1)*np.log(z[-1]/t))
+              if denom>0 and np.isfinite(denom):
+                  cc=c/denom
+                  row['D_xmax_conditioned']=float(max(np.max(abs(cc-i)),np.max(abs(cc-j))))
+              return row
+          observed=statistic(x)
+          columns=['batch','rep','sample_sha256','alpha','k','cutoff','D_unbounded','D_xmax_conditioned','reason']
+          records=[]
+          with (out/'sharp_refits.csv').open('w') as fp:
+              writer=csv.DictWriter(fp,fieldnames=columns)
+              writer.writeheader()
+              for ID in range(1,8):
+                  np.random.seed(ID)
+                  for rep in range(360):
+                      nbulk=int(np.sum(np.random.rand(n)<len(bulk)/n))
+                      tail=np.random.rand(n-nbulk)**(1/(1-a))*xmin
+                      sample=np.concatenate([np.random.choice(bulk,size=nbulk),tail])
+                      meta=dict(batch=ID,rep=rep,sample_sha256=hashlib.sha256(np.sort(sample).tobytes()).hexdigest())
+                      try:
+                          row=dict(meta,**statistic(sample))
+                      except Exception as exc:
+                          row=dict(meta,reason=repr(exc))
+                      writer.writerow(row)
+                      records.append(row)
+                  fp.flush()
+                  print(f'Finished batch {ID}',flush=True)
+          B=len(records)
+          def report(key):
+              D=observed.get(key)
+              ds=np.sort([r[key] for r in records if key in r and np.isfinite(r[key])])
+              v=len(ds)
+              if D is None:
+                  return dict(B=B,valid=v,D=None,p_interpolated=None,reason='observed_statistic_unavailable')
+              h=int(np.sum(ds>=D))
+              result=dict(B=B,valid=v,D=D,exceed=h,completion_lower=(h+1)/(B+1),completion_upper=(h+B-v+1)/(B+1),p_interpolated=None)
+              if v==B:
+                  ci=binomtest(h,B).proportion_ci()
+                  result.update(p_interpolated=float(1-np.interp(D,ds,np.arange(B)/B)),p_plus_one=(h+1)/(B+1),mc_ci=[ci.low,ci.high])
+              return result
+          summary=dict(model=os.environ['MODEL'],fc=fc,variant=variant,shape=shape,input_sha256=hashlib.sha256(x.tobytes()).hexdigest(),conventional_null=dict(alpha=a,xmin=xmin,D=old_D,k=int(np.sum(x>=xmin))),observed_sharp=observed,unbounded=report('D_unbounded'),xmax_conditioned=report('D_xmax_conditioned'),protocol='Adaptation: identical conventional Thamm semiparametric IID null generator and seeds, frozen Sharp MP refit each draw; not historical Sharp MP protocol; not a matrix-level bootstrap. xmax-conditioned statistic retains unbounded joint-fit alpha.')
+          (out/'summary.json').write_text(json.dumps(summary,indent=2))
+          print(summary)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: thamm-common-null-${{ matrix.model }}-fc${{ matrix.fc }}-${{ matrix.variant }}
+          path: results/
