@@ -46,7 +46,7 @@ dup=d.duplicated(idcols,keep=False)
 d[dup].to_csv(out/'duplicate_rows.csv',index=False)
 d=d.drop_duplicates(idcols,keep='last')
 for k in metrics+['truth_alpha']:
-    d[k]=pd.to_numeric(d[k],errors='coerce').replace([np.inf,-np.inf],np.nan)
+    d[k]=pd.to_numeric(d[k],errors='coerce').astype(float).replace([np.inf,-np.inf],np.nan)
 d.to_csv(out/'metrics.csv.gz',index=False)
 d.groupby(['cohort','control','method','omit_top','status'],dropna=False).size().rename('rows').to_csv(out/'coverage.csv')
 orig=d[d.control.eq('original')].copy()
@@ -83,9 +83,9 @@ def ci(values,clusters,seed):
     v=float(t.v.mean());a=t.groupby('g').v.agg(['sum','count']).to_numpy()
     if len(a)<2:return (v,np.nan,np.nan,len(a))
     rng=np.random.default_rng(seed);s=[]
-    for _ in range(1000):
-        j=rng.integers(len(a),size=len(a));z=a[j].sum(axis=0)
-        s.append(z[0]/z[1])
+    for start in range(0,1000,50):
+        j=rng.integers(len(a),size=(50,len(a)));z=a[j].sum(axis=1)
+        s.extend(z[:,0]/z[:,1])
     return v,float(np.quantile(s,.025)),float(np.quantile(s,.975)),len(a)
 paired=[];absolute=[]
 for name,subset in panels.items():
