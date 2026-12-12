@@ -82,7 +82,8 @@ def read_immutable_json(path: Path) -> dict[str, Any]:
 
 def expected_snapshot_steps(config: TrainingConfig) -> list[int]:
     interval = config.spectral_interval_tokens // config.tokens_per_step
-    return sorted({0, config.max_steps, *range(interval, config.max_steps, interval)})
+    extra = (tokens // config.tokens_per_step for tokens in config.extra_spectral_tokens)
+    return sorted({0, config.max_steps, *extra, *range(interval, config.max_steps, interval)})
 
 
 def comparison_contract(config: TrainingConfig) -> dict[str, Any]:

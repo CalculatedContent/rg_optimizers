@@ -436,6 +436,18 @@ def _weighted(values: list[tuple[float, float]]) -> dict:
             "valid_count": len(values), "effective_n": total * total / squared, "weight_sum": total}
 
 
+def fixed_alpha_k_over_m(rows):
+    """Arithmetic mean of clipped exponents, weighted by each fitted tail fraction."""
+    weighted = []
+    for row in rows:
+        if row["clipped_fit_status"] == "success":
+            m = min(row["shape"])
+            k = row["n_tail_clip_xmax"]
+            if 0 < k <= m:
+                weighted.append((row["alpha_clip_xmax"], k / m))
+    return _weighted(weighted)
+
+
 def summarize(rows: list[dict], identity: dict | None = None) -> dict:
     result = {**(identity or {}), "matrix_count": len(rows), "weight_KS_epsilon": KS_EPSILON}
     for fit, column, status_column in (("raw", "alpha_raw", "raw_fit_status"), ("clip_xmax", "alpha_clip_xmax", "clipped_fit_status")):
@@ -570,11 +582,16 @@ def measure(snapshot, *, analyzer: Callable | None = None) -> dict:
         coverage["missing_snapshot_matrices"], coverage["unexpected_snapshot_matrices"],
         unassigned["raw"], unassigned["clip_xmax"], errors,
     )) and all(r["raw_fit_status"] == r["clipped_fit_status"] == "success" for r in embeddings)) else "warning"
+    linear_tail = {}
+    for scope, subset in (("transformer", canonical), ("all", layers)):
+        aggregate = fixed_alpha_k_over_m(subset)
+        linear_tail[f"fixed_alpha_k_over_M_{scope}"] = aggregate["mean"]
+        linear_tail[f"fixed_alpha_k_over_M_{scope}_count"] = aggregate["valid_count"]
     measured_seconds = time.monotonic() - measurement_began
     return json_safe({"schema_version": SCHEMA_VERSION, **identity, "validation": validation,
                       "measured_seconds": measured_seconds,
                       "manifest": payload["manifest"], "layers": layers,
-                      "summary": summarize(canonical, {**identity, "scope": "transformer", "coverage_status": coverage["status"],
+                      "summary": summarize(canonical, {**identity, "scope": "transformer", **linear_tail, "coverage_status": coverage["status"],
                                                        "measured_seconds": measured_seconds}),
                       "groups": groups, "coverage": coverage, "options": options,
                       "ERG_definition": ERG_DEFINITION, "weightwatcher_source": WW_SOURCE,
@@ -661,6 +678,8 @@ def process_pending(run_dir, *, analyzer: Callable | None = None, keep_snapshots
             step = int(path.stem)
             output = _step_path(run_dir, "measurements", step, ".json")
             failure = _step_path(run_dir, "failures", step, ".json")
+            if keep_snapshots and output.exists():
+                continue  # The final collect also repairs an interrupted export.
             if failure.exists() and not retry_failed and not output.exists():
                 continue
             if not output.exists():
@@ -767,7 +786,13 @@ def main(argv=None) -> int:
             return 0
         if status["training_done"] and not status["pending"]:
             return 0 if status["complete"] else 1
-        time.sleep(args.poll_seconds)
+        # An idle observer only needs to poll directory entries. Rebuilding every
+        # historical CSV every two seconds can otherwise saturate the host disk.
+        completed = set(status["completed_steps"])
+        while not (args.run_dir / "TRAINING_DONE").exists():
+            if any(int(p.stem) not in completed for p in (args.run_dir / "tracking/snapshots").glob("*.pt")):
+                break
+            time.sleep(args.poll_seconds)
 
 
 if __name__ == "__main__":

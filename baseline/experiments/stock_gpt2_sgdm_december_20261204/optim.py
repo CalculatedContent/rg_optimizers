@@ -77,12 +77,16 @@ class TensorLrSGD(torch.optim.SGD):
 
 
 def make_optimizer(model, config):
-    """Use coupled matrix/embedding decay, with no bias or LayerNorm decay."""
+    """Apply configured decay to matrices and embeddings only."""
     groups = [
         {"params": [p for p in model.parameters() if p.ndim >= 2],
          "weight_decay": config.weight_decay, "role": "matrices_and_embeddings"},
         {"params": [p for p in model.parameters() if p.ndim < 2],
          "weight_decay": 0.0, "role": "bias_and_layernorm"},
     ]
+    if config.optimizer == "adamw":
+        return torch.optim.AdamW(groups, lr=config.peak_lr, betas=(config.adamw_beta1, config.adamw_beta2),
+                                 eps=config.adamw_eps, foreach=False, fused=False,
+                                 capturable=next(model.parameters()).device.type == "xla")
     return TensorLrSGD(groups, lr=config.peak_lr, momentum=config.momentum,
                        dampening=0.0, nesterov=False, foreach=False)
