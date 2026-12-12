@@ -1,0 +1,54 @@
+name: Sharp MP conditional and dependent bootstrap
+on:
+  push:
+    branches: [sharp-mp-dependent-bootstrap-20261211]
+    paths: ['.github/workflows/sharp-mp-dependent-bootstrap.yml']
+  workflow_dispatch:
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        m: [64, 128, 256, 512, 1024]
+        q: [1, 2, 4]
+        shard: [0, 1, 2]
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy scipy pandas numba powerlaw weightwatcher torch
+      - run: python experiments/sharp_mp_dependent_bootstrap/run.py synthetic ${{ matrix.m }} ${{ matrix.q }} ${{ matrix.shard }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dependent-${{ matrix.m }}-${{ matrix.q }}-${{ matrix.shard }}
+          path: results/
+  vgg:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [vgg11, vgg13, vgg16, vgg19]
+        layer: [0, 1, 2]
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy scipy pandas numba powerlaw weightwatcher torch torchvision
+      - run: python experiments/sharp_mp_dependent_bootstrap/run.py vgg ${{ matrix.model }} ${{ matrix.layer }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dependent-${{ matrix.model }}-${{ matrix.layer }}
+          path: results/
