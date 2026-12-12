@@ -1,0 +1,195 @@
+name: Sharp MP bounded Pareto and finite matrix VGG validation
+on:
+  push:
+    branches: [sharp-mp-three-null-vgg-20261212]
+    paths: ['.github/workflows/sharp-mp-three-null-vgg.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy==1.26.4 scipy==1.11.4 powerlaw==1.5
+      - run: python -m py_compile experiments/power_law_fit/finite_null_vgg.py
+      - run: python experiments/power_law_fit/finite_null_vgg.py --selftest
+      - name: End-to-end smoke test with independent small spectra
+        run: python experiments/power_law_fit/finite_null_vgg.py --calibration --m 64 --outer 1 --reps 9 --truth orthogonal --out smoke
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: finite-null-preflight
+          path: smoke/
+  vgg:
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - {model: vgg11, fc: 1, variant: full, protocol: bounded_iid, source: bounded_mle, reps: 2520}
+          - {model: vgg11, fc: 1, variant: full, protocol: matrix_orthogonal, source: sharp_finite, reps: 999}
+          - {model: vgg11, fc: 1, variant: full, protocol: matrix_deformed, source: sharp_finite, reps: 399}
+          - {model: vgg11, fc: 1, variant: trimmed, protocol: bounded_iid, source: bounded_mle, reps: 2520}
+          - {model: vgg11, fc: 1, variant: trimmed, protocol: matrix_orthogonal, source: sharp_finite, reps: 999}
+          - {model: vgg11, fc: 1, variant: trimmed, protocol: matrix_deformed, source: sharp_finite, reps: 399}
+          - {model: vgg11, fc: 2, variant: full, protocol: bounded_iid, source: bounded_mle, reps: 2520}
+          - {model: vgg11, fc: 2, variant: full, protocol: matrix_orthogonal, source: sharp_finite, reps: 999}
+          - {model: vgg11, fc: 2, variant: full, protocol: matrix_deformed, source: sharp_finite, reps: 399}
+          - {model: vgg11, fc: 2, variant: trimmed, protocol: bounded_iid, source: bounded_mle, reps: 2520}
+          - {model: vgg11, fc: 2, variant: trimmed, protocol: matrix_orthogonal, source: sharp_finite, reps: 999}
+          - {model: vgg11, fc: 2, variant: trimmed, protocol: matrix_deformed, source: sharp_finite, reps: 399}
+          - {model: vgg11, fc: 3, variant: full, protocol: bounded_iid, source: bounded_mle, reps: 2520}
+          - {model: vgg11, fc: 3, variant: full, protocol: matrix_orthogonal, source: sharp_finite, reps: 999}
+          - {model: vgg11, fc: 3, variant: full, protocol: matrix_deformed, source: sharp_finite, reps: 399}
+          - {model: vgg11, fc: 3, variant: full, protocol: bounded_iid, source: tail_only_mle, reps: 2520}
+          - {model: vgg11, fc: 3, variant: full, protocol: matrix_deformed, source: tail_only_mle, reps: 399}
+          - {model: vgg11, fc: 3, variant: trimmed, protocol: bounded_iid, source: bounded_mle, reps: 2520}
+          - {model: vgg11, fc: 3, variant: trimmed, protocol: matrix_orthogonal, source: sharp_finite, reps: 999}
+          - {model: vgg11, fc: 3, variant: trimmed, protocol: matrix_deformed, source: sharp_finite, reps: 399}
+          - {model: vgg11, fc: 3, variant: trimmed, protocol: bounded_iid, source: tail_only_mle, reps: 2520}
+          - {model: vgg11, fc: 3, variant: trimmed, protocol: matrix_deformed, source: tail_only_mle, reps: 399}
+          - {model: vgg13, fc: 1, variant: full, protocol: bounded_iid, source: bounded_mle, reps: 2520}
+          - {model: vgg13, fc: 1, variant: full, protocol: matrix_orthogonal, source: sharp_finite, reps: 999}
+          - {model: vgg13, fc: 1, variant: full, protocol: matrix_deformed, source: sharp_finite, reps: 399}
+          - {model: vgg13, fc: 1, variant: trimmed, protocol: bounded_iid, source: bounded_mle, reps: 2520}
+          - {model: vgg13, fc: 1, variant: trimmed, protocol: matrix_orthogonal, source: sharp_finite, reps: 999}
+          - {model: vgg13, fc: 1, variant: trimmed, protocol: matrix_deformed, source: sharp_finite, reps: 399}
+          - {model: vgg13, fc: 2, variant: full, protocol: bounded_iid, source: bounded_mle, reps: 2520}
+          - {model: vgg13, fc: 2, variant: full, protocol: matrix_orthogonal, source: sharp_finite, reps: 999}
+          - {model: vgg13, fc: 2, variant: full, protocol: matrix_deformed, source: sharp_finite, reps: 399}
+          - {model: vgg13, fc: 2, variant: trimmed, protocol: bounded_iid, source: bounded_mle, reps: 2520}
+          - {model: vgg13, fc: 2, variant: trimmed, protocol: matrix_orthogonal, source: sharp_finite, reps: 999}
+          - {model: vgg13, fc: 2, variant: trimmed, protocol: matrix_deformed, source: sharp_finite, reps: 399}
+          - {model: vgg13, fc: 3, variant: full, protocol: bounded_iid, source: bounded_mle, reps: 2520}
+          - {model: vgg13, fc: 3, variant: full, protocol: matrix_orthogonal, source: sharp_finite, reps: 999}
+          - {model: vgg13, fc: 3, variant: full, protocol: matrix_deformed, source: sharp_finite, reps: 399}
+          - {model: vgg13, fc: 3, variant: full, protocol: bounded_iid, source: tail_only_mle, reps: 2520}
+          - {model: vgg13, fc: 3, variant: full, protocol: matrix_deformed, source: tail_only_mle, reps: 399}
+          - {model: vgg13, fc: 3, variant: trimmed, protocol: bounded_iid, source: bounded_mle, reps: 2520}
+          - {model: vgg13, fc: 3, variant: trimmed, protocol: matrix_orthogonal, source: sharp_finite, reps: 999}
+          - {model: vgg13, fc: 3, variant: trimmed, protocol: matrix_deformed, source: sharp_finite, reps: 399}
+          - {model: vgg13, fc: 3, variant: trimmed, protocol: bounded_iid, source: tail_only_mle, reps: 2520}
+          - {model: vgg13, fc: 3, variant: trimmed, protocol: matrix_deformed, source: tail_only_mle, reps: 399}
+          - {model: vgg16, fc: 1, variant: full, protocol: bounded_iid, source: bounded_mle, reps: 2520}
+          - {model: vgg16, fc: 1, variant: full, protocol: matrix_orthogonal, source: sharp_finite, reps: 999}
+          - {model: vgg16, fc: 1, variant: full, protocol: matrix_deformed, source: sharp_finite, reps: 399}
+          - {model: vgg16, fc: 1, variant: trimmed, protocol: bounded_iid, source: bounded_mle, reps: 2520}
+          - {model: vgg16, fc: 1, variant: trimmed, protocol: matrix_orthogonal, source: sharp_finite, reps: 999}
+          - {model: vgg16, fc: 1, variant: trimmed, protocol: matrix_deformed, source: sharp_finite, reps: 399}
+          - {model: vgg16, fc: 2, variant: full, protocol: bounded_iid, source: bounded_mle, reps: 2520}
+          - {model: vgg16, fc: 2, variant: full, protocol: matrix_orthogonal, source: sharp_finite, reps: 999}
+          - {model: vgg16, fc: 2, variant: full, protocol: matrix_deformed, source: sharp_finite, reps: 399}
+          - {model: vgg16, fc: 2, variant: trimmed, protocol: bounded_iid, source: bounded_mle, reps: 2520}
+          - {model: vgg16, fc: 2, variant: trimmed, protocol: matrix_orthogonal, source: sharp_finite, reps: 999}
+          - {model: vgg16, fc: 2, variant: trimmed, protocol: matrix_deformed, source: sharp_finite, reps: 399}
+          - {model: vgg16, fc: 3, variant: full, protocol: bounded_iid, source: bounded_mle, reps: 2520}
+          - {model: vgg16, fc: 3, variant: full, protocol: matrix_orthogonal, source: sharp_finite, reps: 999}
+          - {model: vgg16, fc: 3, variant: full, protocol: matrix_deformed, source: sharp_finite, reps: 399}
+          - {model: vgg16, fc: 3, variant: full, protocol: bounded_iid, source: tail_only_mle, reps: 2520}
+          - {model: vgg16, fc: 3, variant: full, protocol: matrix_deformed, source: tail_only_mle, reps: 399}
+          - {model: vgg16, fc: 3, variant: trimmed, protocol: bounded_iid, source: bounded_mle, reps: 2520}
+          - {model: vgg16, fc: 3, variant: trimmed, protocol: matrix_orthogonal, source: sharp_finite, reps: 999}
+          - {model: vgg16, fc: 3, variant: trimmed, protocol: matrix_deformed, source: sharp_finite, reps: 399}
+          - {model: vgg16, fc: 3, variant: trimmed, protocol: bounded_iid, source: tail_only_mle, reps: 2520}
+          - {model: vgg16, fc: 3, variant: trimmed, protocol: matrix_deformed, source: tail_only_mle, reps: 399}
+          - {model: vgg19, fc: 1, variant: full, protocol: bounded_iid, source: bounded_mle, reps: 2520}
+          - {model: vgg19, fc: 1, variant: full, protocol: matrix_orthogonal, source: sharp_finite, reps: 999}
+          - {model: vgg19, fc: 1, variant: full, protocol: matrix_deformed, source: sharp_finite, reps: 399}
+          - {model: vgg19, fc: 1, variant: trimmed, protocol: bounded_iid, source: bounded_mle, reps: 2520}
+          - {model: vgg19, fc: 1, variant: trimmed, protocol: matrix_orthogonal, source: sharp_finite, reps: 999}
+          - {model: vgg19, fc: 1, variant: trimmed, protocol: matrix_deformed, source: sharp_finite, reps: 399}
+          - {model: vgg19, fc: 2, variant: full, protocol: bounded_iid, source: bounded_mle, reps: 2520}
+          - {model: vgg19, fc: 2, variant: full, protocol: matrix_orthogonal, source: sharp_finite, reps: 999}
+          - {model: vgg19, fc: 2, variant: full, protocol: matrix_deformed, source: sharp_finite, reps: 399}
+          - {model: vgg19, fc: 2, variant: trimmed, protocol: bounded_iid, source: bounded_mle, reps: 2520}
+          - {model: vgg19, fc: 2, variant: trimmed, protocol: matrix_orthogonal, source: sharp_finite, reps: 999}
+          - {model: vgg19, fc: 2, variant: trimmed, protocol: matrix_deformed, source: sharp_finite, reps: 399}
+          - {model: vgg19, fc: 3, variant: full, protocol: bounded_iid, source: bounded_mle, reps: 2520}
+          - {model: vgg19, fc: 3, variant: full, protocol: matrix_orthogonal, source: sharp_finite, reps: 999}
+          - {model: vgg19, fc: 3, variant: full, protocol: matrix_deformed, source: sharp_finite, reps: 399}
+          - {model: vgg19, fc: 3, variant: full, protocol: bounded_iid, source: tail_only_mle, reps: 2520}
+          - {model: vgg19, fc: 3, variant: full, protocol: matrix_deformed, source: tail_only_mle, reps: 399}
+          - {model: vgg19, fc: 3, variant: trimmed, protocol: bounded_iid, source: bounded_mle, reps: 2520}
+          - {model: vgg19, fc: 3, variant: trimmed, protocol: matrix_orthogonal, source: sharp_finite, reps: 999}
+          - {model: vgg19, fc: 3, variant: trimmed, protocol: matrix_deformed, source: sharp_finite, reps: 399}
+          - {model: vgg19, fc: 3, variant: trimmed, protocol: bounded_iid, source: tail_only_mle, reps: 2520}
+          - {model: vgg19, fc: 3, variant: trimmed, protocol: matrix_deformed, source: tail_only_mle, reps: 399}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: htsr-${{ matrix.model }}
+          run-id: '48898139319'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: input
+      - run: pip install numpy==1.26.4 scipy==1.11.4 powerlaw==1.5
+      - name: Refit both estimators on common simulated spectra
+        run: >-
+          python experiments/power_law_fit/finite_null_vgg.py
+          --input input --model ${{ matrix.model }} --fc ${{ matrix.fc }}
+          --variant ${{ matrix.variant }} --protocol ${{ matrix.protocol }}
+          --source ${{ matrix.source }} --reps ${{ matrix.reps }}
+          --out results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: finite-null-vgg-${{ matrix.model }}-fc${{ matrix.fc }}-${{ matrix.variant }}-${{ matrix.protocol }}-${{ matrix.source }}
+          path: results/
+  calibration:
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - {m: 128, alpha: '2.0', truth: iid, seed: 20274032}
+          - {m: 128, alpha: '2.0', truth: orthogonal, seed: 20274033}
+          - {m: 128, alpha: '2.0', truth: deformed, seed: 20274034}
+          - {m: 128, alpha: '2.0', truth: lognormal, seed: 20274035}
+          - {m: 128, alpha: '2.0', truth: mp, seed: 20274036}
+          - {m: 128, alpha: '3.0', truth: iid, seed: 20274042}
+          - {m: 128, alpha: '3.0', truth: orthogonal, seed: 20274043}
+          - {m: 128, alpha: '3.0', truth: deformed, seed: 20274044}
+          - {m: 256, alpha: '2.0', truth: iid, seed: 20286832}
+          - {m: 256, alpha: '2.0', truth: orthogonal, seed: 20286833}
+          - {m: 256, alpha: '2.0', truth: deformed, seed: 20286834}
+          - {m: 256, alpha: '2.0', truth: lognormal, seed: 20286835}
+          - {m: 256, alpha: '2.0', truth: mp, seed: 20286836}
+          - {m: 256, alpha: '3.0', truth: iid, seed: 20286842}
+          - {m: 256, alpha: '3.0', truth: orthogonal, seed: 20286843}
+          - {m: 256, alpha: '3.0', truth: deformed, seed: 20286844}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy==1.26.4 scipy==1.11.4 powerlaw==1.5
+      - name: Independent outer simulations for null calibration and alternative power
+        run: >-
+          python experiments/power_law_fit/finite_null_vgg.py
+          --calibration --m ${{ matrix.m }} --alpha ${{ matrix.alpha }}
+          --truth ${{ matrix.truth }} --seed ${{ matrix.seed }}
+          --outer 30 --reps 99 --out results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: finite-null-calibration-${{ matrix.m }}-${{ matrix.alpha }}-${{ matrix.truth }}
+          path: results/
