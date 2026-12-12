@@ -5,6 +5,7 @@ All outputs exploratory until synthetic detection, bulk fit and functional gates
 import argparse, csv, itertools, json
 from pathlib import Path
 import numpy as np
+from benchmark_diagnostics import cdf_ks
 from scipy.integrate import cumulative_trapezoid
 from scipy.optimize import least_squares
 from scipy.special import betainc, expit, ndtr
@@ -205,7 +206,7 @@ def fit(lam,shape,config,trim=False,truth=None):
         bulk_mean_ratio=bmean/mu,bulk_weighted_ks=bks,tail_weight=float(pi),tail_onset=float(t*norm) if is_tail else None,
         upper_endpoint=float(extra*norm) if family=="finite" else None,
         lognormal_sigma=float(extra) if family=="lognormal" else None,
-        cdf_rmse=float(np.sqrt(np.mean((c-u)**2))),slope_rmse=float(np.sqrt(np.mean(np.asarray(slopes)**2))),
+        mixture_cdf_ks=cdf_ks(c),cdf_rmse=float(np.sqrt(np.mean((c-u)**2))),slope_rmse=float(np.sqrt(np.mean(np.asarray(slopes)**2))),
         overlap=float(np.mean(2*np.minimum(post,1-post))),finger_count=skip,
         posterior_indices=indices.tolist(),posterior_k=len(indices))
     row.update(full_erg(full,k,indices))
