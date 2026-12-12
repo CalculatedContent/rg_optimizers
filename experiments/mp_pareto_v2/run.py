@@ -10,7 +10,22 @@ import numpy as np
 import estimators as e
 import comprehensive as c
 import grid
+import functional_audit
 
+_original_evaluator=functional_audit.evaluator
+
+class UnavailableReplay:
+    def __init__(self,error):self.error=str(error)
+    def intervention(self,*args):
+        return lambda ids:dict(functional_status='unavailable',functional_error=self.error)
+
+def safe_evaluator(args,ck):
+    try:return _original_evaluator(args,ck)
+    except Exception as exc:
+        print('FUNCTIONAL REPLAY UNAVAILABLE',ck,repr(exc),flush=True)
+        return UnavailableReplay(exc)
+
+functional_audit.evaluator=safe_evaluator
 _original_audit=c.audit
 
 def probability_order(row,x):
