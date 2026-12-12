@@ -1,0 +1,72 @@
+name: Sharp MP Thamm version isolation
+on:
+  push:
+    branches: [sharp-mp-thamm-version-isolation-20261212]
+    paths: ['.github/workflows/sharp-mp-thamm-version-isolation.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  observed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: historical
+            powerlaw: '1.5'
+            numpy: '1.26.4'
+            scipy: '1.11.4'
+          - label: package-only
+            powerlaw: '2.0.0'
+            numpy: '1.26.4'
+            scipy: '1.11.4'
+          - label: modern
+            powerlaw: '2.0.0'
+            numpy: '2.4.6'
+            scipy: '1.17.1'
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: htsr-vgg19
+          run-id: '48898139319'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: baseline
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: thamm-historical-observed-fc*
+          run-id: '49000373713'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: historical
+      - run: pip install numpy==${{ matrix.numpy }} scipy==${{ matrix.scipy }} powerlaw==${{ matrix.powerlaw }}
+      - name: Fit identical stored spectra
+        run: |
+          mkdir -p results
+          python - <<'PY'
+          import numpy as np, powerlaw, json, pathlib, importlib.metadata, hashlib, contextlib, io
+          rows=[]
+          for fc in (1,2,3):
+              for label,path in [('baseline',pathlib.Path(f'baseline/fc{fc}.npy'))]+[(mode,pathlib.Path(f'historical/thamm-historical-observed-fc{fc}/{mode}.npy')) for mode in ('float32_values_only','float32_thin','float64_values_only')]:
+                  raw=np.load(path,allow_pickle=False)
+                  for dtype in ('native','float64'):
+                      x=np.sort(raw if dtype=='native' else raw.astype(np.float64))
+                      with contextlib.redirect_stdout(io.StringIO()):
+                          f=powerlaw.Fit(x,xmax=np.max(x),verbose=False)
+                          p=f.power_law
+                          R,lp=f.distribution_compare('power_law','truncated_power_law',normalized_ratio=True)
+                      rows.append(dict(fc=fc,source=label,dtype=dtype,input_sha256=hashlib.sha256(x.tobytes()).hexdigest(),alpha=float(p.alpha),xmin=float(p.xmin),D=float(p.D),k=int(np.sum(x>=p.xmin)),R=float(R),likelihood_p=float(lp)))
+          result=dict(versions={p:importlib.metadata.version(p) for p in ('numpy','scipy','powerlaw')},rows=rows)
+          pathlib.Path('results/observed.json').write_text(json.dumps(result,indent=2))
+          print(json.dumps(result,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: thamm-version-${{ matrix.label }}
+          path: results/
