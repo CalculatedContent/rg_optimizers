@@ -6,7 +6,8 @@ from scipy.special import logsumexp
 
 class Eval:
     def __init__(self,fn,state):
-        self.fn=fn;self.state=state;self.base=fn(state)
+        self.fn=fn;self.state=state;self.base=dict(fn(state))
+        self.base_predictions=self.base.pop('_predictions',{})
     def intervention(self,name,w,U,s,V):
         cache={}
         def run(ids):
@@ -21,9 +22,14 @@ class Eval:
                     np.split(a,3,axis=0)[part][:]=new;state[root]=a
                 else:state[name]=new
                 if name=='transformer.wte.weight' and 'lm_head.weight' in state:state['lm_head.weight']=new
-                score=self.fn(state)
+                score=dict(self.fn(state))
+                predictions=score.pop('_predictions',{})
                 row={'functional_status':'ok','functional_rank':len(ids),'functional_energy_fraction':float(np.sum(s[ids]**2)/np.sum(s*s))}
                 for k,v in score.items():row[k]=v;row[k+'_delta']=v-self.base[k];row[k+'_base']=self.base[k]
+                for split,pred in predictions.items():
+                    ref=self.base_predictions[split]
+                    if np.shape(pred)!=np.shape(ref):raise ValueError('prediction alignment mismatch')
+                    row[split+'_prediction_agreement']=float(np.mean(pred==ref))
                 cache[tuple(ids)]=row
                 return row
             except Exception as e:return {'functional_status':'error','functional_error':str(e)}
@@ -41,16 +47,18 @@ def mnist(args,ck,state):
     va=state['val'];tr=np.setdiff1d(np.arange(len(Y)),va)
     data={'train':(X[tr],Y[tr]),'validation':(X[va],Y[va]),'test':(T,Z)}
     def fn(s):
-        o={}
+        o={};predictions={}
         for split,(x,y) in data.items():
-            right=0;loss=0.
+            right=0;loss=0.;preds=[]
             for i in range(0,len(y),1024):
                 a=x[i:i+1024]
                 for j in (0,2,4):
                     a=a@s[f'{j}.weight'].T+s[f'{j}.bias']
                     if j!=4:a=np.maximum(a,0)
-                b=y[i:i+1024];right+=int((a.argmax(1)==b).sum());loss+=float((logsumexp(a,axis=1)-a[np.arange(len(b)),b]).sum(dtype=float))
+                b=y[i:i+1024];pred=a.argmax(1);preds.append(pred);right+=int((pred==b).sum());loss+=float((logsumexp(a,axis=1)-a[np.arange(len(b)),b]).sum(dtype=float))
             o[split+'_accuracy']=right/len(y);o[split+'_nll']=loss/len(y)
+            predictions[split]=np.concatenate(preds)
+        o['_predictions']=predictions
         return o
     ev=Eval(fn,state)
     if ck.name=='final.npz':
@@ -78,11 +86,22 @@ def shakespeare(args,ck,state):
     data=base.load_data(corpus)
     def fn(s):
         model.load_state_dict({k:torch.from_numpy(np.asarray(v).copy()) for k,v in s.items()},strict=True)
-        out={}
-        with torch.no_grad():
-            for split in ('validation','test','train'):
-                v=base.full_eval(model,data[split])
-                out.update({split+'_accuracy':v['next_character_accuracy'],split+'_nll':v['loss_nats_per_character'],split+'_ppl':v['perplexity']})
+        out={};predictions={};preds=[]
+        # Observe the exact logits from the frozen full_eval, without a second inference pass.
+        def capture(_module,_args,result):
+            logits=result[0] if isinstance(result,(tuple,list)) else result
+            preds.append(logits.argmax(-1).detach().cpu().numpy().reshape(-1))
+        hook=model.register_forward_hook(capture)
+        try:
+            with torch.no_grad():
+                for split in ('validation','test','train'):
+                    preds.clear()
+                    v=base.full_eval(model,data[split])
+                    predictions[split]=np.concatenate(preds)
+                    if len(predictions[split])!=v['evaluated_targets']:raise ValueError('prediction count mismatch')
+                    out.update({split+'_accuracy':v['next_character_accuracy'],split+'_nll':v['loss_nats_per_character'],split+'_ppl':v['perplexity']})
+        finally:hook.remove()
+        out['_predictions']=predictions
         return out
     ev=Eval(fn,state)
     manifest=ck.parent/'manifest.json'
