@@ -1,0 +1,54 @@
+name: Power-law restart • verified baseline and SVD
+on:
+  push:
+    branches: [joint-mp-tail-estimator-20261210]
+    paths: ['.github/workflows/comprehensive-replay-gate.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  OMP_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  NUMEXPR_NUM_THREADS: '1'
+  SHORT_GPT_DEVICE: cpu
+  AUDIT: experiments/power_law_fit
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/power_law_fit
+      - uses: actions/checkout@v4
+        with:
+          ref: c98a8d5b6d5828da2b6c2fd2d98291dcc2997eb8
+          path: frozen
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/frozen_source/
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/data/
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.14'
+      - run: pip install numpy==2.5.5 scipy==1.18.1
+      - run: python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
+      - uses: actions/download-artifact@v4
+        with:
+          name: sgdm-five
+          run-id: 48641625757
+          github-token: ${{ github.token }}
+          path: inputs
+      - name: Verify five seeds at all three checkpoints and exercise L2 Q
+        run: python -u "$AUDIT/replay_gate.py"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sgdm-restart-replays
+          path: replay.jsonl
+          if-no-files-found: error
+          retention-days: 90

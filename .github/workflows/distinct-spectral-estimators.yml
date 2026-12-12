@@ -1,0 +1,182 @@
+name: Distinct spectral estimator comparison
+on:
+  push:
+    branches: [joint-mp-tail-estimator-20261210]
+    paths: ['.github/workflows/distinct-spectral-estimators.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  OMP_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/power_law_fit
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install numpy==2.5.5 scipy==1.18.1
+      - run: python -u experiments/power_law_fit/distinct.py --smoke
+  synthetic:
+    needs: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        include:
+          - {tag: '64x64-nulls', m: 64, n: 64, case: nulls}
+          - {tag: '64x64-separated', m: 64, n: 64, case: separated}
+          - {tag: '64x64-overlap', m: 64, n: 64, case: overlap}
+          - {tag: '64x64-deep_overlap', m: 64, n: 64, case: deep_overlap}
+          - {tag: '64x64-smooth', m: 64, n: 64, case: smooth}
+          - {tag: '64x64-finite', m: 64, n: 64, case: finite}
+          - {tag: '64x64-finger', m: 64, n: 64, case: finger}
+          - {tag: '64x64-collapse', m: 64, n: 64, case: collapse}
+          - {tag: '64x64-localized', m: 64, n: 64, case: localized}
+          - {tag: '64x64-matrix_product', m: 64, n: 64, case: matrix_product}
+          - {tag: '128x128-nulls', m: 128, n: 128, case: nulls}
+          - {tag: '128x128-separated', m: 128, n: 128, case: separated}
+          - {tag: '128x128-overlap', m: 128, n: 128, case: overlap}
+          - {tag: '128x128-deep_overlap', m: 128, n: 128, case: deep_overlap}
+          - {tag: '128x128-smooth', m: 128, n: 128, case: smooth}
+          - {tag: '128x128-finite', m: 128, n: 128, case: finite}
+          - {tag: '128x128-finger', m: 128, n: 128, case: finger}
+          - {tag: '128x128-collapse', m: 128, n: 128, case: collapse}
+          - {tag: '128x128-localized', m: 128, n: 128, case: localized}
+          - {tag: '128x128-matrix_product', m: 128, n: 128, case: matrix_product}
+          - {tag: '256x256-nulls', m: 256, n: 256, case: nulls}
+          - {tag: '256x256-separated', m: 256, n: 256, case: separated}
+          - {tag: '256x256-overlap', m: 256, n: 256, case: overlap}
+          - {tag: '256x256-deep_overlap', m: 256, n: 256, case: deep_overlap}
+          - {tag: '256x256-smooth', m: 256, n: 256, case: smooth}
+          - {tag: '256x256-finite', m: 256, n: 256, case: finite}
+          - {tag: '256x256-finger', m: 256, n: 256, case: finger}
+          - {tag: '256x256-collapse', m: 256, n: 256, case: collapse}
+          - {tag: '256x256-localized', m: 256, n: 256, case: localized}
+          - {tag: '256x256-matrix_product', m: 256, n: 256, case: matrix_product}
+          - {tag: '128x256-nulls', m: 128, n: 256, case: nulls}
+          - {tag: '128x256-separated', m: 128, n: 256, case: separated}
+          - {tag: '128x256-overlap', m: 128, n: 256, case: overlap}
+          - {tag: '128x256-deep_overlap', m: 128, n: 256, case: deep_overlap}
+          - {tag: '128x256-smooth', m: 128, n: 256, case: smooth}
+          - {tag: '128x256-finite', m: 128, n: 256, case: finite}
+          - {tag: '128x256-finger', m: 128, n: 256, case: finger}
+          - {tag: '128x256-collapse', m: 128, n: 256, case: collapse}
+          - {tag: '128x256-localized', m: 128, n: 256, case: localized}
+          - {tag: '128x256-matrix_product', m: 128, n: 256, case: matrix_product}
+          - {tag: '100x300-nulls', m: 100, n: 300, case: nulls}
+          - {tag: '100x300-separated', m: 100, n: 300, case: separated}
+          - {tag: '100x300-overlap', m: 100, n: 300, case: overlap}
+          - {tag: '100x300-deep_overlap', m: 100, n: 300, case: deep_overlap}
+          - {tag: '100x300-smooth', m: 100, n: 300, case: smooth}
+          - {tag: '100x300-finite', m: 100, n: 300, case: finite}
+          - {tag: '100x300-finger', m: 100, n: 300, case: finger}
+          - {tag: '100x300-collapse', m: 100, n: 300, case: collapse}
+          - {tag: '100x300-localized', m: 100, n: 300, case: localized}
+          - {tag: '100x300-matrix_product', m: 100, n: 300, case: matrix_product}
+          - {tag: '300x784-nulls', m: 300, n: 784, case: nulls}
+          - {tag: '300x784-separated', m: 300, n: 784, case: separated}
+          - {tag: '300x784-overlap', m: 300, n: 784, case: overlap}
+          - {tag: '300x784-deep_overlap', m: 300, n: 784, case: deep_overlap}
+          - {tag: '300x784-smooth', m: 300, n: 784, case: smooth}
+          - {tag: '300x784-finite', m: 300, n: 784, case: finite}
+          - {tag: '300x784-finger', m: 300, n: 784, case: finger}
+          - {tag: '300x784-collapse', m: 300, n: 784, case: collapse}
+          - {tag: '300x784-localized', m: 300, n: 784, case: localized}
+          - {tag: '300x784-matrix_product', m: 300, n: 784, case: matrix_product}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/power_law_fit
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install numpy==2.5.5 scipy==1.18.1
+      - run: python -u experiments/power_law_fit/distinct.py --shape ${{ matrix.m }} ${{ matrix.n }} --case ${{ matrix.case }} --reps 6 --out results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: distinct-syn-${{ matrix.tag }}
+          path: results
+          if-no-files-found: error
+          retention-days: 90
+  checkpoints:
+    needs: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        include:
+          - {artifact: sgdm-five, run: 48641625757}
+          - {artifact: setol-LR-1, run: 48641196478}
+          - {artifact: setol-LR-2, run: 48641196478}
+          - {artifact: setol-LR-4, run: 48641196478}
+          - {artifact: setol-LR-8, run: 48641196478}
+          - {artifact: setol-LR-16, run: 48641196478}
+          - {artifact: setol-LR-32, run: 48641196478}
+          - {artifact: joint-mp-tail-input-m3_qk, run: 48680103982}
+          - {artifact: joint-mp-tail-input-m3_full, run: 48680103982}
+          - {artifact: joint-mp-tail-input-realformer, run: 48680103982}
+          - {artifact: joint-mp-tail-input-bounded_streams, run: 48680103982}
+          - {artifact: joint-mp-tail-input-qk_projection_mix, run: 48680103982}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/power_law_fit
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install numpy==2.5.5 scipy==1.18.1
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ matrix.run }}
+          name: ${{ matrix.artifact }}
+          github-token: ${{ github.token }}
+          path: inputs
+      - run: python -u experiments/power_law_fit/distinct.py --inputs inputs --cohort ${{ matrix.artifact }} --out results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: distinct-real-${{ matrix.artifact }}
+          path: results
+          if-no-files-found: error
+          retention-days: 90
+  summarize:
+    needs: [synthetic, checkpoints]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/power_law_fit
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install numpy pandas
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: distinct-*
+          path: inputs
+      - run: python -u experiments/power_law_fit/distinct_summary.py inputs results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: distinct-summary
+          path: results
+          if-no-files-found: error

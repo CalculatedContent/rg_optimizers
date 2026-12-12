@@ -1,0 +1,114 @@
+name: Joint MP-tail input preflight
+on:
+  push:
+    branches: [joint-mp-tail-estimator-20261210]
+    paths: ['.github/workflows/joint-mp-tail-preflight.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+jobs:
+  inputs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 7
+      matrix:
+        include:
+          - {artifact: sgdm-five, run: 48641625757, kind: shakespeare, factor: 0}
+          - {artifact: setol-LR-1, run: 48641196478, kind: mnist, factor: 1}
+          - {artifact: setol-LR-2, run: 48641196478, kind: mnist, factor: 2}
+          - {artifact: setol-LR-4, run: 48641196478, kind: mnist, factor: 4}
+          - {artifact: setol-LR-8, run: 48641196478, kind: mnist, factor: 8}
+          - {artifact: setol-LR-16, run: 48641196478, kind: mnist, factor: 16}
+          - {artifact: setol-LR-32, run: 48641196478, kind: mnist, factor: 32}
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          run-id: ${{ matrix.run }}
+          github-token: ${{ github.token }}
+          path: inputs
+      - uses: actions/download-artifact@v4
+        if: matrix.kind == 'mnist'
+        with:
+          name: setol-mnist-idx
+          run-id: 48641196478
+          github-token: ${{ github.token }}
+          path: evaluation
+      - name: Verify weight tensors and evaluation data
+        env:
+          KIND: ${{ matrix.kind }}
+          FACTOR: ${{ matrix.factor }}
+        run: |
+          python - <<'PY'
+          import gzip, hashlib, json, os
+          from pathlib import Path
+          import numpy as np
+          paths=sorted(Path('inputs').rglob('final.npz'))
+          assert len(paths)==5, paths
+          kind=os.environ['KIND']
+          factor=int(os.environ['FACTOR'])
+          rows=[]
+          if kind=='mnist':
+              def idx(name, digest, offset):
+                  files=list(Path('evaluation').rglob(name))
+                  assert len(files)==1, files
+                  raw=files[0].read_bytes()
+                  assert hashlib.md5(raw).hexdigest()==digest, name
+                  return np.frombuffer(gzip.decompress(raw),dtype=np.uint8,offset=offset)
+              X=idx('t10k-images-idx3-ubyte.gz','9fb629c4189551a2d022fa330f9573f3',16).reshape(-1,784).astype(np.float32)/255
+              y=idx('t10k-labels-idx1-ubyte.gz','ec29112dd5afa0611ce80d1b7f02629c',8)
+              assert len(X)==len(y)==10000
+          for p in paths:
+              with np.load(p,allow_pickle=False) as state:
+                  arrays={k:state[k] for k in state.files}
+              assert all(np.isfinite(a).all() for a in arrays.values())
+              row={'file':str(p),'sha256':hashlib.sha256(p.read_bytes()).hexdigest()}
+              if kind=='mnist':
+                  assert abs(float(arrays['lr'])-.01*factor)<1e-10
+                  assert int(arrays['seed']) in range(5)
+                  W=[arrays[f'{i}.weight'] for i in (0,2,4)]
+                  b=[arrays[f'{i}.bias'] for i in (0,2,4)]
+                  assert [w.shape for w in W]==[(300,784),(100,300),(10,100)]
+                  pred=(np.maximum(0,np.maximum(0,X@W[0].T+b[0])@W[1].T+b[1])@W[2].T+b[2]).argmax(1)
+                  correct=int((pred==y).sum())
+                  record=json.loads((p.parent/'history.jsonl').read_text().splitlines()[-1])
+                  assert correct==record['test_correct'], (correct,record['test_correct'])
+                  row.update(seed=int(arrays['seed']),test_correct=correct,test_accuracy=correct/len(y))
+              else:
+                  assert np.array_equal(arrays['transformer.wte.weight'],arrays['lm_head.weight'])
+                  W=[arrays['transformer.wte.weight'],arrays['transformer.wpe.weight']]
+                  for i in range(4):
+                      pre=f'transformer.h.{i}.'
+                      W.extend(np.split(arrays[pre+'attn.c_attn.weight'],3))
+                      W.extend(arrays[pre+k+'.weight'] for k in ['attn.c_proj','mlp.c_fc','mlp.c_proj'])
+                  assert len(W)==26
+                  vals=list(p.parent.glob('validation.npy'))
+                  if not vals: vals=list(Path('inputs').rglob('validation.npy'))
+                  assert vals, p
+                  seq=np.load(vals[0],allow_pickle=False).astype(np.uint8)
+                  assert len(seq)==55770
+                  assert hashlib.sha256(seq.tobytes()).hexdigest()=='82bbf2bbaf78a5fe30d5a6fb03934bcc547f05ac5b80b9169fc2a657e7322a0f'
+                  row.update(seed=p.parent.name,validation_tokens=len(seq)-1)
+              spectra=[np.linalg.svd(w.astype(np.float64),compute_uv=False)**2 for w in W]
+              assert all(np.isfinite(s).all() and s[0]>0 for s in spectra)
+              row.update(matrices=len(W),shapes=[list(w.shape) for w in W],top_eigenvalues=[float(s[0]) for s in spectra])
+              rows.append(row)
+              print(json.dumps(row),flush=True)
+          Path('preflight.json').write_text(json.dumps(rows,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preflight-${{ matrix.artifact }}
+          path: preflight.json
+          if-no-files-found: error
