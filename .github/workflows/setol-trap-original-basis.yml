@@ -1,0 +1,52 @@
+name: SETOL original-basis trap identity
+on:
+  push:
+    branches: [experiment/setol-trap-original-basis-20261213]
+    paths:
+      - 'experiments/setol_trap_robustness_20261212/original_basis.py'
+      - '.github/workflows/setol-trap-original-basis.yml'
+permissions:
+  contents: read
+  actions: read
+env:
+  CUDA_VISIBLE_DEVICES: ""
+  OPENBLAS_NUM_THREADS: "2"
+  OMP_NUM_THREADS: "2"
+  MKL_NUM_THREADS: "2"
+  MPLBACKEND: Agg
+  PYTHONUNBUFFERED: "1"
+jobs:
+  basis:
+    name: Original basis / seed ${{ matrix.seed }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: a3411db11b299f3a2ac16164e938da00b0d772e5
+          path: ww_source
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 49064333418
+          github-token: ${{ github.token }}
+          pattern: setol-seed-${{ matrix.seed }}-lr-*
+          path: runs
+      - run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0 torchvision==0.21.0
+          python -m pip install numpy==1.26.4 scipy==1.13.1 "pandas<3" scikit-learn==1.5.2 powerlaw==1.5 -e ./ww_source
+          python experiments/setol_trap_robustness_20261212/original_basis.py --seed ${{ matrix.seed }} --nperm 8
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: setol-original-basis-seed-${{ matrix.seed }}
+          path: basis_results/
+          if-no-files-found: warn
