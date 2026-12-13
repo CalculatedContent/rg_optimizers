@@ -1,0 +1,72 @@
+name: Sharp MP Thamm-style goodness-of-fit pilot
+on:
+  push:
+    branches: [sharp-mp-matrix-validation-20261211]
+    paths: ['.github/workflows/sharp-mp-gof.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy==1.26.4 scipy==1.13.1 powerlaw==1.5
+      - run: python experiments/sharp_mp_matrix_validation/gof.py --smoke
+  holdout:
+    needs: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        m: [64, 128, 256, 512, 1024]
+        q: [1, 2, 4]
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy==1.26.4 scipy==1.13.1 powerlaw==1.5
+      - run: python experiments/sharp_mp_matrix_validation/gof.py --m ${{ matrix.m }} --q ${{ matrix.q }} --shard ${{ matrix.shard }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gof-${{ matrix.m }}-${{ matrix.q }}-${{ matrix.shard }}
+          path: gof-results/
+  vgg:
+    needs: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [vgg11, vgg13, vgg16, vgg19]
+        layer: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy==1.26.4 scipy==1.13.1 powerlaw==1.5
+      - uses: actions/download-artifact@v4
+        with:
+          name: htsr-${{ matrix.model }}
+          run-id: 48898139319
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: spectra
+      - run: python experiments/sharp_mp_matrix_validation/gof.py --vgg spectra --model ${{ matrix.model }} --layer ${{ matrix.layer }} --B 199 --B-matrix 99 --B-mle 2500
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gof-${{ matrix.model }}-fc${{ matrix.layer }}
+          path: gof-results/
