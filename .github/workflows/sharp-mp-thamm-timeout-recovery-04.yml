@@ -1,0 +1,97 @@
+name: Exact Thamm missing seed batch recovery 04
+on:
+  push:
+    branches: [sharp-mp-thamm-exact-vgg-20261212]
+    paths: ['.github/workflows/sharp-mp-thamm-timeout-recovery-04.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - {model: vgg16, fc: 1, variant: trimmed, source: baseline, id: 7}
+          - {model: vgg19, fc: 1, variant: trimmed, source: baseline, id: 7}
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        if: matrix.source == 'baseline'
+        with:
+          name: htsr-${{ matrix.model }}
+          run-id: '48898139319'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: input
+      - uses: actions/download-artifact@v4
+        if: matrix.source == 'historical'
+        with:
+          name: thamm-historical-observed-fc${{ matrix.fc }}
+          run-id: '49000373713'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: input
+      - run: pip install numpy==1.26.4 scipy==1.11.4 powerlaw==1.5
+      - name: Original Thamm refitting protocol
+        env:
+          MODEL: ${{ matrix.model }}
+          FC: ${{ matrix.fc }}
+          VARIANT: ${{ matrix.variant }}
+          SOURCE: ${{ matrix.source }}
+          BATCH_ID: ${{ matrix.id }}
+        run: |
+          mkdir -p results
+          python - <<'PY'
+          import numpy as np, powerlaw, pathlib, json, contextlib, io, os, hashlib
+          from scipy.stats import binomtest
+          out=pathlib.Path('results')
+          fc=int(os.environ['FC'])
+          source=os.environ['SOURCE']
+          variant=os.environ['VARIANT']
+          x=np.sort(np.load('input/float32_thin.npy' if source=='historical' else f'input/fc{fc}.npy',allow_pickle=False))
+          if variant=='trimmed': x=x[:-1]
+          assert np.all(np.isfinite(x)) and np.all(x>0)
+          def fit(y, upper=True):
+              kw={'xmax':np.max(y)} if upper else {}
+              with contextlib.redirect_stdout(io.StringIO()):
+                  f=powerlaw.Fit(y,verbose=False,**kw)
+                  p=f.power_law
+              return f,float(p.alpha),float(p.xmin),float(p.D)
+          f,a,xmin,D=fit(x)
+          with contextlib.redirect_stdout(io.StringIO()):
+              R,lp=f.distribution_compare('power_law','truncated_power_law',normalized_ratio=True)
+          _,au,xu,Du=fit(x,False)
+          bulk=x[x<xmin]
+          n=len(x)
+          all_ds=[]
+          for ID in [int(os.environ['BATCH_ID'])]:
+              np.random.seed(ID)
+              ds=[]
+              for _ in range(360):
+                  nbulk=int(np.sum(np.random.rand(n)<len(bulk)/n))
+                  tail=np.random.rand(n-nbulk)**(1/(1-a))*xmin
+                  sample=np.concatenate([np.random.choice(bulk,size=nbulk),tail])
+                  ds.append(fit(sample)[3])
+              assert np.all(np.isfinite(ds))
+              np.save(out/f'ID{ID}.npy',np.sort(ds))
+              all_ds.extend(ds)
+              print(f'Finished batch {ID}',flush=True)
+          ds=np.sort(all_ds)
+          hits=int(np.sum(ds>=D))
+          ci=binomtest(hits,len(ds)).proportion_ci()
+          row=dict(batch_id=int(os.environ['BATCH_ID']),model=os.environ['MODEL'],fc=fc,source=source,variant=variant,input_sha256=hashlib.sha256(x.tobytes()).hexdigest(),input_dtype=str(x.dtype),alpha=a,xmin=xmin,D=D,k=int(np.sum(x>=xmin)),R=float(R),likelihood_p=float(lp),no_xmax_alpha=au,no_xmax_xmin=xu,no_xmax_D=Du,B=len(ds),p_interpolated=float(1-np.interp(D,ds,np.arange(len(ds))/len(ds))),exceed=hits,mc_ci=[ci.low,ci.high],protocol='Exact original seed batch; merge with saved batches before reporting p; trimmed is adaptation')
+          (out/'summary.json').write_text(json.dumps(row,indent=2))
+          print(row)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: thamm-recovery-${{ matrix.source }}-${{ matrix.model }}-fc${{ matrix.fc }}-${{ matrix.variant }}-ID${{ matrix.id }}
+          path: results/
