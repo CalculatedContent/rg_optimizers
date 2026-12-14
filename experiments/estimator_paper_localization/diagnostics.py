@@ -9,7 +9,7 @@ from compare import compare
 from run import write,save_csv
 METHODS=("MLE_KS10","Slope_MP","Silverstein")
 METRICS=("entropy","ww_participation","ww_localization","ipr","pr_normalized","max_mass")
-LABELS=("entropy_high","entropy_low","participation_low","localization_low","ipr_high","max_mass_high","localized_any")
+LABELS=("entropy_high","entropy_low","participation_low","participation_high","localization_low","localization_high","ipr_high","ipr_low","max_mass_high","max_mass_low","localized_any")
 def entropy_of(p):
     return -np.sum(p*np.log(np.maximum(p,1e-300)),axis=-1)
 def simple_stats(v):
@@ -39,6 +39,9 @@ def label_stats(stats,d):
         entropy_low=stats["entropy"]<q["entropy"][0],
         participation_low=stats["ww_participation"]<q["ww_participation"][0],
         localization_low=stats["ww_localization"]<q["ww_localization"][0],
+        participation_high=stats["ww_participation"]>q["ww_participation"][1],
+        localization_high=stats["ww_localization"]>q["ww_localization"][1],
+        ipr_low=stats["ipr"]<q["ipr"][0],max_mass_low=stats["max_mass"]<q["max_mass"][0],
         ipr_high=stats["ipr"]>q["ipr"][1],max_mass_high=stats["max_mass"]>q["max_mass"][1])
     # The primary flag is an OR, not an independent calibrated 5% joint test.
     labels["localized_any"]=labels["entropy_low"]|labels["participation_low"]|labels["localization_low"]|labels["max_mass_high"]
@@ -83,7 +86,7 @@ def group_stats(lam,stats,flags,indices):
     ix=np.array(sorted(indices),dtype=int)
     valid=ix[np.isfinite(stats["entropy"][ix])]
     e=float(lam[valid].sum());allvalid=np.isfinite(stats["entropy"])
-    out=dict(n_modes=len(ix),n_vectors=len(valid),energy=e,total_valid=int(allvalid.sum()))
+    out=dict(n_modes=len(ix),n_vectors=len(valid),energy=e,total_valid=int(allvalid.sum()),full_energy=float(lam[allvalid].sum()))
     for key,v in stats.items():out[key+"_mean"]=float(np.mean(v[valid])) if len(valid) else None
     for key,mask in flags.items():
         n=int(mask[valid].sum());en=float(lam[valid[mask[valid]]].sum())
@@ -145,7 +148,7 @@ def analyze(w,meta,out,eval_matrix=None,profiles=None):
             small,large=sorted(("Slope_MP","Silverstein"),key=lambda name:len(fits[name]))
             base,extra=fits[small],fits[large]-fits[small]
             choices["smaller_plus_all_extras"]=base|extra
-            for metric in ("entropy_low","entropy_high","participation_low","localization_low","localized_any"):
+            for metric in ("entropy_low","entropy_high","participation_low","participation_high","localization_low","localization_high","ipr_high","max_mass_high","localized_any"):
                 anomalous=[i for i in extra if flags["u"][metric][i] or flags["v"][metric][i]]
                 ordinary=extra-set(anomalous)
                 if not anomalous:continue
