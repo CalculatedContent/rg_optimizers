@@ -1,5 +1,6 @@
 """Unit and actual WeightWatcher 0.9.1 integration tests."""
 from pathlib import Path
+import os
 import tempfile
 import unittest
 from types import SimpleNamespace
@@ -71,6 +72,28 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(row["pl_backend_used"],"cpu")
         self.assertIn("ERG_gap_new_empirical_cutoff",row)
         self.assertLess(abs(row["alpha"]-2.4),.6)
+
+    def test_requested_native_backend(self):
+        backend=os.environ.get("WW091_TEST_BACKEND","cpu")
+        if backend=="cpu":
+            return
+        from weightwatcher.WW_sharp_mp import mp_table
+        from weightwatcher.WW_silverstein import _population, silverstein_cdf
+        z,F=mp_table(.5)
+        bulk=np.interp((np.arange(48)+.5)/48,F,z)
+        tail=.9*(1-(np.arange(16)+.5)/16)**(-1/(2.3-1))
+        x=np.sort(np.r_[bulk,tail])
+        tau,weights=_population(np.array([2.4,.3,0.,np.log(1.5)]),np)
+        z,F=silverstein_cdf(tau,weights,.5)
+        y=np.interp((np.arange(128)+.5)/128,F,z)
+        for method,esd,shape,tol in (("sharp_mp",x,(64,128),.08),
+                                     ("silverstein",y,(128,256),.25)):
+            cpu=r.fit_spectrum(esd,shape,method,"cpu",0)
+            native=r.fit_spectrum(esd,shape,method,backend,0)
+            self.assertEqual(cpu["status"],"success",cpu)
+            self.assertEqual(native["status"],"success",native)
+            self.assertEqual(native["pl_backend_used"],backend)
+            self.assertLess(abs(cpu["alpha"]-native["alpha"]),tol)
 
     def test_failed_fits_not_averaged(self):
         rows=[dict(method="ww",role="Q",status="success",alpha=2.,tail_fraction=.2,native_confidence_weight=1.),
