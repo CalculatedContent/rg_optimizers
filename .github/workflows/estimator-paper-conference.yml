@@ -1,0 +1,368 @@
+name: Estimator paper conference validation
+on:
+  push:
+    branches: [experiment/estimator-paper-cpu]
+    paths:
+      - 'experiments/estimator_paper_cpu/conference/**'
+      - '.github/workflows/estimator-paper-conference.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  MPLBACKEND: Agg
+  PAPER: experiments/estimator_paper_cpu
+  CONF: experiments/estimator_paper_cpu/conference
+  SHORT_GPT_DEVICE: cpu
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            experiments/estimator_paper_cpu
+            experiments/power_law_fit
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: bc8ce561b4952fbee1d4a0ac1bea52e3ad594645
+          path: ww
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install 'numpy==2.2.6' 'scipy==1.15.3' 'pandas==2.2.3' 'matplotlib==3.10.3' 'powerlaw==1.5' 'scikit-learn==1.6.1' matplotlib-inline safetensors tqdm
+          python -m pip install --no-deps -e ww
+      - run: |
+          mkdir -p results
+          git rev-parse HEAD > results/repo_sha.txt
+          git -C ww rev-parse HEAD > results/ww_sha.txt
+          python -m pip freeze > results/requirements-frozen.txt
+      - run: |
+          python -m compileall -q "$PAPER"
+          python -m unittest discover -s "$PAPER" -p test_paper.py -v
+          python "$CONF/synthetic.py" --panel scaling --m 64 --Q 1 --case overlap --alphas 2 --reps 1 --out results/scaling
+          python "$CONF/synthetic.py" --panel mechanisms --m 64 --Q 1 --case wishart_mixture --alphas 2 --reps 1 --out results/mechanism
+          python "$CONF/synthetic.py" --panel bootstrap --m 64 --Q 1 --case gaussian --alphas 2 --bootstrap 2 --out results/bootstrap
+          python "$CONF/report.py" results report
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          for folder in ("scaling","mechanism"):
+              rows=[json.loads(x) for x in (Path("results")/folder/"fits.jsonl").read_text().splitlines()]
+              assert len(rows)==4,rows
+              assert all(r["status"]!="error" for r in rows),rows
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: conference-smoke
+          path: results/
+          if-no-files-found: warn
+          retention-days: 90
+  synthetic:
+    needs: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        include:
+          - {panel: scaling, m: 64, Q: 1, case: overlap, reps: 50, alphas: "1.8 2 2.5", B: 999, tag: "scale-64-1-overlap"}
+          - {panel: scaling, m: 64, Q: 1, case: separated, reps: 50, alphas: "1.8 2 2.5", B: 999, tag: "scale-64-1-separated"}
+          - {panel: scaling, m: 64, Q: 4, case: overlap, reps: 50, alphas: "1.8 2 2.5", B: 999, tag: "scale-64-4-overlap"}
+          - {panel: scaling, m: 64, Q: 4, case: separated, reps: 50, alphas: "1.8 2 2.5", B: 999, tag: "scale-64-4-separated"}
+          - {panel: scaling, m: 256, Q: 1, case: overlap, reps: 50, alphas: "1.8 2 2.5", B: 999, tag: "scale-256-1-overlap"}
+          - {panel: scaling, m: 256, Q: 1, case: separated, reps: 50, alphas: "1.8 2 2.5", B: 999, tag: "scale-256-1-separated"}
+          - {panel: scaling, m: 256, Q: 4, case: overlap, reps: 50, alphas: "1.8 2 2.5", B: 999, tag: "scale-256-4-overlap"}
+          - {panel: scaling, m: 256, Q: 4, case: separated, reps: 50, alphas: "1.8 2 2.5", B: 999, tag: "scale-256-4-separated"}
+          - {panel: scaling, m: 1024, Q: 1, case: overlap, reps: 50, alphas: "1.8 2 2.5", B: 999, tag: "scale-1024-1-overlap"}
+          - {panel: scaling, m: 1024, Q: 1, case: separated, reps: 50, alphas: "1.8 2 2.5", B: 999, tag: "scale-1024-1-separated"}
+          - {panel: scaling, m: 1024, Q: 4, case: overlap, reps: 50, alphas: "1.8 2 2.5", B: 999, tag: "scale-1024-4-overlap"}
+          - {panel: scaling, m: 1024, Q: 4, case: separated, reps: 50, alphas: "1.8 2 2.5", B: 999, tag: "scale-1024-4-separated"}
+          - {panel: scaling, m: 128, Q: 1.25, case: overlap, reps: 20, alphas: "1.5 2.2 3 4", B: 999, tag: "extend-128-1.25-overlap"}
+          - {panel: scaling, m: 256, Q: 1.5, case: overlap, reps: 20, alphas: "1.5 2.2 3 4", B: 999, tag: "extend-256-1.5-overlap"}
+          - {panel: scaling, m: 512, Q: 2, case: separated, reps: 20, alphas: "1.5 2.2 3 4", B: 999, tag: "extend-512-2-separated"}
+          - {panel: scaling, m: 1024, Q: 8, case: overlap, reps: 20, alphas: "1.5 2.2 3 4", B: 999, tag: "extend-1024-8-overlap"}
+          - {panel: scaling, m: 2048, Q: 1, case: overlap, reps: 20, alphas: "1.5 2.2 3 4", B: 999, tag: "extend-2048-1-overlap"}
+          - {panel: scaling, m: 4096, Q: 1, case: overlap, reps: 20, alphas: "1.5 2.2 3 4", B: 999, tag: "extend-4096-1-overlap"}
+          - {panel: mechanisms, m: 64, Q: 1, case: gaussian, reps: 30, alphas: "1.8 2 2.5", B: 999, tag: "mechanism-64-1-gaussian"}
+          - {panel: mechanisms, m: 64, Q: 1, case: spike, reps: 30, alphas: "1.8 2 2.5", B: 999, tag: "mechanism-64-1-spike"}
+          - {panel: mechanisms, m: 64, Q: 1, case: lognormal_covariance, reps: 30, alphas: "1.8 2 2.5", B: 999, tag: "mechanism-64-1-lognormal_covariance"}
+          - {panel: mechanisms, m: 64, Q: 1, case: additive, reps: 30, alphas: "1.8 2 2.5", B: 999, tag: "mechanism-64-1-additive"}
+          - {panel: mechanisms, m: 64, Q: 1, case: covariance, reps: 30, alphas: "1.8 2 2.5", B: 999, tag: "mechanism-64-1-covariance"}
+          - {panel: mechanisms, m: 64, Q: 1, case: two_sided, reps: 30, alphas: "1.8 2 2.5", B: 999, tag: "mechanism-64-1-two_sided"}
+          - {panel: mechanisms, m: 64, Q: 1, case: heavy_entries, reps: 30, alphas: "1.8 2 2.5", B: 999, tag: "mechanism-64-1-heavy_entries"}
+          - {panel: mechanisms, m: 64, Q: 1, case: finite, reps: 30, alphas: "1.8 2 2.5", B: 999, tag: "mechanism-64-1-finite"}
+          - {panel: mechanisms, m: 64, Q: 1, case: wishart_mixture, reps: 30, alphas: "1.8 2 2.5", B: 999, tag: "mechanism-64-1-wishart_mixture"}
+          - {panel: mechanisms, m: 128, Q: 2, case: gaussian, reps: 30, alphas: "1.8 2 2.5", B: 999, tag: "mechanism-128-2-gaussian"}
+          - {panel: mechanisms, m: 128, Q: 2, case: spike, reps: 30, alphas: "1.8 2 2.5", B: 999, tag: "mechanism-128-2-spike"}
+          - {panel: mechanisms, m: 128, Q: 2, case: lognormal_covariance, reps: 30, alphas: "1.8 2 2.5", B: 999, tag: "mechanism-128-2-lognormal_covariance"}
+          - {panel: mechanisms, m: 128, Q: 2, case: additive, reps: 30, alphas: "1.8 2 2.5", B: 999, tag: "mechanism-128-2-additive"}
+          - {panel: mechanisms, m: 128, Q: 2, case: covariance, reps: 30, alphas: "1.8 2 2.5", B: 999, tag: "mechanism-128-2-covariance"}
+          - {panel: mechanisms, m: 128, Q: 2, case: two_sided, reps: 30, alphas: "1.8 2 2.5", B: 999, tag: "mechanism-128-2-two_sided"}
+          - {panel: mechanisms, m: 128, Q: 2, case: heavy_entries, reps: 30, alphas: "1.8 2 2.5", B: 999, tag: "mechanism-128-2-heavy_entries"}
+          - {panel: mechanisms, m: 128, Q: 2, case: finite, reps: 30, alphas: "1.8 2 2.5", B: 999, tag: "mechanism-128-2-finite"}
+          - {panel: mechanisms, m: 128, Q: 2, case: wishart_mixture, reps: 30, alphas: "1.8 2 2.5", B: 999, tag: "mechanism-128-2-wishart_mixture"}
+          - {panel: ablation, m: 64, Q: 1, case: both, reps: 30, alphas: "1.8 2 2.5", B: 999, tag: "ablation-64-1"}
+          - {panel: ablation, m: 64, Q: 4, case: both, reps: 30, alphas: "1.8 2 2.5", B: 999, tag: "ablation-64-4"}
+          - {panel: ablation, m: 256, Q: 1, case: both, reps: 30, alphas: "1.8 2 2.5", B: 999, tag: "ablation-256-1"}
+          - {panel: ablation, m: 256, Q: 4, case: both, reps: 30, alphas: "1.8 2 2.5", B: 999, tag: "ablation-256-4"}
+          - {panel: bootstrap, m: 64, Q: 1, case: overlap, reps: 1, alphas: "2", B: 999, tag: "boot-64-1-overlap"}
+          - {panel: bootstrap, m: 128, Q: 2, case: separated, reps: 1, alphas: "2.5", B: 999, tag: "boot-128-2-separated"}
+          - {panel: bootstrap, m: 64, Q: 1, case: gaussian, reps: 1, alphas: "2", B: 999, tag: "boot-64-1-gaussian"}
+          - {panel: bootstrap, m: 128, Q: 2, case: covariance, reps: 1, alphas: "2.5", B: 999, tag: "boot-128-2-covariance"}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            experiments/estimator_paper_cpu
+            experiments/power_law_fit
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: bc8ce561b4952fbee1d4a0ac1bea52e3ad594645
+          path: ww
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install 'numpy==2.2.6' 'scipy==1.15.3' 'pandas==2.2.3' 'matplotlib==3.10.3' 'powerlaw==1.5' 'scikit-learn==1.6.1' matplotlib-inline safetensors tqdm
+          python -m pip install --no-deps -e ww
+      - run: |
+          mkdir -p results
+          git rev-parse HEAD > results/repo_sha.txt
+          git -C ww rev-parse HEAD > results/ww_sha.txt
+          python -m pip freeze > results/requirements-frozen.txt
+      - run: python -u "$CONF/synthetic.py" --panel ${{ matrix.panel }} --m ${{ matrix.m }} --Q ${{ matrix.Q }} --case ${{ matrix.case }} --alphas ${{ matrix.alphas }} --reps ${{ matrix.reps }} --bootstrap ${{ matrix.B }} --out results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: conference-${{ matrix.tag }}
+          path: results/
+          if-no-files-found: warn
+          retention-days: 90
+  setol:
+    needs: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        factor: [1, 2, 4, 8, 16, 32]
+    env:
+      OPENBLAS_NUM_THREADS: '2'
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            experiments/estimator_paper_cpu
+            experiments/power_law_fit
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: bc8ce561b4952fbee1d4a0ac1bea52e3ad594645
+          path: ww
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install 'numpy==2.2.6' 'scipy==1.15.3' 'pandas==2.2.3' 'matplotlib==3.10.3' 'powerlaw==1.5' 'scikit-learn==1.6.1' matplotlib-inline safetensors tqdm
+          python -m pip install --no-deps -e ww
+      - run: |
+          mkdir -p results
+          git rev-parse HEAD > results/repo_sha.txt
+          git -C ww rev-parse HEAD > results/ww_sha.txt
+          python -m pip freeze > results/requirements-frozen.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: setol-LR-${{ matrix.factor }}
+          run-id: 48641196478
+          github-token: ${{ github.token }}
+          path: inputs
+      - uses: actions/download-artifact@v4
+        with:
+          name: setol-mnist-idx
+          run-id: 48641196478
+          github-token: ${{ github.token }}
+          path: evaluation
+      - run: python -u "$CONF/setol_export.py" --inputs inputs --evaluation evaluation --cohort setol-LR-${{ matrix.factor }} --out results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: conference-setol-${{ matrix.factor }}
+          path: results/
+          if-no-files-found: warn
+          retention-days: 90
+  shakespeare:
+    needs: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        include:
+          - {optimizer: sgdm, seed: 1340, run: 48641625757, artifact: "sgdm-five", source: "c98a8d5b6d5828da2b6c2fd2d98291dcc2997eb8"}
+          - {optimizer: sgdm, seed: 1341, run: 48641625757, artifact: "sgdm-five", source: "c98a8d5b6d5828da2b6c2fd2d98291dcc2997eb8"}
+          - {optimizer: sgdm, seed: 1342, run: 48641625757, artifact: "sgdm-five", source: "c98a8d5b6d5828da2b6c2fd2d98291dcc2997eb8"}
+          - {optimizer: sgdm, seed: 1343, run: 48641625757, artifact: "sgdm-five", source: "c98a8d5b6d5828da2b6c2fd2d98291dcc2997eb8"}
+          - {optimizer: sgdm, seed: 1344, run: 48641625757, artifact: "sgdm-five", source: "c98a8d5b6d5828da2b6c2fd2d98291dcc2997eb8"}
+          - {optimizer: adamw, seed: 1340, run: 45393623223, artifact: "adamw-seed-1340", source: "4b36ca8ec66db48f165a0060090e2cd70265cb4e"}
+          - {optimizer: adamw, seed: 1341, run: 45393623223, artifact: "adamw-seed-1341", source: "4b36ca8ec66db48f165a0060090e2cd70265cb4e"}
+          - {optimizer: adamw, seed: 1342, run: 45393623223, artifact: "adamw-seed-1342", source: "4b36ca8ec66db48f165a0060090e2cd70265cb4e"}
+          - {optimizer: adamw, seed: 1343, run: 45393623223, artifact: "adamw-seed-1343", source: "4b36ca8ec66db48f165a0060090e2cd70265cb4e"}
+          - {optimizer: adamw, seed: 1344, run: 45393623223, artifact: "adamw-seed-1344", source: "4b36ca8ec66db48f165a0060090e2cd70265cb4e"}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            experiments/estimator_paper_cpu
+            experiments/power_law_fit
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: bc8ce561b4952fbee1d4a0ac1bea52e3ad594645
+          path: ww
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install 'numpy==2.2.6' 'scipy==1.15.3' 'pandas==2.2.3' 'matplotlib==3.10.3' 'powerlaw==1.5' 'scikit-learn==1.6.1' matplotlib-inline safetensors tqdm
+          python -m pip install --no-deps -e ww
+      - run: |
+          mkdir -p results
+          git rev-parse HEAD > results/repo_sha.txt
+          git -C ww rev-parse HEAD > results/ww_sha.txt
+          python -m pip freeze > results/requirements-frozen.txt
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.source }}
+          path: frozen
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/frozen_source/
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/data/input.txt
+      - run: python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          run-id: ${{ matrix.run }}
+          github-token: ${{ github.token }}
+          path: inputs
+      - run: python -u "$CONF/shakespeare.py" --inputs inputs --source frozen --optimizer ${{ matrix.optimizer }} --seed ${{ matrix.seed }} --out results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: conference-shakespeare-${{ matrix.optimizer }}-${{ matrix.seed }}
+          path: results/
+          if-no-files-found: warn
+          retention-days: 90
+  vgg:
+    needs: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        model: [vgg11, vgg13, vgg16, vgg19]
+    env:
+      OPENBLAS_NUM_THREADS: '3'
+      OMP_NUM_THREADS: '3'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            experiments/estimator_paper_cpu
+            experiments/power_law_fit
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: bc8ce561b4952fbee1d4a0ac1bea52e3ad594645
+          path: ww
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install 'numpy==2.2.6' 'scipy==1.15.3' 'pandas==2.2.3' 'matplotlib==3.10.3' 'powerlaw==1.5' 'scikit-learn==1.6.1' matplotlib-inline safetensors tqdm
+          python -m pip install --no-deps -e ww
+      - run: |
+          mkdir -p results
+          git rev-parse HEAD > results/repo_sha.txt
+          git -C ww rev-parse HEAD > results/ww_sha.txt
+          python -m pip freeze > results/requirements-frozen.txt
+      - run: python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.7.1 torchvision==0.22.1
+      - run: python -u "$CONF/vgg.py" --model ${{ matrix.model }} --out results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: conference-${{ matrix.model }}
+          path: results/
+          if-no-files-found: warn
+          retention-days: 90
+  report:
+    needs: [synthetic, setol, shakespeare, vgg]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            experiments/estimator_paper_cpu
+            experiments/power_law_fit
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: bc8ce561b4952fbee1d4a0ac1bea52e3ad594645
+          path: ww
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install 'numpy==2.2.6' 'scipy==1.15.3' 'pandas==2.2.3' 'matplotlib==3.10.3' 'powerlaw==1.5' 'scikit-learn==1.6.1' matplotlib-inline safetensors tqdm
+          python -m pip install --no-deps -e ww
+      - run: |
+          mkdir -p results
+          git rev-parse HEAD > results/repo_sha.txt
+          git -C ww rev-parse HEAD > results/ww_sha.txt
+          python -m pip freeze > results/requirements-frozen.txt
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: conference-*
+          path: inputs
+      - run: |
+          mkdir -p inputs
+          rm -rf inputs/conference-smoke
+          printf 'synthetic=%s\nsetol=%s\nshakespeare=%s\nvgg=%s\n' '${{ needs.synthetic.result }}' '${{ needs.setol.result }}' '${{ needs.shakespeare.result }}' '${{ needs.vgg.result }}' > results/job_status.txt
+          python "$CONF/report.py" inputs results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: conference-report
+          path: results/
+          if-no-files-found: warn
+          retention-days: 90
