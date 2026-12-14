@@ -1,5 +1,6 @@
 """Unit and actual WeightWatcher 0.9.1 integration tests."""
 from pathlib import Path
+import csv
 import os
 import tempfile
 import unittest
@@ -34,7 +35,8 @@ class ReplayTests(unittest.TestCase):
         w=torch.tensor(rng.normal(size=(32,64)),dtype=torch.float64)
         opts=SimpleNamespace(vectors=True,traps=False)
         x,frame,_,_=r.matrix_data(w,None,(32,64),opts)
-        np.testing.assert_allclose(x,np.linalg.svd(w.numpy(),compute_uv=False)[::-1]**2,rtol=1e-9)
+        np.testing.assert_allclose(x,np.linalg.svd(w.numpy(),compute_uv=False)[::-1]**2,# WW framework extraction may round weights to float32.
+                                   rtol=1e-6,atol=1e-10)
         row=dict(status="success",xmin=x[16])
         metrics=r.vector_metrics(frame,row,.95,64)
         self.assertEqual(metrics["tail_vector_modes"],16)
@@ -72,6 +74,46 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(row["pl_backend_used"],"cpu")
         self.assertIn("ERG_gap_new_empirical_cutoff",row)
         self.assertLess(abs(row["alpha"]-2.4),.6)
+
+    def test_native_trap_metrics(self):
+        rng=np.random.default_rng(17)
+        w=torch.tensor(rng.standard_normal((32,64)),dtype=torch.float32)
+        opts=SimpleNamespace(vectors=False,traps=True)
+        x,_,native,source=r.matrix_data(w,None,(32,64),opts)
+        self.assertEqual(source,"checkpoint_weight")
+        self.assertEqual(native.get("native_metrics_status"),"ok",native)
+        self.assertIn("native_num_traps",native)
+
+    def test_saved_checkpoint_archive_and_resume(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            disk=Path(tmp)
+            full=disk/"source"; full.mkdir()
+            (full/"spectral_records").mkdir()
+            state={k:torch.ones(4,6) for k in r.NAMES.values()}
+            state["embed.weight"]=torch.ones(8,4)
+            state["final_norm.weight"]=torch.ones(4)
+            m=dict(step=10,validation_ppl=23.,training_ppl=21.,test_ppl=24.)
+            cp=full/"step-00000010.pt"
+            torch.save(dict(model=state,metrics=m),cp)
+            r.atomic(full/"metrics-00000010.json",m)
+            ar=dict(summary=dict(step=20,validation_ppl=22.),layers=[],
+                    exact_spectra={k:dict(shape=[4,6],eigenvalues=[1,2,3,4]) for k in r.NAMES})
+            r.atomic(full/"spectral_records"/"step-00000020.json",ar)
+            args=r.parser().parse_args(["--disk",str(disk),"--full-run",str(full),
+                       "--out",str(disk/"output"),"--no-vectors","--no-traps"])
+            args.depth_run=disk/"depth"
+            args.out=disk/"output"
+            r.run(args)
+            with (args.out/"layers.csv").open() as f:
+                rows=list(csv.DictReader(f))
+            self.assertEqual(len(rows),2*43*3)
+            self.assertEqual(sum(x["status"]=="unavailable" for x in rows),3)
+            self.assertEqual(r.read(args.out/"best.json")[0]["best_saved"],[23.,10])
+            self.assertEqual(r.read(args.out/"best.json")[0]["best_recorded"],[22.,20])
+            receipt=args.out/"records/full/step-00000010/complete.json"
+            timestamp=receipt.stat().st_mtime_ns
+            r.run(args)
+            self.assertEqual(receipt.stat().st_mtime_ns,timestamp)
 
     def test_requested_native_backend(self):
         backend=os.environ.get("WW091_TEST_BACKEND","cpu")
