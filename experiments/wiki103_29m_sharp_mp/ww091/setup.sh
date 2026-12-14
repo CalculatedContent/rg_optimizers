@@ -32,6 +32,6 @@ case "$backend" in
 esac
 "$py" -m pip check
 "$py" "$here/replay.py" --doctor --backend "$backend"
-"$py" -m unittest discover -s "$here" -p 'test_replay.py' -v
+WW091_TEST_BACKEND="$backend" "$py" -m unittest discover -s "$here" -p 'test_replay.py' -v
 "$py" -m pip freeze > "$envdir/requirements.resolved.txt"
 echo "WW 0.9.1 setup verified: $envdir"
