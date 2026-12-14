@@ -57,15 +57,14 @@ jobs:
           import numpy as np
           sys.path.insert(0,"experiments/estimator_paper_localization")
           from diagnostics import analyze
-          from report import report
           rng=np.random.default_rng(123)
           w=rng.normal(size=(32,64))
           w[:12]*=np.geomspace(12,2,12)[:,None]
           analyze(w,dict(cohort="smoke",checkpoint="smoke",layer="matrix"),Path("results/test"),lambda new:{"reconstruction":float(np.linalg.norm(new-w))})
-          report(Path("results/test"),Path("results/report"))
           assert (Path("results/test")/"vectors.jsonl").exists()
           assert (Path("results/test")/"fits.jsonl").exists()
           PY
+          python "$LOC/report.py" results/test results/report
       - uses: actions/upload-artifact@v4
         if: always()
         with:
