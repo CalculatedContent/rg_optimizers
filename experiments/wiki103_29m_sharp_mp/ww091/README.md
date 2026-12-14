@@ -166,6 +166,7 @@ Generate plots after replay using the environment selected in setup:
     /mnt/disks/rg-data/wiki103-29m-ww091-envs/venv-tpu/bin/python report.py \
         /mnt/disks/rg-data/wiki103-29m-ww091-tpu-omit0
 
-The setup includes actual WW CPU regression checks; native TPU qualification
-and the 29M replay cannot be established until the real disk and hardware
-are accessible. No experiment results are asserted by this commit.
+The setup includes actual WW CPU regression checks and, for TPU/GPU/JAX CPU,
+real native Sharp MP and Silverstein fits checked against the CPU reference.
+Native TPU qualification and the 29M replay cannot be established until the
+real disk and hardware are accessible. No experiment results are asserted by this commit.
