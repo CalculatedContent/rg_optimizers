@@ -301,7 +301,9 @@ def run(args):
     provenance = verify(args.backend)
     args.out.mkdir(parents=True, exist_ok=True)
     config = dict(provenance, **options_id(args), script_sha256=sha(Path(__file__)),
-                  numpy=np.__version__, torch=torch.__version__, python=sys.version)
+                  numpy=np.__version__, torch=str(torch.__version__), python=sys.version,
+                  dependencies={name: md.version(name) for name in ("scipy","pandas","powerlaw")},
+                  jax=None if args.backend=="cpu" else md.version("jax"))
     manifest = args.out/"config.json"
     if manifest.exists() and read(manifest) != config:
         raise RuntimeError("Output configuration changed; use a fresh --out directory")
