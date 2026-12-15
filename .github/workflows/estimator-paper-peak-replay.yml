@@ -1,0 +1,91 @@
+name: Recover peak-accuracy SETOL checkpoints
+on:
+  push:
+    branches: [experiment/real-thamm-20261214]
+    paths:
+      - '.github/workflows/estimator-paper-peak-replay.yml'
+      - 'experiments/estimator_paper_followup/real_thamm/recover_setol.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    name: SETOL replay LR factor ${{ matrix.factor }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        factor: [1, 2, 4, 8, 16, 32]
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      FACTOR: ${{ matrix.factor }}
+      RECOVERY_DIR: experiments/estimator_paper_followup/real_thamm
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/estimator_paper_followup/real_thamm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.16'
+      - uses: actions/download-artifact@v4
+        with:
+          name: setol-LR-${{ matrix.factor }}
+          run-id: '48641196478'
+          github-token: ${{ github.token }}
+          path: original
+      - uses: actions/download-artifact@v4
+        with:
+          name: setol-mnist-idx
+          run-id: '48641196478'
+          github-token: ${{ github.token }}
+          path: mnist
+      - name: Recreate the CPU environment
+        run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
+          python -m pip install numpy==2.3.5
+      - name: Recover and verify five peak-accuracy states
+        run: |
+          test -s "$RECOVERY_DIR/inputs/setol_selection.csv"
+          python "$RECOVERY_DIR/recover_setol.py" "$FACTOR" --original original --mnist mnist --out results
+          python - <<'PY'
+          import csv, os
+          from collections import Counter
+          import numpy as np
+          with open("results/selection.csv") as file:
+              rows = list(csv.DictReader(file))
+          factor = int(os.environ["FACTOR"])
+          expected = {f"setol_lr{factor}_seed{s}_fc{f}" for s in range(5) for f in (1,2,3)}
+          with np.load("results/spectra.npz", allow_pickle=False) as arrays:
+              assert len(rows) == 15 and set(arrays.files) == {r["id"] for r in rows} == expected
+              for r in rows:
+                  x = arrays[r["id"]]
+                  assert x.shape == (int(r["m"]),) and np.all(np.isfinite(x)) and np.all(x > 0)
+                  assert r["status"] in {"saved_best", "verified_replay", "fallback_final"}
+                  if r["status"] == "verified_replay":
+                      assert all(r[k] == "1" for k in ("initial_exact", "history_exact", "final_exact"))
+                  if r["status"] == "fallback_final":
+                      assert r["step"] == r["final_epoch"] and r["value"] == r["final_test_accuracy"]
+                  else:
+                      assert r["value"] == r["best_test_accuracy"]
+          counts = Counter(r["status"] for r in rows)
+          print("Selection counts by matrix", counts)
+          if counts["fallback_final"]:
+              print("::warning::Some SETOL peak states could not be reproduced exactly. See selection.csv for saved final states.")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: setol-best-${{ matrix.factor }}
+          path: |
+            results/selection.csv
+            results/spectra.npz
+          if-no-files-found: error
+          retention-days: 90
