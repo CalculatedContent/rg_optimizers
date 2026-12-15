@@ -1,0 +1,185 @@
+name: Thamm bootstrap replication and missing VGG batches
+on:
+  push:
+    branches: [experiment/estimator-paper-cpu]
+    paths:
+      - '.github/workflows/estimator-paper-thamm.yml'
+      - 'experiments/estimator_paper_followup/bootstrap/*.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  BOOT: experiments/estimator_paper_followup/bootstrap
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+jobs:
+  thamm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      BOOT: experiments/estimator_paper_followup/bootstrap
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            experiments/estimator_paper_followup/bootstrap
+            experiments/power_law_fit
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install numpy==1.26.4 scipy==1.11.4 powerlaw==1.5
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: '48898139319'
+          pattern: 'htsr-vgg*'
+          github-token: ${{ github.token }}
+          path: thamm-input
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: '49000373713'
+          pattern: 'thamm-historical-*'
+          github-token: ${{ github.token }}
+          path: thamm-input
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: '49025899256'
+          pattern: 'thamm-common-null-*'
+          github-token: ${{ github.token }}
+          path: thamm-input
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: '49013104903'
+          pattern: 'thamm-exact-*'
+          github-token: ${{ github.token }}
+          path: thamm-input
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: '49068807890'
+          pattern: 'thamm-recovery-*'
+          github-token: ${{ github.token }}
+          path: thamm-input
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: '49063948979'
+          pattern: 'thamm-recovery-*'
+          github-token: ${{ github.token }}
+          path: thamm-input
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: '49059031351'
+          pattern: 'thamm-recovery-*'
+          github-token: ${{ github.token }}
+          path: thamm-input
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: '49053516296'
+          pattern: 'thamm-recovery-*'
+          github-token: ${{ github.token }}
+          path: thamm-input
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: '49048238412'
+          pattern: 'thamm-recovery-*'
+          github-token: ${{ github.token }}
+          path: thamm-input
+      - uses: actions/upload-artifact@v4
+        with:
+          name: thamm-recovered-inputs
+          path: thamm-input
+          if-no-files-found: error
+          retention-days: 30
+      - run: |
+          mkdir -p thamm-results
+          python -m pip freeze > thamm-results/versions.txt
+          python "$BOOT/audit.py" thamm-input thamm-results
+          python "$BOOT/replay.py" thamm-input thamm-results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: thamm-vgg-reproduction
+          path: thamm-results
+          if-no-files-found: error
+          retention-days: 90
+
+  missing:
+    needs: thamm
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {case: vgg13-fc1-full, seed: 4}
+          - {case: vgg13-fc1-full, seed: 5}
+          - {case: vgg13-fc1-full, seed: 6}
+          - {case: vgg13-fc1-full, seed: 7}
+          - {case: vgg19-fc2-trimmed, seed: 6}
+          - {case: vgg19-fc2-trimmed, seed: 7}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            experiments/estimator_paper_followup/bootstrap
+            experiments/power_law_fit
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install numpy==1.26.4 scipy==1.11.4 powerlaw==1.5
+      - uses: actions/download-artifact@v4
+        with:
+          name: thamm-recovered-inputs
+          path: thamm-input
+      - run: python -u "$BOOT/complete.py" thamm-input batch ${{ matrix.case }} ${{ matrix.seed }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: thamm-recovery-baseline-${{ matrix.case }}-ID${{ matrix.seed }}
+          path: batch
+          if-no-files-found: error
+          retention-days: 90
+  paired:
+    needs: missing
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            experiments/estimator_paper_followup/bootstrap
+            experiments/power_law_fit
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install numpy==1.26.4 scipy==1.11.4 powerlaw==1.5
+      - uses: actions/download-artifact@v4
+        with:
+          name: thamm-recovered-inputs
+          path: thamm-input
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: thamm-recovery-baseline-*
+          path: thamm-input
+      - run: |
+          python "$BOOT/audit.py" thamm-input results
+          python - <<'PYTEST'
+          import csv
+          rows = [r for r in csv.DictReader(open('results/paired.csv')) if r['scope']=='all' and r['method']=='Thamm_MLE_KS_xmax']
+          assert len(rows) == 24
+          assert all(int(r['valid']) == 2520 for r in rows)
+          PYTEST
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: thamm-vgg-completed
+          path: results/
+          if-no-files-found: error
+          retention-days: 90

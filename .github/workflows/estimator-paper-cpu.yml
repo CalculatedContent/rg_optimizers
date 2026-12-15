@@ -1,0 +1,189 @@
+name: Estimator paper CPU pilots
+on:
+  push:
+    branches: [experiment/estimator-paper-cpu]
+    paths:
+      - 'experiments/estimator_paper_cpu/**'
+      - '.github/workflows/estimator-paper-cpu.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  MPLBACKEND: Agg
+  PAPER: experiments/estimator_paper_cpu
+  WW_SHA: bc8ce561b4952fbee1d4a0ac1bea52e3ad594645
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            experiments/estimator_paper_cpu
+            experiments/power_law_fit
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: bc8ce561b4952fbee1d4a0ac1bea52e3ad594645
+          path: ww
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install 'numpy==2.2.6' 'scipy==1.15.3' 'pandas==2.2.3' 'matplotlib==3.10.3' 'powerlaw==1.5' 'scikit-learn==1.6.1' matplotlib-inline safetensors tqdm
+          python -m pip install --no-deps -e ww
+          python -m compileall -q "$PAPER"
+          python -m unittest discover -s "$PAPER" -p 'test_paper.py' -v
+          python -u "$PAPER/run.py" --panel ablation --smoke --reps 1 --out results/smoke
+          python "$PAPER/report.py" results report
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          rows=[json.loads(x) for x in Path("results/smoke/fits.jsonl").read_text().splitlines()]
+          assert len(rows)==14,len(rows)
+          assert all(r["status"]!="error" for r in rows),rows
+          assert len(set(r["method"] for r in rows))==7
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paper-cpu-smoke
+          path: |
+            results/
+            report/
+          if-no-files-found: warn
+  synthetic:
+    needs: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        panel: [scaling, mechanisms, ablation, stability]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            experiments/estimator_paper_cpu
+            experiments/power_law_fit
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: bc8ce561b4952fbee1d4a0ac1bea52e3ad594645
+          path: ww
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install 'numpy==2.2.6' 'scipy==1.15.3' 'pandas==2.2.3' 'matplotlib==3.10.3' 'powerlaw==1.5' 'scikit-learn==1.6.1' matplotlib-inline safetensors tqdm
+          python -m pip install --no-deps -e ww
+      - run: |
+          mkdir -p results
+          git rev-parse HEAD > results/repo_sha.txt
+          git -C ww rev-parse HEAD > results/ww_sha.txt
+          python -m pip freeze > results/requirements-frozen.txt
+          python -u "$PAPER/run.py" --panel ${{ matrix.panel }} --reps 3 --bootstrap 19 --out results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paper-cpu-${{ matrix.panel }}
+          path: results/
+          if-no-files-found: warn
+          retention-days: 90
+  functional:
+    needs: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        factor: [1, 8]
+    env:
+      OPENBLAS_NUM_THREADS: '2'
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            experiments/estimator_paper_cpu
+            experiments/power_law_fit
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: bc8ce561b4952fbee1d4a0ac1bea52e3ad594645
+          path: ww
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install 'numpy==2.2.6' 'scipy==1.15.3' 'pandas==2.2.3' 'matplotlib==3.10.3' 'powerlaw==1.5' 'scikit-learn==1.6.1' matplotlib-inline safetensors tqdm
+          python -m pip install --no-deps -e ww
+      - uses: actions/download-artifact@v4
+        with:
+          name: setol-LR-${{ matrix.factor }}
+          run-id: 48641196478
+          github-token: ${{ github.token }}
+          path: inputs
+      - uses: actions/download-artifact@v4
+        with:
+          name: setol-mnist-idx
+          run-id: 48641196478
+          github-token: ${{ github.token }}
+          path: evaluation
+      - run: |
+          mkdir -p results
+          git rev-parse HEAD > results/repo_sha.txt
+          git -C ww rev-parse HEAD > results/ww_sha.txt
+          python -m pip freeze > results/requirements-frozen.txt
+          python -u "$PAPER/functional.py" --inputs inputs --evaluation evaluation --out results --cohort setol-LR-${{ matrix.factor }} --seeds 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paper-cpu-setol-${{ matrix.factor }}
+          path: results/
+          if-no-files-found: warn
+          retention-days: 90
+  summarize:
+    needs: [synthetic, functional]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            experiments/estimator_paper_cpu
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install 'numpy==2.2.6' 'pandas==2.2.3' 'matplotlib==3.10.3'
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: paper-cpu-*
+          path: inputs
+      - run: |
+          mkdir -p report
+          printf 'synthetic=%s\nfunctional=%s\n' '${{ needs.synthetic.result }}' '${{ needs.functional.result }}' > report/job_status.txt
+          if [ -d inputs/paper-cpu-smoke ]; then rm -rf inputs/paper-cpu-smoke; fi
+          python "$PAPER/report.py" inputs report
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paper-cpu-report
+          path: report/
+          if-no-files-found: error
