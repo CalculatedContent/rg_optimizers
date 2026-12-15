@@ -1,0 +1,67 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,booktabs,amsmath,graphicx,xcolor}
+\usepackage[letterpaper,top=0.56in,bottom=0.62in,left=.76in,right=.76in]{geometry}
+\usepackage[hidelinks]{hyperref}
+\definecolor{ink}{HTML}{152F44}
+\definecolor{note}{HTML}{435A6D}
+\definecolor{teal}{HTML}{006C61}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\renewcommand{\arraystretch}{1.09}
+\newcommand{\opener}[2]{{\color{teal}\sffamily\bfseries\small ESTIMATOR APPENDIX\hfill #1\quad / \quad 2\par}
+\vspace{4pt}{\color{teal}\hrule height .65pt}\vspace{9pt}
+{\sffamily\bfseries\color{ink}\fontsize{17}{20}\selectfont #2\par}}
+\newcommand{\captext}[1]{{\small\color{note}#1\par}}
+\newcommand{\sub}[1]{\par{\sffamily\bfseries\color{teal}\large #1\par}\vspace{-3pt}}
+\newcommand{\footlineinfo}[1]{\vfill{\color{note}\hrule}\vspace{4pt}{\sffamily\footnotesize\color{note}#1\par}}
+\begin{document}
+\color{ink}
+\opener{1}{Recovering a known exponent on a correlated background}
+Slope MP reduced mean absolute error by 23.6\% on the 1,197 modified Shakespeare spectra for which both Slope MP and the original WeightWatcher estimator (WWFit) converged. The reduction appeared in all five training seeds. The planted component supplies the ground truth. The original layers have unknown exponents.
+
+\sub{Two tests of exponent recovery}
+We sampled $k$ eigenvalues as $\lambda=t\exp[E/(\alpha-1)]$, with independent $E\sim\mathrm{Exp}(1)$. Their density scales as $\lambda^{-\alpha}$ above $t$. We set $k/m$ to $1/8$, $1/4$ or $1/2$. Each estimator saw only the resulting spectrum and matrix dimensions. On the original Shakespeare weights, the absolute difference between the AdamW and SGDM medians was 0.859 for WWFit and 0.007 for Slope MP. The replacements test whether Slope MP can still distinguish different exponents.
+
+\noindent\includegraphics[width=\linewidth]{recovery.pdf}\par
+\captext{\textbf{Figure A1. Slope MP follows the planted exponent beyond two.} A combines Pareto draws with the squared singular values of a Gaussian matrix whose row correlations decay as $0.85^{|i-j|}$. The onset is one quarter of the largest residual eigenvalue. B replaces the leading $k$ squared singular values in 80 Shakespeare key and query matrices at step 20,000. The largest retained eigenvalue sets the onset. Points show means over successful fits. The dashed line marks exact recovery. Bars give 95\% intervals from 5,000 seed resamples, stratified by size, shape and fraction in A. B has five training seeds. The tables use each estimator's available fits.}
+
+\sub{How much does the cutoff explain?}
+On matched Shakespeare spectra, mean absolute error fell from 0.447 for WWFit to 0.342 for Slope MP. Requiring at least ten modes in the conventional cutoff search (KS10) gave 0.424. We also refit the Pareto likelihood above the larger of the fitted onset and Marchenko--Pastur (MP) edge. On the 1,110 spectra with enough modes for that comparison, the cutoff-based MLE gave 0.351 and Slope MP gave 0.329. The 6.3\% gain on this subset combines changes in the objective and the observations used.
+
+\textbf{Limits.} For a planted $\alpha=4$, Slope MP averaged 3.967 on modified Shakespeare spectra and 3.396 on the correlated Gaussian background. With no planted tail, it selected at least ten modes in 128 of 128 lognormal row-scaled Gaussian controls and 2 of 128 ordinary Gaussian controls. A selected tail alone cannot establish a Pareto law.
+\footlineinfo{WeightWatcher 0.9.1 \quad / \quad 13,056 spectra \quad / \quad 52,224 fit attempts \hfill \href{https://github.com/CalculatedContent/rg_optimizers/actions/runs/49472229168}{GitHub Actions run 49472229168}}
+\newpage
+\opener{2}{When does an estimator preserve a difference?}
+The two sides of each comparison have planted exponents $\alpha_A$ and $\alpha_B$. We measure the signed difference $\widehat{\Delta}=\widehat{\alpha}_B-\widehat{\alpha}_A$ and its absolute error. On the modified Shakespeare spectra, A uses the SGDM background and B uses the AdamW background. We match training seed, block, projection and replacement fraction.
+
+\begin{center}
+\small
+\begin{tabular*}{.99\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+ & & \multicolumn{3}{c}{Mean estimated difference} & \multicolumn{2}{c}{Slope MP}\\
+\cmidrule(lr){3-5}\cmidrule(l){6-7}
+$(\alpha_A,\alpha_B)$ & True gap & WWFit & KS10 & Slope MP & Mean abs.\ error & Pairs\\
+\midrule
+$(2,2)$     & 0.0 & 0.087 & 0.101 & $-0.041$ & 0.229 & 120/120\\
+$(3,3)$     & 0.0 & 0.363 & 0.275 & $-0.170$ & 0.468 & 120/120\\
+$(1.8,2.2)$ & 0.4 & 0.515 & 0.454 & 0.277 & 0.290 & 120/120\\
+$(2,3)$     & 1.0 & 1.288 & 1.097 & 0.831 & 0.450 & 120/120\\
+$(3,4)$     & 1.0 & 1.558 & 1.272 & 0.920 & 0.678 & 119/120\\
+\bottomrule
+\end{tabular*}
+\end{center}
+\vspace{-4pt}
+\captext{\textbf{Table A1. Slope MP preserves the direction of each nonzero difference on average.} WWFit and KS10 return all 120 pairs per row. For the $1.8$ versus $2.2$ contrast, Slope MP recovers the sign in 100 of 120 pairs. A small signed mean can conceal large errors on individual pairs.}
+
+\sub{Changing the onset can hide a real difference}
+For $\alpha_A=1.8$ and $\alpha_B=2.2$ on correlated Gaussian backgrounds, Slope MP recovered a mean gap of 0.428 when both tails began inside the residual spectrum. Moving only B's onset above the residual maximum reduced the mean gap to 0.035. Moving only A's onset instead increased it to 0.630. The lower and higher onsets are 0.25 and 1.6 times the residual maximum. Each comparison uses the same 192 pairs of random draws. This sensitivity limits what the small gap on the original weights can establish.
+
+\begin{center}
+\includegraphics[width=.855\linewidth]{gaps.pdf}
+\end{center}
+\vspace{-7pt}
+\captext{\textbf{Figure A2. Changing the background changes the error.} A uses a single Marchenko--Pastur (MP) bulk. B multiplies each bulk draw by 0.5 or 1.5 with equal probability. Within each panel the first and second tails start at 0.25 and 1.6 times the reference edge. Dashed lines mark true gaps. Bars give 95\% seed-bootstrap intervals. Counts include all attempted pairs across $m=128,512$, $n/m=1,4$, three tail fractions and 16 replicates per cell.}
+\footlineinfo{Paired contrasts \quad / \quad The intervention changes relative scale and overlap. It does not identify the mechanism in trained weights.}
+\end{document}
