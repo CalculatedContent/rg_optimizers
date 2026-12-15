@@ -1,0 +1,183 @@
+name: Estimator appendix - recovery of planted exponents
+on:
+  push:
+    branches: [experiment/estimator-paired-gaps]
+    paths: ['.github/workflows/estimator-paired-gaps.yml', 'experiments/estimator_paper_gaps/*.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  E: experiments/estimator_paper_gaps
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  MPLBACKEND: Agg
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            experiments/estimator_paper_gaps
+            experiments/power_law_fit
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: bc8ce561b4952fbee1d4a0ac1bea52e3ad594645
+          path: ww
+          persist-credentials: false
+      - run: |
+          python -m pip install numpy==2.2.6 scipy==1.15.3 pandas==2.2.3 matplotlib==3.10.3 powerlaw==1.5 scikit-learn==1.6.1 matplotlib-inline safetensors tqdm
+          python -m pip install --no-deps -e ww
+          mkdir -p results
+          git rev-parse HEAD > results/repo_sha.txt
+          git -C ww rev-parse HEAD > results/ww_sha.txt
+          python -m pip freeze > results/requirements-frozen.txt
+      - run: python "$E/test_experiment.py" -v
+  inputs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            experiments/estimator_paper_gaps
+            experiments/power_law_fit
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.2.6
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 49372940140
+          github-token: ${{ github.token }}
+          pattern: 'ecs-local-shakespeare-*'
+          path: source
+      - run: python "$E/real.py" source spectra/weights.npz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paired-input-spectra
+          path: spectra/
+          if-no-files-found: error
+          retention-days: 90
+  synthetic:
+    needs: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        m: [128, 512]
+        Q: [1, 4]
+        fraction: [0.125, 0.25, 0.5]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            experiments/estimator_paper_gaps
+            experiments/power_law_fit
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: bc8ce561b4952fbee1d4a0ac1bea52e3ad594645
+          path: ww
+          persist-credentials: false
+      - run: |
+          python -m pip install numpy==2.2.6 scipy==1.15.3 pandas==2.2.3 matplotlib==3.10.3 powerlaw==1.5 scikit-learn==1.6.1 matplotlib-inline safetensors tqdm
+          python -m pip install --no-deps -e ww
+          mkdir -p results
+          git rev-parse HEAD > results/repo_sha.txt
+          git -C ww rev-parse HEAD > results/ww_sha.txt
+          python -m pip freeze > results/requirements-frozen.txt
+      - run: python -u "$E/experiment.py" --m ${{ matrix.m }} --Q ${{ matrix.Q }} --frac ${{ matrix.fraction }} --out results
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paired-fits-sim-${{ matrix.m }}-${{ matrix.Q }}-${{ matrix.fraction }}
+          path: results/
+          if-no-files-found: error
+          retention-days: 90
+  shakespeare:
+    needs: [smoke, inputs]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [1340, 1341, 1342, 1343, 1344]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            experiments/estimator_paper_gaps
+            experiments/power_law_fit
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: bc8ce561b4952fbee1d4a0ac1bea52e3ad594645
+          path: ww
+          persist-credentials: false
+      - run: |
+          python -m pip install numpy==2.2.6 scipy==1.15.3 pandas==2.2.3 matplotlib==3.10.3 powerlaw==1.5 scikit-learn==1.6.1 matplotlib-inline safetensors tqdm
+          python -m pip install --no-deps -e ww
+          mkdir -p results
+          git rev-parse HEAD > results/repo_sha.txt
+          git -C ww rev-parse HEAD > results/ww_sha.txt
+          python -m pip freeze > results/requirements-frozen.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: paired-input-spectra
+          path: spectra
+      - run: python -u "$E/experiment.py" --real spectra/weights.npz --seed ${{ matrix.seed }} --out results
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paired-fits-real-${{ matrix.seed }}
+          path: results/
+          if-no-files-found: error
+          retention-days: 90
+  appendix:
+    needs: [synthetic, shakespeare]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            experiments/estimator_paper_gaps
+            experiments/power_law_fit
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: 'paired-fits-*'
+          path: inputs
+      - run: |
+          python -m pip install numpy==2.2.6 pandas==2.2.3 matplotlib==3.10.3
+          python "$E/report.py" inputs results
+          git rev-parse HEAD > results/repo_sha.txt
+          cp inputs/paired-fits-real-1340/{ww_sha,requirements-frozen}.txt results/
+          cat results/summary.md >> "$GITHUB_STEP_SUMMARY"
+          cat results/original_medians.csv results/null_tail_counts.csv results/onset_intervention.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paired-exponent-appendix
+          path: results/
+          if-no-files-found: error
+          retention-days: 90
