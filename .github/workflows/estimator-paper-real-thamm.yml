@@ -1,0 +1,126 @@
+name: Real matrix Thamm bootstrap (MLE, Slope MP, Silverstein)
+on:
+  push:
+    branches: [experiment/real-thamm-20261214]
+    paths:
+      - '.github/workflows/estimator-paper-real-thamm.yml'
+      - 'experiments/estimator_paper_followup/real_thamm/run.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  R: experiments/estimator_paper_followup/real_thamm
+  OPENBLAS_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/estimator_paper_followup/real_thamm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - id: plan
+        run: |
+          cd "$R"
+          python -m pip install numpy==2.3.5 scipy==1.17.0 pandas==2.2.3 matplotlib==3.10.8
+          cc -O3 -fPIC -shared mle.c -o mle_native.so -lm
+          python mle_test.py
+          python run.py smoke --draws 2
+          env -u GITHUB_STEP_SUMMARY python report.py results/selection.csv results preview
+          echo "shards=$(python -c 'import csv,json;print(json.dumps(sorted(set(r["shard"] for r in csv.DictReader(open("manifest.csv"))))))')" >> "$GITHUB_OUTPUT"
+  peaks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/estimator_paper_followup/real_thamm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$R"
+          python -m pip install numpy==2.3.5
+          for i in {1..90}; do
+            if [[ $(gh run view 49462879679 --json status -q .status) == completed ]]; then break; fi
+            sleep 30
+          done
+          gh run download 49462879679 -p 'retry-*' -D retries
+          python use_retries.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: peak-spectra
+          path: |
+            ${{ env.R }}/manifest.csv
+            ${{ env.R }}/inputs/dense.npz
+  bootstrap:
+    needs: [smoke, peaks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      max-parallel: 16
+      matrix:
+        shard: ${{ fromJSON(needs.smoke.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/estimator_paper_followup/real_thamm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: peak-spectra
+          path: ${{ env.R }}
+      - env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          cd "$R"
+          python -m pip install numpy==2.3.5 scipy==1.17.0
+          cc -O3 -fPIC -shared mle.c -o mle_native.so -lm
+          python -u run.py "$SHARD" --draws 360 --workers 4
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fits-${{ matrix.shard }}
+          path: ${{ env.R }}/results
+          if-no-files-found: error
+  report:
+    needs: bootstrap
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/estimator_paper_followup/real_thamm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: peak-spectra
+          path: inputs
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: fits-*
+          path: collected
+      - run: |
+          python -m pip install numpy==2.3.5 pandas==2.2.3 matplotlib==3.10.8
+          python "$R/report.py" inputs/manifest.csv collected report
+      - uses: actions/upload-artifact@v4
+        with:
+          name: real-thamm-report
+          path: report
