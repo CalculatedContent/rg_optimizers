@@ -1,5 +1,10 @@
 # Modern-29M: WeightWatcher 0.9.1 released-estimator replay
 
+For the [Full AttnRes AdamW seed-42 paper run](adamw_full_seed42/), use
+`adamw_full_seed42/ww29m.sh`. It includes the paired bootstrap and Appendix F
+vector diagnostics and saves results under `adamw_full_seed42/results/`.
+The commands below cover the original multi-checkpoint replay.
+
 This supplements the original research-prototype audit one directory above.
 It analyzes the existing 28,768,896-parameter Modern Full AttnRes AdamW model
 on WikiText-103 (seed 42, six transformer blocks; 42 Q/K/V/O/SwiGLU matrices).
