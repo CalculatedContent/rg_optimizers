@@ -1,0 +1,139 @@
+name: Recover and bootstrap remaining high-LR MNIST peaks
+on:
+  push:
+    branches: [experiment/real-thamm-20261214]
+    paths:
+      - '.github/workflows/estimator-paper-extra-peaks.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    name: SETOL ${{ matrix.attempt }} replay LR factor ${{ matrix.factor }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        factor: [16, 32]
+        attempt: [3, 4, 5]
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      FACTOR: ${{ matrix.factor }}
+      RECOVERY_DIR: experiments/estimator_paper_followup/real_thamm
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/estimator_paper_followup/real_thamm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.16'
+      - uses: actions/download-artifact@v4
+        with:
+          name: setol-LR-${{ matrix.factor }}
+          run-id: '48641196478'
+          github-token: ${{ github.token }}
+          path: original
+      - uses: actions/download-artifact@v4
+        with:
+          name: setol-mnist-idx
+          run-id: '48641196478'
+          github-token: ${{ github.token }}
+          path: mnist
+      - name: Recreate the CPU environment
+        run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
+          python -m pip install numpy==2.3.5
+      - name: Recover and verify five peak-accuracy states
+        run: |
+          lscpu | head -25
+          test -s "$RECOVERY_DIR/inputs/setol_selection.csv"
+          python "$RECOVERY_DIR/recover_setol.py" "$FACTOR" --original original --mnist mnist --out results
+          python - <<'PY'
+          import csv, os
+          from collections import Counter
+          import numpy as np
+          with open("results/selection.csv") as file:
+              rows = list(csv.DictReader(file))
+          factor = int(os.environ["FACTOR"])
+          expected = {f"setol_lr{factor}_seed{s}_fc{f}" for s in range(5) for f in (1,2,3)}
+          with np.load("results/spectra.npz", allow_pickle=False) as arrays:
+              assert len(rows) == 15 and set(arrays.files) == {r["id"] for r in rows} == expected
+              for r in rows:
+                  x = arrays[r["id"]]
+                  assert x.shape == (int(r["m"]),) and np.all(np.isfinite(x)) and np.all(x > 0)
+                  assert r["status"] in {"saved_best", "verified_replay", "fallback_final"}
+                  if r["status"] == "verified_replay":
+                      assert all(r[k] == "1" for k in ("initial_exact", "history_exact", "final_exact"))
+                  if r["status"] == "fallback_final":
+                      assert r["step"] == r["final_epoch"] and r["value"] == r["final_test_accuracy"]
+                  else:
+                      assert r["value"] == r["best_test_accuracy"]
+          counts = Counter(r["status"] for r in rows)
+          print("Selection counts by matrix", counts)
+          if counts["fallback_final"]:
+              print("::warning::Some SETOL peak states could not be reproduced exactly. See selection.csv for saved final states.")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: retry-${{ matrix.attempt }}-${{ matrix.factor }}
+          path: |
+            results/selection.csv
+            results/spectra.npz
+          if-no-files-found: error
+          retention-days: 90
+  extra:
+    needs: replay
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      R: experiments/estimator_paper_followup/real_thamm
+      OPENBLAS_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/estimator_paper_followup/real_thamm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: retry-*
+          path: ${{ env.R }}/retries
+      - run: |
+          cd "$R"
+          python -m pip install numpy==2.3.5 scipy==1.17.0 pandas==2.2.3 matplotlib==3.10.8
+          python use_retries.py
+          python - <<'PY'
+          import csv
+          rows=list(csv.DictReader(open('manifest.csv')))
+          selected=[r for r in rows if ' retry-' in r['source']]
+          assert selected, 'No new verified peaks'
+          for r in selected: r['shard']='extra'
+          with open('manifest.csv','w') as f:
+              w=csv.DictWriter(f,fieldnames=list(rows[0]))
+              w.writeheader()
+              w.writerows(rows)
+          print('Extra peak matrices',len(selected))
+          PY
+          cc -O3 -fPIC -shared mle.c -o mle_native.so -lm
+          python -u run.py extra --draws 360
+          python report.py results/selection.csv results report
+      - uses: actions/upload-artifact@v4
+        with:
+          name: extra-peak-tests
+          path: |
+            ${{ env.R }}/results
+            ${{ env.R }}/report
+            ${{ env.R }}/inputs/dense.npz
