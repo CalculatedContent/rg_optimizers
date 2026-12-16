@@ -1,0 +1,114 @@
+name: Silverstein stability
+on:
+  push:
+    branches: ['feature/silverstein-stability-benchmark']
+    paths:
+      - '.github/workflows/silverstein-stability.yml'
+      - 'experiments/silverstein_stability/*.npz'
+      - 'experiments/silverstein_stability/*.cpp'
+      - 'experiments/silverstein_stability/estimators.py'
+      - 'experiments/silverstein_stability/run.py'
+      - 'experiments/silverstein_stability/ss_*.py'
+      - 'experiments/silverstein_stability/prepare_ww.py'
+      - 'experiments/silverstein_stability/test_benchmark.py'
+      - 'experiments/silverstein_stability/requirements.txt'
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  OPENBLAS_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  MPLBACKEND: Agg
+defaults:
+  run:
+    working-directory: experiments/silverstein_stability
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: experiments/silverstein_stability
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: experiments/silverstein_stability/requirements.txt
+      - run: |
+          python -m pip install -r requirements.txt
+          sha256sum -c SHA256SUMS
+          python prepare_ww.py
+          python -m pytest -q test_benchmark.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ww-reference
+          path: experiments/silverstein_stability/ww/*.py
+          if-no-files-found: error
+  fit:
+    needs: verify
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: experiments/silverstein_stability
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: experiments/silverstein_stability/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: ww-reference
+          path: experiments/silverstein_stability/ww
+      - run: python -m pip install -r requirements.txt
+      - name: Fit five estimator variants to a disjoint set of spectra
+        run: python run.py --index ${{ matrix.shard }} --count 20 --workers 4 --output results/part-${{ matrix.shard }}.jsonl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fits-${{ matrix.shard }}
+          path: experiments/silverstein_stability/results/
+          if-no-files-found: error
+  compare:
+    needs: fit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: experiments/silverstein_stability
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: experiments/silverstein_stability/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: fits-*
+          merge-multiple: true
+          path: experiments/silverstein_stability/results
+      - uses: actions/download-artifact@v4
+        with:
+          name: ww-reference
+          path: experiments/silverstein_stability/ww
+      - run: |
+          python -m pip install -r requirements.txt
+          python compare.py results --full
+          cat results/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: silverstein-all
+          path: experiments/silverstein_stability/results/
+          if-no-files-found: error
