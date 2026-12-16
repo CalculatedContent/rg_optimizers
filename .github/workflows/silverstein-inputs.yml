@@ -1,0 +1,40 @@
+name: Silverstein input audit
+on:
+  push:
+    branches: ['feature/silverstein-stability-benchmark']
+    paths:
+      - '.github/workflows/silverstein-inputs.yml'
+      - 'experiments/silverstein_stability/ss_ijepa2.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    defaults:
+      run:
+        working-directory: experiments/silverstein_stability
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/silverstein_stability
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.3.5 safetensors
+      - name: Check frozen sources and independently extract I-JEPA ImageNet-22K
+        run: |
+          python -c "import ss_real as s; assert all(len(list(s.iter_cases(d)))==n for d,n in s.SIZES.items())"
+          python ss_ijepa2.py output
+          sha256sum output/ss_ijepa2.npz >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ijepa22k-spectra
+          path: experiments/silverstein_stability/output/ss_ijepa2.npz
+          if-no-files-found: error
