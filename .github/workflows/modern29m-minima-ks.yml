@@ -1,0 +1,63 @@
+name: Modern-29M paired bootstrap at training and test minima
+on:
+  push:
+    branches: [feature/modern29m-minima-ks-360]
+permissions:
+  contents: read
+jobs:
+  refits:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    defaults:
+      run:
+        working-directory: experiments/wiki103_29m_sharp_mp/ww091/adamw_full_seed42
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/wiki103_29m_sharp_mp/ww091/adamw_full_seed42
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: bash setup.sh
+      - run: |
+          .work/venv/bin/python -u - <<'PY'
+          from pathlib import Path
+          from concurrent.futures import ProcessPoolExecutor
+          import analysis as a, pandas as pd, numpy as np
+          src=Path('results/step-00043452')
+          index=pd.read_csv(src/'archive_index.csv')
+          with np.load(src/'archived_spectra.npz') as data, ProcessPoolExecutor(max_workers=3) as pool:
+              for step in (42542,45500):
+                  out=Path('minima')/str(step)
+                  cache=out/'cache'
+                  cache.mkdir(parents=True)
+                  arr={}
+                  rows=[]
+                  for i in index[index.step==step].itertuples():
+                      if i.matrix not in ['L5_K','L5_Q']: continue
+                      x=data[i.key]
+                      assert a.esfingerprint(x)==i.sha256
+                      shape=(i.rows,i.cols)
+                      arr[i.matrix]=(shape,x)
+                      _,fits,_=a.metrics((i.matrix,shape,x))
+                      for r in fits:
+                          r.update(matrix=i.matrix,step=step)
+                          rows.append(r)
+                  assert len(rows)==8
+                  a.boot(pool,rows,arr,cache,out,360)
+                  df=pd.DataFrame(rows)
+                  df.to_csv(out/'summary.csv',index=False)
+                  print(df[['matrix','method','alpha','ks','p_lower','p_upper','decision']].to_csv(index=False))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paired-minima
+          path: |
+            experiments/wiki103_29m_sharp_mp/ww091/adamw_full_seed42/minima/*/*.csv
+            experiments/wiki103_29m_sharp_mp/ww091/adamw_full_seed42/minima/*/*.gz
