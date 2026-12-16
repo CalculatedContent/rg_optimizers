@@ -1,0 +1,19 @@
+\begin{table*}[t]
+\centering
+\caption{Tail fits for WikiText-103 Modern-29M at the saved validation minimum (step 43,452, validation perplexity 22.438). The Fits column counts eligible matrices among the 42 backbone projections. Each block reports medians for the matrices shared by its three methods. The Modes column counts tested eigenvalues. KS measures the two-sided conditional tail distance. RMSE measures log survival error at midranks. Silverstein estimates a population exponent. A test passes if its bootstrap lower bound reaches 0.05. Denominators include unresolved tests (Open). The lower block uses the historical MLE cutoff search from Appendix D.}
+\small\setlength{\tabcolsep}{4pt}\begin{tabular}{@{}lrrrrrrrr@{}}\hline
+Method & Fits & Matched & $\alpha$ & Modes & KS & RMSE & Passes & Open \\ \hline
+WWFit (MLE) & 42/42 & 29 & 4.395 & 40 & 0.070 & 0.151 & 27/29 & 0 \\
+Slope MP & 29/42 & 29 & 3.598 & 66 & 0.090 & 0.199 & 28/29 & 0 \\
+Silverstein & 37/42 & 29 & 2.499 & 98 & 0.426 & 0.984 & 29/29 & 0 \\
+\hline
+Historical MLE & 42/42 & 29 & 4.395 & 44 & 0.071 & 0.162 & 28/29 & 0 \\
+Slope MP & 29/42 & 29 & 3.598 & 66 & 0.090 & 0.199 & 28/29 & 0 \\
+Silverstein & 37/42 & 29 & 2.499 & 98 & 0.426 & 0.984 & 29/29 & 0 \\
+\hline\end{tabular}
+\end{table*}
+\IfFileExists{attention.pdf}{%
+\begin{figure*}[t]\centering
+\includegraphics[width=\textwidth]{attention.pdf}
+\caption{Key and query exponents at step 43,452 of WikiText-103 Modern-29M. Each point shows one eligible fit. Missing points denote unavailable tests. WWFit and Slope MP estimate the sample exponent. Silverstein estimates the population exponent. The dashed line marks $\alpha=2$.}
+\end{figure*}}{}
