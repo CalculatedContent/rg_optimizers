@@ -84,7 +84,7 @@ def build(cache):
         _extract(path, out)
         eligible = sum(min(y) > 1e-12 * max(y) for _, y in iter_cases('ijepa2', tmp))
         out = out.replace(cache / ARCHIVE)
-        print(json.dumps(dict(eligible=eligible, total=193, sha256=_sha(out))), flush=True)
+        print(json.dumps(dict(eligible=int(eligible), total=193, sha256=_sha(out))), flush=True)
 
 
 if __name__ == '__main__':
