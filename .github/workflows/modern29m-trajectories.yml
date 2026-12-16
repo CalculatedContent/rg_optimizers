@@ -1,0 +1,39 @@
+name: Modern-29M spectral trajectories
+on:
+  workflow_dispatch:
+  push:
+    branches: ['feature/wiki103-29m-ww091-estimator-replay']
+    paths:
+      - '.github/workflows/modern29m-trajectories.yml'
+      - 'experiments/wiki103_29m_sharp_mp/ww091/adamw_full_seed42/trajectory.py'
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      MPLBACKEND: Agg
+    defaults:
+      run:
+        working-directory: experiments/wiki103_29m_sharp_mp/ww091/adamw_full_seed42
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/wiki103_29m_sharp_mp/ww091/adamw_full_seed42
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: bash setup.sh
+      - run: .work/venv/bin/python -u trajectory.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: modern29m-trajectories-${{ github.run_attempt }}
+          path: experiments/wiki103_29m_sharp_mp/ww091/adamw_full_seed42/trajectory/
+          if-no-files-found: error
+          retention-days: 30
