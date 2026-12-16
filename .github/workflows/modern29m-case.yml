@@ -1,0 +1,29 @@
+name: Modern-29M Silverstein case study
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/modern29m-silverstein-case]
+    paths: [.github/workflows/modern29m-case.yml, '**/case/*.py']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install numpy==2.3.5 scipy==1.17.0 pandas==2.2.3 matplotlib==3.10.8
+      - name: Verify paired draws, refit covariance models and plot
+        working-directory: experiments/wiki103_29m_sharp_mp/ww091/adamw_full_seed42
+        env:
+          OPENBLAS_NUM_THREADS: '1'
+        run: |
+          python case/replay.py results/step-00043452
+          python case/plots.py case
+      - uses: actions/upload-artifact@v4
+        with:
+          name: modern29m-case
+          path: experiments/wiki103_29m_sharp_mp/ww091/adamw_full_seed42/case
