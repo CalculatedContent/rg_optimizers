@@ -1,0 +1,46 @@
+name: Spectral crossover Shakespeare vector recovery
+on:
+  push:
+    branches: [experiment/spectral-crossover-093]
+    paths: ['.github/workflows/spectral-crossover-vectors.yml','experiments/spectral_crossover/shakespeare_entropy.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            experiments/kq_atlas/results
+            experiments/spectral_crossover
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 214f973dbe8a2e0b9d0c2cd7512dfccce3ef3d67
+          path: archive
+          sparse-checkout: experiments/power_law_fit/shakespeare_checkpoints
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          pip install numpy==2.3.5
+          export PYTHONPATH="$PWD/archive/experiments/power_law_fit/shakespeare_checkpoints"
+          cd experiments/kq_atlas
+          python -u ../spectral_crossover/shakespeare_entropy.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-shakespeare-entropy
+          path: experiments/kq_atlas/results/entropy.jsonl
+          if-no-files-found: error
+          retention-days: 90
