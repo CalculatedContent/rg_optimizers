@@ -12,6 +12,10 @@ The main report includes every block of seed 1340 AdamW, SGDM and Muon control, 
 | [05-I-JEPA-1K.pdf](results/report/05-I-JEPA-1K.pdf) | Encoder blocks 1–30 |60|
 | [06-I-JEPA-22K.pdf](results/report/06-I-JEPA-22K.pdf) | Encoder blocks 1–30 |60|
 
+## Muon L1 K follow-up
+
+[Muon-L1-K.pdf](muon_l1k/Muon-L1-K.pdf) and [the numerical audit](muon_l1k) trace the jump on page 59 from α = 1.962 to 6.5. Both runs selected the third Slope-MP start. The replay hit the upper bound and assigned 95% of the population to the tail. The 13-page report plots all 32 paths, compares tail windows and tests the solver precision.
+
 ## What the spectra show
 
 The 240 square Shakespeare matrices have median low-spectrum density exponent β = 0.55. Fitting a Hill slope to the largest 80% gives median α = 1.34. Restricting exactly the same spectra to the largest 10% gives 2.93. Modern-29M's rectangular keys also show strong sensitivity. These observations support cutoff sensitivity but cannot isolate the causal effect of squareness.
