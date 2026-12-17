@@ -2,9 +2,9 @@
 import numpy as np, pandas as pd, json,hashlib,sys,glob
 from pathlib import Path
 from concurrent.futures import ProcessPoolExecutor
-from ww.WW_powerlaw import WWFit
-from ww.WW_sharp_mp import fit_sharp_mp, sharp_mp_erg, frobenius_erg
-from ww.WW_silverstein import fit_silverstein
+from weightwatcher.WW_powerlaw import WWFit
+from weightwatcher.WW_sharp_mp import mp_values, tail_values, fit_sharp_mp, sharp_mp_erg, frobenius_erg
+from weightwatcher.WW_silverstein import fit_silverstein
 B=999
 def score(x,a,t):
     v=x[x>t]
@@ -36,6 +36,7 @@ def analyze(row):
     threshold=x[-1-int(np.ceil(.1*m))]
     row.update(digest=key,common_cut=threshold)
     ans=[]
+    curves={}
     for method in ['MLE','Slope-MP','Silverstein']:
         r=dict(row,method=method,status='ok')
         try:
@@ -50,6 +51,8 @@ def analyze(row):
                 if not f['converged']:raise ValueError('no convergence')
                 a,t,k=f['alpha'],f['tail_onset'],f['posterior_k']
                 on=t
+                p=f['tail_weight']
+                cf=(1-p)*mp_values(x,f['q'],f['bulk_mean'])[0]+p*tail_values(x,'sharp',a,t,1.)[0]
                 edge=f['bulk_mean']*(1+np.sqrt(f['q']))**2
                 r.update(bulk_mean=f['bulk_mean'],edge=edge,weight=f['tail_weight'],q=f['q'],overlap=f['overlap'],
                          bound=f['alpha_at_bound'],native_D=f['tail_ks'])
@@ -59,22 +62,33 @@ def analyze(row):
                 if not f['converged']:raise ValueError('no convergence')
                 a,t,k=f['alpha'],f['empirical_cutoff'],f['k']
                 on=f['population_onset']
+                cf=np.interp(x,f['cdf_x'],f['cdf'],left=0.,right=1.)
+                r.update(population_fraction=f['population_fraction'],attempted=f['n_starts'])
                 r.update(starts=f['n_valid_starts'],spread=f['alpha_spread'],init=f['init_raw'],
                          bound=f['alpha_at_bound'],native_D=f['tail_ks'],cdf_ks=f['cdf_ks'])
+            if method!='MLE':
+                pos=np.arange(m)/m
+                D=max(np.max(cf-pos),np.max(pos+1/m-cf))
+                if method=='Silverstein':
+                    np.testing.assert_allclose(D,f['cdf_ks'],atol=1e-9)
+                r.update(full_ks=D,full_rmse=np.sqrt(np.mean((cf-pos-.5/m)**2)))
+                curves[key+'_'+method]=cf
             e=sharp_mp_erg(x,a,on,k)
             r.update(alpha=a,cut=t,onset=on,k=k,erg=e['num_ERG_spikes'],gap=e['ERG_gap'],
                      old_gap=frobenius_erg(x,k)['ERG_gap_old'],abs_gap=abs(e['ERG_gap'])/m)
             r.update(boot(x,a,t,int(key[:8],16)))
             r.update({'common_'+k:v for k,v in score(x,a,threshold).items()})
-        except Exception as err:
+        except (ValueError,FloatingPointError,OverflowError,np.linalg.LinAlgError) as err:
             r['status']=str(err)
         ans.append(r)
-    return ans
+    return ans,curves
 if __name__=='__main__':
     j,N=map(int,sys.argv[1:])
     inputs=[json.loads(l) for p in sorted(glob.glob('results/*.jsonl')) for l in open(p)]
     with ProcessPoolExecutor(3) as pool:
-        rows=[v for group in pool.map(analyze,inputs[j::N]) for v in group]
+        batches=list(pool.map(analyze,inputs[j::N]))
+    rows=[v for group,_ in batches for v in group]
+    np.savez_compressed(f'part-{j}.npz',**{k:v for _,curves in batches for k,v in curves.items()})
     df=pd.DataFrame(rows)
     print(df.groupby(['method','status']).size())
     df.to_csv(f'part-{j}.csv',index=False)
