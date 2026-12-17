@@ -11,7 +11,7 @@ with np.load(root/'archived_spectra.npz') as z,open('results/Modern29M.jsonl','w
         for b in range(6):
             for role in 'KQ':
                 name=f's{step}_L{b}_{role}'
-                x=z[name]
+                x=np.sort(z[name]).astype('<f8')
                 print(name,x.shape,x.dtype,flush=True)
                 assert hashlib.sha256(x.tobytes()).hexdigest()==index[name]['sha256']
                 print(json.dumps(dict(group='Modern29M',seed='42',step=step,stage=stage,
