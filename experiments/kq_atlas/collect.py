@@ -10,8 +10,8 @@ out.mkdir(exist_ok=True)
 rows=[]
 def put(group,seed,step,stage,b,role,n,x,source,ppl=None):
     x=np.sort(np.array(x,float))
-    assert len(x)<=n and x[0]>=0 and np.isfinite(x).all()
-    rows.append(dict(group=group,seed=str(seed),step=step,stage=stage,block=int(b),role=role,n=n,m=len(x),source=source,ppl=ppl,x=x.tolist()))
+    assert len(x)<=n and x[0]>=-1e-12*x[-1] and np.isfinite(x).all()
+    rows.append(dict(raw_min=x[0],zeros=int(sum(x<=0)),group=group,seed=str(seed),step=step,stage=stage,block=int(b),role=role,n=n,m=len(x),source=source,ppl=ppl,x=x.clip(0).tolist()))
 for ds,mod in [('ijepa',ss_real),('ijepa2',ss_ijepa2)]:
     for r,x in mod.iter_cases(ds,'.'):
         if r['family'] in ['Q','K']:
@@ -39,7 +39,7 @@ def keep(c,group,i):
     print(i,group,seed,p['step'],p.get('best_step'),list(p)[:20],flush=True)
     for stage in ['best','final']:
         best=stage=='best'
-        step=p['best_step' if best else 'step']
+        step=p.get('best_step' if best else 'step')
         st=p.get('best_state') if best else c['model']
         if st is None:continue
         loss=p['best_loss'] if best else next((h['validation_loss'] for h in p.get('history',[])+p.get('metrics',[]) if h['step']==step and 'validation_loss' in h),None)
