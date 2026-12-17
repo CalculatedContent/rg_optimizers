@@ -26,6 +26,7 @@ jobs:
           cd "$D"
           pip install numpy==2.3.5 pandas==2.2.3 matplotlib==3.10.8 reportlab==4.4.10 pymupdf==1.26.7
           python report.py
+          python verify.py
           test "$(find results/report/plots -name '*.png' | wc -l)" = 400
       - uses: actions/upload-artifact@v4
         with:
