@@ -1,0 +1,80 @@
+name: PR408 paired spectral bootstrap
+on:
+  push:
+    branches: [experiment/paper-pr408-paired]
+    paths: ['.github/workflows/silverstein408.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  OPENBLAS_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  R: experiments/silverstein_stability/paper092
+defaults:
+  run:
+    working-directory: experiments/silverstein_stability/paper092
+jobs:
+  panel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: ${{ env.R }}
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: ${{ env.R }}/requirements.txt
+      - run: |
+          python -m pip install numpy==2.3.5 scipy==1.17.0 pandas==2.2.3
+          python -u paired_draws408.py ${{ matrix.shard }} observe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: panel-${{ matrix.shard }}
+          path: ${{ env.R }}/panel-*.csv
+          if-no-files-found: error
+  draws:
+    needs: panel
+    runs-on: ubuntu-latest
+    timeout-minutes: 320
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: ${{ env.R }}
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: ${{ env.R }}/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: panel-*
+          merge-multiple: true
+          path: ${{ env.R }}
+      - run: |
+          python -m pip install numpy==2.3.5 scipy==1.17.0 pandas==2.2.3
+          python -u paired_draws408.py ${{ matrix.shard }} illustrations
+      - uses: actions/upload-artifact@v4
+        with:
+          name: illustrations-${{ matrix.shard }}
+          path: ${{ env.R }}/illustrations-*.csv.gz
+          if-no-files-found: error
+      - run: python -u paired_draws408.py ${{ matrix.shard }} rest
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rest-${{ matrix.shard }}
+          path: ${{ env.R }}/rest-${{ matrix.shard }}.csv.gz
+          if-no-files-found: error
