@@ -1,6 +1,6 @@
 # Key and query spectra with WeightWatcher 0.9.3
 
-[Start with the 92-page report](results/report/01-KQ-Atlas.pdf) · [Matrix index](results/report/index.csv) · [Measurements](results/report/measurements.csv) · [Seed statistics](results/report/seed_statistics.csv) · [Individual plots](results/report/plots)
+[Start with the 96-page report](results/report/01-KQ-Atlas.pdf) · [Matrix index](results/report/index.csv) · [Measurements](results/report/measurements.csv) · [Seed statistics](results/report/seed_statistics.csv) · [Individual plots](results/report/plots)
 
 The main report includes every block of seed 1340 AdamW, SGDM and Muon control, the two Modern-29M checkpoints and the endpoints in depth of both I-JEPA encoders. Five companion volumes complete the 392 distinct spectra, one matrix per page.
 
@@ -16,7 +16,7 @@ The main report includes every block of seed 1340 AdamW, SGDM and Muon control, 
 
 The 240 square Shakespeare matrices have median low-spectrum density exponent β = 0.55. Fitting a Hill slope to the largest 80% gives median α = 1.34. Restricting exactly the same spectra to the largest 10% gives 2.93. Modern-29M's rectangular keys also show strong sensitivity. These observations support cutoff sensitivity but cannot isolate the causal effect of squareness.
 
-Among 376 converged Slope-MP fits, MLE gives α below 2 in 44 of 86 cases with cutoff inside or at the estimated MP upper edge, versus 40 of 290 above the edge. The fitted edge and the MLE cutoff depend on the same spectrum. All comparisons are descriptive.
+Among 374 converged Slope-MP fits, MLE gives α below 2 in 44 of 86 cases with cutoff inside or at the estimated MP upper edge, versus 39 of 288 above the edge. The fitted edge and the MLE cutoff depend on the same spectrum. All comparisons are descriptive.
 
 | Validation minimum | Matrices | Median MLE | Median Slope-MP | Median Silverstein |
 |---|---:|---:|---:|---:|
@@ -25,7 +25,17 @@ Among 376 converged Slope-MP fits, MLE gives α below 2 in 44 of 86 cases with c
 | Shakespeare Muon |40|5.452|3.005 (39)|4.393 (39)|
 | WikiText-103 AdamW |12|2.784|2.533|2.381|
 
-On 285 matched successes, MLE wins 146 upper-decile log RMSE comparisons, Slope-MP 59 and Silverstein 80. This diagnostic compares implied Pareto slopes on one empirical window. It cannot validate a population model by itself. The exponent 2 never enters model selection.
+On 286 matched successes, MLE wins 145 upper-decile log RMSE comparisons, Slope-MP 59 and Silverstein 82. This diagnostic compares implied Pareto slopes on one empirical window. It cannot validate a population model by itself. The exponent 2 never enters model selection.
+
+Silverstein has smaller full-spectrum KS on 270 of 286 paired fits. The fitted distribution appears in the first panel on each matrix page. The third panel isolates the implied Pareto slope on a shared window. Page 59 shows a sensitive Muon example. Page 16 explains why the MLE ERG gap equals +1 by construction in this sample.
+
+[Matched controls](results/report/matched_controls.csv) use 24 paired Gaussian draws, three population spectra and two shapes. Holding the generating α at 2, the median absolute error penalty for square samples is 0.012 for MLE and 0.015 each for Slope-MP and Silverstein. At α = 3, Slope-MP shows the opposite pattern. See pages 13–15 and the [paired metrics](results/report/paired_quality.csv).
+
+## How to read the plots
+
+The first panel compares empirical log survival with the MLE conditional tail anchored at its retained fraction and the two joint model survival curves. The fitted CDFs are evaluated at each observed positive eigenvalue. Dashed vertical marks locate cutoffs. The next two panels show the low-spectrum density and a Pareto comparison anchored below the largest 10% of the modes. A change in α can affect both the slope and its fitted range. The two comparisons separate these effects.
+
+The frozen report contains case-specific commentary and statistics. If replacing the input runs or rerunning the numerical solvers, check the new measurements against the commentary before regenerating the PDFs. The verification script checks this report's coverage.
 
 ## Inputs
 
@@ -35,7 +45,7 @@ On 285 matched successes, MLE wins 146 upper-decile log RMSE comparisons, Slope-
 
 ## Replay and interpretation
 
-[Fit run](https://github.com/CalculatedContent/rg_optimizers/actions/runs/50147531953) · [Report build](https://github.com/CalculatedContent/rg_optimizers/actions/runs/50148550560) · [WeightWatcher source](https://github.com/CalculatedContent/WeightWatcher/tree/16d3856c55c8c35bfc62ef6f1a6ea1343b9ff519/weightwatcher)
+[Fit run](https://github.com/CalculatedContent/rg_optimizers/actions/runs/50154838120) · [Report build](https://github.com/CalculatedContent/rg_optimizers/actions/runs/50155784814) · [WeightWatcher source](https://github.com/CalculatedContent/WeightWatcher/tree/16d3856c55c8c35bfc62ef6f1a6ea1343b9ff519/weightwatcher)
 
 Use Python 3.12 from this directory. Committed JSONL contains ascending squared singular values. The 12 CSV parts in results/fits retain failed attempts. To render and validate the complete archive offline after installing dependencies, run
 
@@ -45,9 +55,9 @@ python report.py
 python verify.py
 ```
 
-The fitting workflow copies five unmodified WeightWatcher CPU modules into ww/ from the pinned revision. With these modules in place, `OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python fit.py 0 1` writes a single local part-0.csv. Use an empty fits directory for a fresh single-part replay. Never mix it with earlier shards. Numerical convergence can vary across CPU and BLAS builds.
+The [control run](https://github.com/CalculatedContent/rg_optimizers/actions/runs/50154838307) and fitting jobs built and installed a wheel from the pinned 0.9.3 merge. Each job checked its installed estimator files byte for byte. The 12 part JSON manifests contain module and wheel hashes. The CDFs in part NPZ files share the same ascending order as the input eigenvalues. With that wheel installed, `OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python fit.py 0 1` writes part-0.csv and part-0.npz locally. Use an empty fits directory for a fresh single-part replay. Never mix it with earlier shards. Numerical convergence can vary across CPU and BLAS builds.
 
-- MLE uses WWFit. Slope-MP uses fit_sharp_mp. Silverstein uses fit_silverstein defaults with no user overrides. All 285 successful initial α values match the corresponding Slope-MP estimate. Seven Silverstein fits and three Slope-MP fits hit parameter bounds. Failed fits remain missing.
+- MLE uses WWFit. Slope-MP uses fit_sharp_mp. Silverstein uses fit_silverstein defaults with no user overrides. All 286 successful initial α values match the corresponding Slope-MP estimate. Eight Silverstein fits and three Slope-MP fits hit parameter bounds. Failed fits remain missing. The [release comparison](results/release_comparison.csv) records differences from the source-module run. The [first same-CPU check](sensitivity_first_run.txt) reproduced the same results to six decimal places or the same failures for source and installed code. The [repeat](results/sensitivity.csv) compares all eight cases in a second job. These cases either changed fit status or had an absolute exponent difference above 0.01. Hardware-dependent variation remains possible.
 - The new signed gap equals the trace-log crossing rank minus the retained count. The MLE column applies the same formula at xmin. Missing gaps indicate no valid crossing or count. Native D varies by method. Compare common_ks and common_rmse on identical upper-decile modes. RMSE uses log10 survival in dex.
 - p uses 999 fixed-parameter conditional Pareto bootstrap draws. hill_refit_p estimates the exponent again at each draw while holding the cutoff fixed. Neither repeats cutoff selection or the full multi-start fit. Both assume independent exceedances, so treat them as diagnostics. Matrix pages report both.
 - Seed whiskers show sample SD for identical optimizer, checkpoint role, block and projection across the available Shakespeare seeds. Never pool schedules as seeds. The report uses available-case bars and separate paired comparisons.
