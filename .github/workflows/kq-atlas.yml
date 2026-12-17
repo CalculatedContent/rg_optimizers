@@ -1,0 +1,43 @@
+name: KQ spectral atlas
+on:
+  push:
+    branches: [experiment/kq-atlas-093]
+    paths: ['.github/workflows/kq-atlas.yml','experiments/kq_atlas/*.py']
+  workflow_dispatch:
+permissions:
+  contents: write
+env:
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  D: experiments/kq_atlas
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/kq_atlas
+      - run: |
+          mkdir -p "$D/results"
+          for ref in shakespeare-sharp-mp-checkpoints-20261211 shakespeare-muon-long-resume-20261207 shakespeare-muon-long-20261207 shakespeare-baseline-unpacked-100k-20261209 shakespeare-sgdm-unpacked-200k-20261209 feature/silverstein-stability-benchmark feature/wiki103-29m-ww091-estimator-replay experiment/estimator-paper-cpu shakespeare-muon-20261207; do
+            git fetch -q --depth=1 --filter=blob:none origin "$ref"
+            git rev-parse FETCH_HEAD >> "$D/results/refs.txt"
+            git ls-tree -r --name-only FETCH_HEAD | grep -Ei 'shakes|muon|silverstein|ww091|estimator_paper|power_law_fit' | grep -Ev '\.(pdf|png|svg)$' | gzip > "$D/results/${ref##*/}.gz"
+          done
+          python - <<'PY'
+          import glob,gzip,os,collections
+          d=os.environ['D']+'/results/'
+          with open(d+'index.txt','w') as out:
+            for p in glob.glob(d+'*.gz'):
+              print(p,file=out)
+              c=collections.Counter('/'.join(x.strip().split('/')[:3])+' '+x.strip().split('.')[-1] for x in gzip.open(p,'rt'))
+              for k,n in c.most_common(45): print(n,k,file=out)
+          PY
+      - run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f "$D"/results
+          git commit -m 'Archive KQ measurements [skip ci]' || exit 0
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin HEAD:"$GITHUB_REF_NAME"
