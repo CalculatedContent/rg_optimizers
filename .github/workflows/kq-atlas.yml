@@ -6,41 +6,91 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-  actions: read
 env:
   OPENBLAS_NUM_THREADS: '1'
   OMP_NUM_THREADS: '1'
   MKL_NUM_THREADS: '1'
   D: experiments/kq_atlas
 jobs:
-  collect:
+  wiki:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           sparse-checkout: experiments/kq_atlas
-      - uses: actions/checkout@v4
-        with:
-          ref: 9e3a78f2df21251d6e21cf2a6bdeba5cda758c56
-          path: frozen
-          sparse-checkout: experiments/silverstein_stability
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: 214f973dbe8a2e0b9d0c2cd7512dfccce3ef3d67
-          path: archive
-          sparse-checkout: experiments/power_law_fit/shakespeare_checkpoints
+          ref: 5467deb0166a9611c61da546b89362fea4a10b4d
+          path: modern
+          sparse-checkout: experiments/wiki103_29m_sharp_mp/ww091/adamw_full_seed42/results/step-00043452
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: |
           pip install numpy==2.3.5
-          export PYTHONPATH="$PWD/frozen/experiments/silverstein_stability:$PWD/archive/experiments/power_law_fit/shakespeare_checkpoints"
+          root="$PWD/modern/experiments/wiki103_29m_sharp_mp/ww091/adamw_full_seed42/results/step-00043452/"
           cd "$D"
-          python -u collect.py > results/recovery.log 2>&1 || { tail -50 results/recovery.log; exit 1; }
-        env:
-          GH_TOKEN: ${{ github.token }}
+          python wiki.py "$root"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: modern
+          path: experiments/kq_atlas/results/Modern29M.jsonl
+  fit:
+    needs: wiki
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9,10,11]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/kq_atlas
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: modern
+          path: experiments/kq_atlas/results
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: 16d3856c55c8c35bfc62ef6f1a6ea1343b9ff519
+          sparse-checkout: weightwatcher
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          mkdir "$D/ww"
+          cp source/weightwatcher/{WW_fit_backends,WW_powerlaw,WW_sharp_mp,WW_silverstein,constants}.py "$D/ww/"
+          cd "$D"
+          pip install -r requirements.txt
+          python fit.py ${{ matrix.shard }} 12
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kq-${{ matrix.shard }}
+          path: experiments/kq_atlas/part-*.csv
+  merge:
+    needs: fit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/kq_atlas
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: kq-*
+          merge-multiple: true
+          path: experiments/kq_atlas/results/fits
+      - uses: actions/download-artifact@v4
+        with:
+          name: modern
+          path: experiments/kq_atlas/results
       - run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
