@@ -69,7 +69,7 @@ jobs:
       - run: |
           src="$PWD/source/weightwatcher"
           cd "$D"
-          pip download --only-binary=:all: --no-deps --dest wheel weightwatcher==0.9.3
+          SOURCE_DATE_EPOCH=1767225600 pip wheel --no-deps --wheel-dir wheel "$src/.."
           pip install -r requirements.txt wheel/*.whl
           python check_wheel.py "$src" ${{ matrix.shard }}
           python fit.py ${{ matrix.shard }} 12
@@ -105,6 +105,6 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -f "$D"/results
           git diff --cached --quiet && exit 0
-          git commit -m 'Save released wheel replay, fitted CDFs and numeric differences [skip ci]'
+          git commit -m 'Save 0.9.3 source wheel replay, fitted CDFs and numeric differences [skip ci]'
           git pull --rebase origin "$GITHUB_REF_NAME"
           git push origin HEAD:"$GITHUB_REF_NAME"
