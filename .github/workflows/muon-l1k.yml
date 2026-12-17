@@ -1,0 +1,44 @@
+name: Muon L1 K numerical audit
+on:
+  push:
+    branches: [experiment/kq-atlas-093]
+    paths: ['.github/workflows/muon-l1k.yml', 'experiments/kq_atlas/muon_l1k/diagnose.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  OMP_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  OPENBLAS_CORETYPE: SkylakeX
+  D: experiments/kq_atlas/muon_l1k
+jobs:
+  diagnose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/kq_atlas
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: 16d3856c55c8c35bfc62ef6f1a6ea1343b9ff519
+          sparse-checkout: weightwatcher
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          mkdir "$D/ww"
+          cp source/weightwatcher/{WW_fit_backends,WW_sharp_mp,WW_silverstein}.py "$D/ww/"
+          cd "$D"
+          pip install numpy==2.3.5 scipy==1.17.0 pandas==2.2.3 threadpoolctl
+          grep -q avx512f /proc/cpuinfo || { echo "Need AVX512F for the SkylakeX kernel"; exit 1; }
+          bash run.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Muon-L1-K-replay
+          path: experiments/kq_atlas/muon_l1k/out
