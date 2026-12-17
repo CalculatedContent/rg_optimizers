@@ -13,6 +13,8 @@ env:
   D: experiments/kq_atlas
 jobs:
   fit:
+    permissions:
+      contents: read
     if: github.ref == 'refs/heads/experiment/kq-atlas-093'
     runs-on: ubuntu-latest
     steps:
@@ -38,15 +40,34 @@ jobs:
           python check_wheel.py "$src" 0
           mkdir ww
           cp "$src"/{WW_fit_backends,WW_powerlaw,WW_sharp_mp,WW_silverstein,constants}.py ww/
-          python sensitivity.py wheel
-          python sensitivity.py source
+          python sensitivity.py wheel &
+          w=$!
+          python sensitivity.py source &
+          s=$!
           NPY_DISABLE_CPU_FEATURES=AVX512F,AVX512_SKX,AVX512_CLX,AVX512_CNL,AVX512_ICL python sensitivity.py restricted
+          wait "$w"
+          wait "$s"
           python - <<'PY'
           import pandas as pd
           d=pd.concat([pd.read_csv(p+'.csv') for p in ['wheel','source','restricted']])
           print(d.pivot(index=['group','block','role','stage'],columns='run',values='alpha'))
           d.to_csv('results/sensitivity.csv',index=False)
           PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sensitivity
+          path: experiments/kq_atlas/results/sensitivity.csv
+  archive:
+    needs: fit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/kq_atlas
+      - uses: actions/download-artifact@v4
+        with:
+          name: sensitivity
+          path: experiments/kq_atlas/results
       - run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
