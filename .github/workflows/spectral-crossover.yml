@@ -1,0 +1,115 @@
+name: Spectral crossover fixed-cutoff benchmark
+on:
+  push:
+    branches: [experiment/spectral-crossover-093]
+    paths: ['.github/workflows/spectral-crossover.yml','experiments/spectral_crossover/replay.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  MPLBACKEND: Agg
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        include:
+          - {kind: atlas, tag: atlas-0, args: "--atlas experiments/kq_atlas/results --shard 0 --shards 12"}
+          - {kind: atlas, tag: atlas-1, args: "--atlas experiments/kq_atlas/results --shard 1 --shards 12"}
+          - {kind: atlas, tag: atlas-2, args: "--atlas experiments/kq_atlas/results --shard 2 --shards 12"}
+          - {kind: atlas, tag: atlas-3, args: "--atlas experiments/kq_atlas/results --shard 3 --shards 12"}
+          - {kind: atlas, tag: atlas-4, args: "--atlas experiments/kq_atlas/results --shard 4 --shards 12"}
+          - {kind: atlas, tag: atlas-5, args: "--atlas experiments/kq_atlas/results --shard 5 --shards 12"}
+          - {kind: atlas, tag: atlas-6, args: "--atlas experiments/kq_atlas/results --shard 6 --shards 12"}
+          - {kind: atlas, tag: atlas-7, args: "--atlas experiments/kq_atlas/results --shard 7 --shards 12"}
+          - {kind: atlas, tag: atlas-8, args: "--atlas experiments/kq_atlas/results --shard 8 --shards 12"}
+          - {kind: atlas, tag: atlas-9, args: "--atlas experiments/kq_atlas/results --shard 9 --shards 12"}
+          - {kind: atlas, tag: atlas-10, args: "--atlas experiments/kq_atlas/results --shard 10 --shards 12"}
+          - {kind: atlas, tag: atlas-11, args: "--atlas experiments/kq_atlas/results --shard 11 --shards 12"}
+          - {kind: setol, tag: setol-1, artifact: setol-LR-1, args: "--setol inputs"}
+          - {kind: setol, tag: setol-2, artifact: setol-LR-2, args: "--setol inputs"}
+          - {kind: setol, tag: setol-4, artifact: setol-LR-4, args: "--setol inputs"}
+          - {kind: setol, tag: setol-8, artifact: setol-LR-8, args: "--setol inputs"}
+          - {kind: setol, tag: setol-16, artifact: setol-LR-16, args: "--setol inputs"}
+          - {kind: setol, tag: setol-32, artifact: setol-LR-32, args: "--setol inputs"}
+          - {kind: control, tag: controls, args: "--control"}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            experiments/kq_atlas/results
+            experiments/spectral_crossover
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: c39842e9f95d61a4585a013ccb1b243221d076d6
+          path: ww
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          pip install numpy==2.3.5 scipy==1.17.0 pandas==2.2.3 powerlaw==2.0.0 matplotlib==3.10.8
+          pip install ./ww
+      - uses: actions/download-artifact@v4
+        if: matrix.kind == 'setol'
+        with:
+          name: ${{ matrix.artifact }}
+          run-id: 48641196478
+          github-token: ${{ github.token }}
+          path: inputs
+      - run: |
+          mkdir -p output
+          git rev-parse HEAD > output/experiment_sha.txt
+          git -C ww rev-parse HEAD > output/ww_sha.txt
+          pip freeze > output/dependencies.txt
+          python -u experiments/spectral_crossover/replay.py ${{ matrix.args }} --out output
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: crossover-${{ matrix.tag }}
+          path: output
+          retention-days: 90
+  aggregate:
+    needs: replay
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: crossover-*
+          path: parts
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          pip install pandas==2.2.3
+          mkdir -p report
+          python - <<'PY'
+          from pathlib import Path
+          import pandas as pd
+          for name in ("fits","crossover"):
+              parts=[]
+              for p in Path("parts").glob("*/"+name+".csv"):
+                  x=pd.read_csv(p);x["shard"]=p.parent.name;parts.append(x)
+              if parts:
+                  x=pd.concat(parts,ignore_index=True);x.to_csv("report/"+name+".csv",index=False)
+                  if name=="fits":
+                      x["square"]=x.aspect==1
+                      x["alpha_lt_2"]=x.alpha.lt(2).where(x.alpha.notna())
+                      x.groupby(["group","square","method","status"],dropna=False).size().to_csv("report/status.csv")
+                      x[x.status=="ok"].groupby(["group","square","method","alpha_lt_2"])[["alpha","rank_alpha","rank_minus_model_alpha","rank_rmse","rank_beta_iqr","energy_effective_rank"]].agg(["count","median"]).to_csv("report/summary.csv")
+                      print(x.groupby(["group","method","status"]).size().to_string())
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: crossover-summary
+          path: report
