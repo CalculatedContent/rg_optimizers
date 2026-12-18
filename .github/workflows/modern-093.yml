@@ -1,0 +1,67 @@
+name: WeightWatcher 0.9.3 Modern-29M cutoff replay
+on:
+  workflow_dispatch:
+  push:
+    branches: ['experiment/cutoff-paper-093']
+    paths:
+      - '.github/workflows/modern-093.yml'
+      - 'experiments/estimator_paper_093/modern/**'
+permissions:
+  contents: read
+jobs:
+  modern:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      SOURCE: experiments/estimator_paper_093/modern
+      INPUTS: raw/experiments/wiki103_29m_sharp_mp/ww091/adamw_full_seed42/results/step-00043452
+      OPENBLAS_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/estimator_paper_093/modern
+      - uses: actions/checkout@v4
+        with:
+          ref: 828c3bb5c0c876b88aced93019ec807213276300
+          persist-credentials: false
+          path: raw
+          sparse-checkout: experiments/wiki103_29m_sharp_mp/ww091/adamw_full_seed42/results/step-00043452
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: 13301de90abbefe97aafc47989fe060d699aea3b
+          persist-credentials: false
+          path: ww
+          sparse-checkout: weightwatcher
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify version and isolate CPU estimator modules
+        run: |
+          python -m pip install -r "$SOURCE/requirements.txt"
+          grep -F '__version__ = "0.9.3"' ww/weightwatcher/__init__.py
+          mkdir -p cpu/weightwatcher
+          cp ww/weightwatcher/{WW_powerlaw,constants,WW_sharp_mp,WW_silverstein,WW_fit_backends}.py cpu/weightwatcher/
+          echo "PYTHONPATH=$PWD/cpu" >> "$GITHUB_ENV"
+      - name: Verify and export checkpoint spectra
+        run: python "$SOURCE/rerun.py" "$INPUTS" results --extract
+      - uses: actions/upload-artifact@v4
+        with:
+          name: modern-093-inputs-${{ github.run_attempt }}
+          path: results/spectra.npz
+          if-no-files-found: error
+          retention-days: 30
+      - name: Evaluate 43 direct spectra plus all 126 trajectory projections
+        run: python -u "$SOURCE/rerun.py" "$INPUTS" results --workers 4
+      - name: Check rank, vector statistics, coverage, weighted estimates and paired metrics
+        run: python "$SOURCE/summary.py" "$INPUTS" results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: modern-093-results-${{ github.run_attempt }}
+          path: results/
+          if-no-files-found: error
+          retention-days: 60
