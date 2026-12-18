@@ -35,7 +35,7 @@ def fam(a):
     return 'MP' if a==-1 else ('two_atom' if a==0 else 'Pareto')
 def report(part):
     data=inputs(part)
-    held=simulation() if part=='square' else {}
+    held=simulation() if part.endswith('square') else {}
     raw=np.load(D/(part+'.npz'))
     loss=raw['loss']; idx=raw['idx']; names=raw['names']; folder=str(raw['folder'])
     model_ids=raw['model_ids'] if 'model_ids' in raw else np.arange(len(MODELS))
@@ -96,7 +96,7 @@ def report(part):
                         if np.isfinite(v[A==a]).any():
                             profiles.append(dict(label=name,rule=rule,alpha=a,k=n*K[i]/128,loss=v[i],above_pct=100*(v[i]/v[pl]-1)))
     write(part+'.csv',records);write(part+'_windows.csv',tails)
-    write('controls.csv',controls);write('profiles.csv',profiles)
+    prefix='screen_' if part.startswith('screen_') else '';write(prefix+'controls.csv',controls);write(prefix+'profiles.csv',profiles)
     print(part,len(records),len(controls),flush=True)
 if __name__=='__main__':
     for part in sys.argv[1:]:report(part)

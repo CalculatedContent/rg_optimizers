@@ -18,6 +18,7 @@ def simulation():
     return data
 
 def inputs(part):
+    part=part.removeprefix("screen_")
     name='atlas' if part in ('square','rect','large','test') else 'extra'
     a=json.loads((D/(name+'.json')).read_text())
     rows={r['label']:r for r in csv.DictReader((D/(name+'.csv')).open())}
