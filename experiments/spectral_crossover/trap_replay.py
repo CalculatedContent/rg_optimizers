@@ -37,6 +37,10 @@ def trap_stability(w,ident,out):
             def undo(a):
                 q=np.empty(a.size);q[p]=a.ravel()
                 return q.reshape(a.shape)
+            r=len(S)
+            # The full SVD may have square U/Vh on rectangular matrices.
+            U=np.asarray(U)[:,:r]; V=np.asarray(V)[:r,:]
+            assert U.shape[1]==V.shape[0]==r
             orig=undo((U*S)@V)
             if orig.shape!=w.shape:
                 if orig.T.shape!=w.shape:raise ValueError("shape mismatch")
@@ -46,7 +50,7 @@ def trap_stability(w,ident,out):
             scale=np.vdot(w,orig)/np.vdot(w,w)
             np.testing.assert_allclose(orig,scale*w,rtol=2e-5,atol=2e-7*np.max(np.abs(orig)))
             candidates=[]
-            for ix in [int(a["trap_mode_index_0based"]) for a in layer["artifacts"]]:
+            for ix in [int(i) for i in layer["trap_mode_indices"]]:
                 t=undo(S[ix]*np.outer(U[:,ix],V[ix,:]))
                 if transpose:t=t.T
                 a,sv,b=np.linalg.svd(t,full_matrices=False)
@@ -58,7 +62,9 @@ def trap_stability(w,ident,out):
             variants.append((seed,candidates))
             emit(out/"trap_runs.jsonl",dict(case=ident,seed=seed,status="ok",traps=len(candidates),permutation_fingerprint=layer["permute_fingerprint"]))
         except Exception as e:
-            emit(out/"trap_runs.jsonl",dict(case=ident,seed=seed,status=repr(e),traps=None))
+            import traceback
+            emit(out/"trap_runs.jsonl",dict(case=ident,seed=seed,status=repr(e),traps=None,traceback=traceback.format_exc()))
+            print(traceback.format_exc(),flush=True)
     for seed,candidates in variants:
         for a in candidates:
             others=[]
