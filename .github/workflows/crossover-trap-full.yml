@@ -1,0 +1,193 @@
+name: Spectral crossover validated trap-only replay
+on:
+  push:
+    branches: [experiment/spectral-crossover-093]
+    paths: ['.github/workflows/crossover-trap-full.yml']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+env:
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  MPLBACKEND: Agg
+  WW: a1672e7d831eb473f03b016faa554cee8cbd3a55
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        include:
+          - {"kind":"setol","tag":"setol-1","artifact":"setol-LR-1","run":48641196478,"shard":0,"shards":1}
+          - {"kind":"setol","tag":"setol-2","artifact":"setol-LR-2","run":48641196478,"shard":0,"shards":1}
+          - {"kind":"setol","tag":"setol-4","artifact":"setol-LR-4","run":48641196478,"shard":0,"shards":1}
+          - {"kind":"setol","tag":"setol-8","artifact":"setol-LR-8","run":48641196478,"shard":0,"shards":1}
+          - {"kind":"setol","tag":"setol-16","artifact":"setol-LR-16","run":48641196478,"shard":0,"shards":1}
+          - {"kind":"setol","tag":"setol-32","artifact":"setol-LR-32","run":48641196478,"shard":0,"shards":1}
+          - {"kind":"fashion","tag":"20-31001","artifact":"Fashion-Clean-Seed31001","run":43711325491,"shard":0,"shards":1}
+          - {"kind":"fashion","tag":"20-31002","artifact":"Fashion-Clean-Seed31002","run":43711325491,"shard":0,"shards":1}
+          - {"kind":"fashion","tag":"20-31003","artifact":"Fashion-Clean-Seed31003","run":43711325491,"shard":0,"shards":1}
+          - {"kind":"fashion","tag":"20-31004","artifact":"Fashion-Clean-Seed31004","run":43711325491,"shard":0,"shards":1}
+          - {"kind":"fashion","tag":"20-31005","artifact":"Fashion-Clean-Seed31005","run":43711325491,"shard":0,"shards":1}
+          - {"kind":"fashion","tag":"60-31001","artifact":"Fashion-Retry01-Seed31001","run":43793781330,"shard":0,"shards":1}
+          - {"kind":"fashion","tag":"60-31002","artifact":"Fashion-Retry01-Seed31002","run":43793781330,"shard":0,"shards":1}
+          - {"kind":"fashion","tag":"60-31003","artifact":"Fashion-Retry01-Seed31003","run":43793781330,"shard":0,"shards":1}
+          - {"kind":"fashion","tag":"60-31004","artifact":"Fashion-Retry01-Seed31004","run":43793781330,"shard":0,"shards":1}
+          - {"kind":"fashion","tag":"60-31005","artifact":"Fashion-Retry01-Seed31005","run":43793781330,"shard":0,"shards":1}
+          - {"kind":"shakespeare","tag":"shake-0","shard":0,"shards":8}
+          - {"kind":"shakespeare","tag":"shake-1","shard":1,"shards":8}
+          - {"kind":"shakespeare","tag":"shake-2","shard":2,"shards":8}
+          - {"kind":"shakespeare","tag":"shake-3","shard":3,"shards":8}
+          - {"kind":"shakespeare","tag":"shake-4","shard":4,"shards":8}
+          - {"kind":"shakespeare","tag":"shake-5","shard":5,"shards":8}
+          - {"kind":"shakespeare","tag":"shake-6","shard":6,"shards":8}
+          - {"kind":"shakespeare","tag":"shake-7","shard":7,"shards":8}
+          - {"kind":"jepa","tag":"1k","shard":0,"shards":4}
+          - {"kind":"jepa","tag":"1k","shard":1,"shards":4}
+          - {"kind":"jepa","tag":"1k","shard":2,"shards":4}
+          - {"kind":"jepa","tag":"1k","shard":3,"shards":4}
+          - {"kind":"jepa","tag":"22k","shard":0,"shards":4}
+          - {"kind":"jepa","tag":"22k","shard":1,"shards":4}
+          - {"kind":"jepa","tag":"22k","shard":2,"shards":4}
+          - {"kind":"jepa","tag":"22k","shard":3,"shards":4}
+          - {"kind":"null","tag":"null-0","shard":0,"shards":4}
+          - {"kind":"null","tag":"null-1","shard":1,"shards":4}
+          - {"kind":"null","tag":"null-2","shard":2,"shards":4}
+          - {"kind":"null","tag":"null-3","shard":3,"shards":4}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            experiments/kq_atlas/results
+            experiments/spectral_crossover
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: a1672e7d831eb473f03b016faa554cee8cbd3a55
+          path: ww
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          pip install numpy==2.3.5 scipy==1.17.0 pandas==2.2.3 powerlaw==2.0.0 matplotlib==3.10.8 safetensors
+          pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install ./ww
+          mkdir -p output
+          test "$(git -C ww rev-parse HEAD)" = "$WW"
+          git -C ww rev-parse HEAD > output/ww_sha.txt
+          git rev-parse HEAD > output/experiment_sha.txt
+          pip freeze > output/dependencies.txt
+          python -c "import weightwatcher as w; assert w.__version__=='0.9.3'"
+      - uses: actions/download-artifact@v4
+        if: matrix.kind == 'setol' || matrix.kind == 'fashion'
+        with:
+          name: ${{ matrix.artifact }}
+          run-id: ${{ matrix.run }}
+          github-token: ${{ github.token }}
+          path: inputs
+      - uses: actions/download-artifact@v4
+        if: matrix.kind == 'shakespeare'
+        with:
+          name: verified-weights
+          run-id: 50200473872
+          github-token: ${{ github.token }}
+          path: inputs
+      - run: python -u experiments/spectral_crossover/trap_replay.py "${{ matrix.kind }}" --tag "${{ matrix.tag }}" --shard ${{ matrix.shard }} --shards ${{ matrix.shards }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trap-full-${{ matrix.kind }}-${{ matrix.tag }}-${{ matrix.shard }}
+          path: output
+          if-no-files-found: error
+          retention-days: 90
+  aggregate:
+    needs: replay
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: experiment/spectral-crossover-093
+          sparse-checkout: experiments/spectral_crossover
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: trap-full-*
+          path: parts
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: precision-*
+          run-id: 50200473872
+          github-token: ${{ github.token }}
+          path: spectral
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          pip install pandas==2.2.3 numpy==2.3.5
+          python - <<'PY'
+          import pathlib as P, pandas as pd, json, shutil
+          out=P.Path('experiments/spectral_crossover/results/093')
+          out.mkdir(parents=True,exist_ok=True)
+          parts=list(P.Path('parts').glob('trap-full-*'))
+          assert len(parts)==36,len(parts)
+          spectral=list(P.Path('spectral').glob('precision-*'))
+          assert len(spectral)==38,len(spectral)
+          for part in spectral:
+              dest=out/'spectral'/part.name
+              dest.mkdir(parents=True,exist_ok=True)
+              for p in part.rglob('*'):
+                  if p.is_file() and p.suffix in ('.csv','.png','.jsonl','.txt','.md','.json'):
+                      q=dest/p.relative_to(part);q.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(p,q)
+          frames=[]
+          candidates=[]
+          for part in parts:
+              p=part/'trap_runs.jsonl'
+              assert p.exists(),part
+              d=pd.read_json(p,lines=True);d['shard']=part.name;frames.append(d)
+              p=part/'traps.jsonl'
+              if p.exists():
+                  for line in p.read_text().splitlines():
+                      row=json.loads(line);row['shard']=part.name;candidates.append(row)
+          d=pd.concat(frames,ignore_index=True)
+          assert len(d)==6690 and not d.duplicated(['shard','case','seed']).any(),len(d)
+          assert d.groupby(['shard','case']).seed.nunique().eq(5).all()
+          d.to_csv(out/'trap_runs.csv',index=False)
+          with (out/'traps.jsonl').open('w') as f:
+              for r in candidates:f.write(json.dumps(r)+'\n')
+          if candidates:
+              c=pd.DataFrame(candidates);c.to_csv(out/'traps.csv',index=False)
+              pairs=[]
+              for r in candidates:
+                  for m in r['matches']:
+                      pairs.append({k:r[k] for k in ('shard','case','seed','trap_index','mode','left_mass','right_mass','trap_leading_energy')}|m)
+              pd.DataFrame(pairs).to_csv(out/'trap_matches.csv',index=False)
+          d['cohort']=d.shard.str.split('-').str[2]
+          d['ok']=d.status.eq('ok')
+          d['detected']=d.ok & d.traps.fillna(0).gt(0)
+          summary=d.groupby('cohort').agg(attempts=('ok','size'),successful=('ok','sum'),with_traps=('detected','sum'),detected_count=('traps','sum'))
+          summary.to_csv(out/'trap_coverage.csv')
+          print(summary.to_string())
+          (out/'README.md').write_text('# Frozen 0.9.3 spectral and trap replay\n\nSpectral run 50200473872; trap smoke 50211554674; trap replay '+__import__('os').environ['GITHUB_RUN_ID']+'.\nAll production code pinned to a1672e7d831eb473f03b016faa554cee8cbd3a55. Modern-29M raw weights unavailable. Trap detector failures are retained; zero detections are not equivalent to failures. Pairwise overlaps are descriptive and do not establish benign or harmful behavior.\n')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: crossover-durable-results
+          path: experiments/spectral_crossover/results/093
+          retention-days: 90
+      - name: Archive results on experiment branch only
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add experiments/spectral_crossover/results/093
+          git commit -m 'Archive precision-corrected spectra and validated trap-only replay'
+          git pull --rebase origin experiment/spectral-crossover-093
+          git push origin HEAD:experiment/spectral-crossover-093
