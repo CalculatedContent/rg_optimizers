@@ -1,0 +1,110 @@
+name: Paper 413 / modern
+'on':
+  push:
+    branches:
+    - experiment/paper-413-full-ad
+    paths:
+    - .github/workflows/paper413-modern.yml
+  workflow_dispatch: {}
+permissions:
+  actions: read
+  contents: read
+env:
+  A: audit-files/experiments/shakespeare_muon_silverstein_profile/grid/dyadic/paper_audit
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  WW: 8a82ea0e8c9e46c3f347499b74e16080ef19e474
+  MPLBACKEND: Agg
+jobs:
+  modern:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      SOURCE: experiments/estimator_paper_093/modern
+      INPUTS: raw/experiments/wiki103_29m_sharp_mp/ww091/adamw_full_seed42/results/step-00043452
+      OPENBLAS_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        sparse-checkout: experiments/estimator_paper_093/modern
+        ref: f8de7065693e1555d09daa45341dd3b29bdf6e87
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        path: audit-files
+        ref: ${{ github.sha }}
+        sparse-checkout: experiments/shakespeare_muon_silverstein_profile/grid/dyadic/paper_audit
+    - name: Pin merged WW 413 and select the full AD start
+      run: |
+        set -euo pipefail
+        python3 "$A/pin_replay.py"
+        python3 "$A/panels413.py" modern
+    - uses: actions/checkout@v4
+      with:
+        ref: 828c3bb5c0c876b88aced93019ec807213276300
+        persist-credentials: false
+        path: raw
+        sparse-checkout: experiments/wiki103_29m_sharp_mp/ww091/adamw_full_seed42/results/step-00043452
+    - uses: actions/checkout@v4
+      with:
+        repository: CalculatedContent/WeightWatcher
+        ref: 8a82ea0e8c9e46c3f347499b74e16080ef19e474
+        persist-credentials: false
+        path: ww
+        sparse-checkout: weightwatcher
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Verify version and isolate CPU estimator modules
+      run: |
+        test "$(git -C ww rev-parse HEAD)" = "$WW"
+        python -m pip install -r "$SOURCE/requirements.txt"
+        grep -F '__version__ = "0.9.3"' ww/weightwatcher/__init__.py
+        mkdir -p cpu/weightwatcher
+        cp ww/weightwatcher/{WW_powerlaw,constants,WW_sharp_mp,WW_silverstein,WW_fit_backends}.py cpu/weightwatcher/
+        echo "PYTHONPATH=$PWD/cpu" >> "$GITHUB_ENV"
+    - name: Verify and export checkpoint spectra
+      run: python "$SOURCE/rerun.py" "$INPUTS" results --extract
+    - uses: actions/upload-artifact@v4
+      with:
+        name: paper413-modern-inputs-${{ github.run_attempt }}
+        path: results/spectra.npz
+        if-no-files-found: error
+        retention-days: 30
+        overwrite: true
+    - name: Evaluate 43 direct spectra plus all 126 trajectory projections
+      run: python -u "$SOURCE/rerun.py" "$INPUTS" results --workers 4
+    - name: Check rank, vector statistics, coverage, weighted estimates and paired metrics
+      run: |
+        python "$SOURCE/summary.py" "$INPUTS" results
+        cp "$SOURCE"/{rerun,analysis,summary}.py results/
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: paper413-modern-results-${{ github.run_attempt }}
+        path: results/
+        if-no-files-found: error
+        retention-days: 60
+        overwrite: true
+    - uses: actions/download-artifact@v4
+      with:
+        run-id: 50198272401
+        github-token: ${{ github.token }}
+        name: modern-093-results-1
+        path: reference
+    - name: Pair fresh and frozen output, no reuse during fitting
+      run: |
+        set -euo pipefail
+        python "$A/compare_archive.py" modern reference results comparison
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: paper413-comparison-modern
+        path: comparison
+        if-no-files-found: error
+        retention-days: 45
+        overwrite: true

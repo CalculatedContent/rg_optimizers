@@ -1,0 +1,111 @@
+name: Paper 413 / checkpoints
+'on':
+  push:
+    branches:
+    - experiment/paper-413-full-ad
+    paths:
+    - .github/workflows/paper413-checkpoints.yml
+  workflow_dispatch: {}
+permissions:
+  actions: read
+  contents: read
+env:
+  A: audit-files/experiments/shakespeare_muon_silverstein_profile/grid/dyadic/paper_audit
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  WW: 8a82ea0e8c9e46c3f347499b74e16080ef19e474
+  MPLBACKEND: Agg
+  R: experiments/estimator_paper_093
+  MKL_NUM_THREADS: '1'
+jobs:
+  matched:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        sparse-checkout: experiments/estimator_paper_093/boot
+        ref: f8de7065693e1555d09daa45341dd3b29bdf6e87
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        path: audit-files
+        ref: ${{ github.sha }}
+        sparse-checkout: experiments/shakespeare_muon_silverstein_profile/grid/dyadic/paper_audit
+    - name: Pin merged WW 413 and select the full AD start
+      run: |
+        set -euo pipefail
+        python3 "$A/pin_replay.py"
+        python3 "$A/panels413.py" checkpoints
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Verify exact spectra and source, refit all three methods on 120 Shakespeare K/Q matrices
+      run: |
+        set -euo pipefail
+        python -m pip install -q numpy==2.3.5 scipy==1.17.0 pandas==2.2.3 matplotlib==3.10.8 powerlaw==1.5
+        python "$R/boot/prepare.py"
+        python -u "$A/checkpoints413.py"
+        python "$A/summarize_shakespeare.py" results/observed.csv results
+        python "$A/agreement.py" results
+        echo "$WW" > results/ww-revision.txt
+        cp "$R/boot/runner.py" "$A"/{summarize_shakespeare,agreement,checkpoints413}.py results/
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: paper413-shakespeare-checkpoints
+        path: results/
+        if-no-files-found: error
+        retention-days: 75
+        overwrite: true
+  illustrations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        sparse-checkout: experiments/estimator_paper_093/sim
+        ref: f8de7065693e1555d09daa45341dd3b29bdf6e87
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        path: audit-files
+        ref: ${{ github.sha }}
+        sparse-checkout: experiments/shakespeare_muon_silverstein_profile/grid/dyadic/paper_audit
+    - name: Pin merged WW 413 and select the full AD start
+      run: |
+        set -euo pipefail
+        python3 "$A/pin_replay.py"
+        python3 "$A/panels413.py" illustrations
+    - uses: actions/checkout@v4
+      with:
+        repository: CalculatedContent/WeightWatcher
+        ref: 8a82ea0e8c9e46c3f347499b74e16080ef19e474
+        persist-credentials: false
+        path: ww
+        sparse-checkout: weightwatcher
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Refit empirical illustrations with pinned WW modules
+      run: |
+        test "$(git -C ww rev-parse HEAD)" = "$WW"
+        set -euo pipefail
+        python -m pip install -q numpy==2.3.5 scipy==1.17.0 pandas==2.2.3 matplotlib==3.10.8 powerlaw==1.5
+        grep -F '__version__ = "0.9.3"' ww/weightwatcher/__init__.py
+        mkdir -p cpu/weightwatcher
+        cp ww/weightwatcher/{WW_powerlaw,constants,WW_sharp_mp,WW_silverstein,WW_fit_backends}.py cpu/weightwatcher/
+        export PYTHONPATH="$PWD/cpu:$PWD/experiments/estimator_paper_093/sim"
+        python "$A/illustrations.py" results
+        echo "$WW" > results/ww-revision.txt
+        cp "$A/illustrations.py" results/
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: paper413-paper-illustrations
+        path: results/
+        if-no-files-found: error
+        retention-days: 75
+        overwrite: true
