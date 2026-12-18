@@ -1,0 +1,56 @@
+name: Muon Silverstein grid and distance comparison
+on:
+  push:
+    branches: [experiment/muon-tail-informed-silverstein]
+    paths: ['.github/workflows/muon-grid.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      EXP: experiments/shakespeare_muon_silverstein_profile/grid
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: a1672e7d831eb473f03b016faa554cee8cbd3a55
+          path: ww
+      - name: Verify solver and score definitions
+        run: |
+          set -euo pipefail
+          python -m pip install numpy==2.3.5 scipy==1.17.0 pytest
+          mkdir -p minimal/weightwatcher
+          cp ww/weightwatcher/WW_{silverstein,sharp_mp,fit_backends}.py minimal/weightwatcher/
+          touch minimal/weightwatcher/__init__.py
+          export PYTHONPATH="$PWD/minimal"
+          echo "PYTHONPATH=$PYTHONPATH" >> "$GITHUB_ENV"
+          cd "$EXP"
+          python -m pytest -q test_search.py
+      - name: Search the complete grid and test on paired simulations
+        run: |
+          set -euo pipefail
+          cd "$EXP"
+          mkdir -p results
+          python -u bank.py 2
+          python -u search.py 2
+          python -u validate.py
+          python -u baselines.py
+          git rev-parse HEAD > results/source.txt
+          python -m pip freeze > results/environment.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: muon-silverstein-score-comparison
+          path: |
+            experiments/shakespeare_muon_silverstein_profile/grid/results/
+            experiments/shakespeare_muon_silverstein_profile/grid/grid.npz
+          if-no-files-found: error
