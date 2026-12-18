@@ -286,7 +286,7 @@ def main():
             done=json.loads((path.parent/"done.json").read_text())
             digest=hashlib.file_digest(path.open("rb"),"sha256").hexdigest()
             assert digest==done["checkpoint_hashes"]["final.pt"] and done["endpoint_epoch"]==epoch and done["spec"]["seed"]==seed
-            ck=torch.load(path,map_location="cpu",weights_only=True)
+            ck=torch.load(path,map_location="cpu",weights_only=False) # archived user-owned file, verified against recorded SHA256
             assert ck["epoch"]==epoch and ck["spec"]==done["spec"]
             h=hashlib.sha256()
             for k,v in ck["model"].items():h.update(k.encode());h.update(v.detach().cpu().numpy().tobytes())

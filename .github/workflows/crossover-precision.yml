@@ -15,9 +15,22 @@ env:
   WW: a1672e7d831eb473f03b016faa554cee8cbd3a55
 jobs:
   recover:
+    permissions:
+      contents: read
+      actions: write
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      - name: Cancel only the superseded queued precision run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          status=$(gh api repos/CalculatedContent/rg_optimizers/actions/runs/50200236996 --jq '.status')
+          branch=$(gh api repos/CalculatedContent/rg_optimizers/actions/runs/50200236996 --jq '.head_branch')
+          test "$branch" = "experiment/spectral-crossover-093"
+          if [ "$status" != completed ]; then
+            gh api -X POST repos/CalculatedContent/rg_optimizers/actions/runs/50200236996/cancel || echo 'Check superseded run status'
+          fi
       - uses: actions/checkout@v4
         with:
           sparse-checkout: |
@@ -111,7 +124,7 @@ jobs:
       - run: |
           pip install numpy==2.3.5 scipy==1.17.0 pandas==2.2.3 powerlaw==2.0.0 matplotlib==3.10.8 safetensors
           pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
-          pip install --no-deps ./ww
+          pip install ./ww
           mkdir -p output
           test "$(git -C ww rev-parse HEAD)" = "$WW"
           git -C ww rev-parse HEAD > output/ww_sha.txt
