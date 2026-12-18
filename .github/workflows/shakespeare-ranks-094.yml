@@ -1,0 +1,172 @@
+name: Shakespeare | Recompute registered rank sweeps
+'on':
+  push:
+    branches:
+    - experiment/paper-094-shakespeare-grids
+    paths:
+    - .github/workflows/shakespeare-ranks-094.yml
+    - experiments/estimator_paper_094/shake/**
+  workflow_dispatch: {}
+permissions:
+  actions: read
+  contents: read
+env:
+  R: experiments/estimator_paper_094/shake
+  WW: 8a82ea0e8c9e46c3f347499b74e16080ef19e474
+  MPLBACKEND: Agg
+  SHORT_GPT_DEVICE: cpu
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        include:
+        - arm: sgdm-1340
+          artifact: sgdm-five
+          kind: shakespeare
+          optimizer: sgdm
+          run: 48641625757
+          seed: 1340
+          source: c98a8d5b6d5828da2b6c2fd2d98291dcc2997eb8
+        - arm: sgdm-1341
+          artifact: sgdm-five
+          kind: shakespeare
+          optimizer: sgdm
+          run: 48641625757
+          seed: 1341
+          source: c98a8d5b6d5828da2b6c2fd2d98291dcc2997eb8
+        - arm: sgdm-1342
+          artifact: sgdm-five
+          kind: shakespeare
+          optimizer: sgdm
+          run: 48641625757
+          seed: 1342
+          source: c98a8d5b6d5828da2b6c2fd2d98291dcc2997eb8
+        - arm: sgdm-1343
+          artifact: sgdm-five
+          kind: shakespeare
+          optimizer: sgdm
+          run: 48641625757
+          seed: 1343
+          source: c98a8d5b6d5828da2b6c2fd2d98291dcc2997eb8
+        - arm: sgdm-1344
+          artifact: sgdm-five
+          kind: shakespeare
+          optimizer: sgdm
+          run: 48641625757
+          seed: 1344
+          source: c98a8d5b6d5828da2b6c2fd2d98291dcc2997eb8
+        - arm: adamw-1340
+          artifact: adamw-seed-1340
+          kind: shakespeare
+          optimizer: adamw
+          run: 45393623223
+          seed: 1340
+          source: 4b36ca8ec66db48f165a0060090e2cd70265cb4e
+        - arm: adamw-1341
+          artifact: adamw-seed-1341
+          kind: shakespeare
+          optimizer: adamw
+          run: 45393623223
+          seed: 1341
+          source: 4b36ca8ec66db48f165a0060090e2cd70265cb4e
+        - arm: adamw-1342
+          artifact: adamw-seed-1342
+          kind: shakespeare
+          optimizer: adamw
+          run: 45393623223
+          seed: 1342
+          source: 4b36ca8ec66db48f165a0060090e2cd70265cb4e
+        - arm: adamw-1343
+          artifact: adamw-seed-1343
+          kind: shakespeare
+          optimizer: adamw
+          run: 45393623223
+          seed: 1343
+          source: 4b36ca8ec66db48f165a0060090e2cd70265cb4e
+        - arm: adamw-1344
+          artifact: adamw-seed-1344
+          kind: shakespeare
+          optimizer: adamw
+          run: 45393623223
+          seed: 1344
+          source: 4b36ca8ec66db48f165a0060090e2cd70265cb4e
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        sparse-checkout: |
+          experiments/estimator_paper_094/shake
+          experiments/estimator_paper_cpu
+          experiments/estimator_paper_silverstein
+          experiments/estimator_paper_localization
+          experiments/estimator_paper_followup/muon
+          experiments/power_law_fit
+    - uses: actions/checkout@v4
+      with:
+        repository: CalculatedContent/WeightWatcher
+        ref: 8a82ea0e8c9e46c3f347499b74e16080ef19e474
+        persist-credentials: false
+        path: ww
+        sparse-checkout: weightwatcher
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Verify the solver and record provenance
+      run: |
+        set -euo pipefail
+        test "$(git -C ww rev-parse HEAD)" = "$WW"
+        python -m pip install -q numpy==2.3.5 scipy==1.17.0 pandas==2.2.3 matplotlib==3.10.8 powerlaw==1.5 scikit-learn==1.8.0 matplotlib-inline safetensors tqdm joblib
+        python -m pip install -q --no-deps ./ww
+        mkdir -p results
+        git rev-parse HEAD > results/repo_sha.txt
+        git -C ww rev-parse HEAD > results/ww_sha.txt
+        python - <<'PY' | tee results/hashes.txt
+        import weightwatcher as ww, pathlib, hashlib
+        assert ww.__version__ == '0.9.3'
+        for name in ('WW_silverstein.py','WW_sharp_mp.py','WW_fit_backends.py','WW_powerlaw.py'):
+            actual=pathlib.Path(ww.__file__).with_name(name).read_bytes()
+            assert actual==(pathlib.Path('ww/weightwatcher')/name).read_bytes()
+            print(name,hashlib.sha256(actual).hexdigest())
+        PY
+    - uses: actions/checkout@v4
+      if: matrix.kind == 'shakespeare' || matrix.kind == 'muon'
+      with:
+        ref: ${{ matrix.source }}
+        path: frozen
+        persist-credentials: false
+        sparse-checkout-cone-mode: false
+        sparse-checkout: |
+          /short_test_adamw_graft/experiments/2026-11-24_five_seeds/frozen_source/
+          /short_test_adamw_graft/experiments/2026-11-24_five_seeds/data/input.txt
+    - uses: actions/download-artifact@v4
+      with:
+        name: ${{ matrix.artifact }}
+        run-id: ${{ matrix.run }}
+        github-token: ${{ github.token }}
+        path: inputs
+    - name: Install CPU model loaders
+      if: matrix.kind != 'setol'
+      run: python -m pip install -q --index-url https://download.pytorch.org/whl/cpu torch==2.7.1 torchvision==0.22.1
+    - name: Refit and run validation at all registered ranks
+      env:
+        SEED: ${{ matrix.seed }}
+        OPTIMIZER: ${{ matrix.optimizer }}
+      run: |
+        set -euo pipefail
+        python -m pip freeze > results/requirements-frozen.txt
+        python -u "$R/sweep094.py" --optimizer "$OPTIMIZER" --seed "$SEED"
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        overwrite: true
+        name: rank094-${{ matrix.arm }}
+        path: results/
+        retention-days: 30
+        if-no-files-found: error
