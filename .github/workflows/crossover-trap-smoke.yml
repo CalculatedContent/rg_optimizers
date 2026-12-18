@@ -1,0 +1,57 @@
+name: Spectral crossover trap-only smoke gate
+on:
+  push:
+    branches: [experiment/spectral-crossover-093]
+    paths: ['.github/workflows/crossover-trap-smoke.yml','experiments/spectral_crossover/trap_replay.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  MPLBACKEND: Agg
+  WW: a1672e7d831eb473f03b016faa554cee8cbd3a55
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/spectral_crossover
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: a1672e7d831eb473f03b016faa554cee8cbd3a55
+          path: ww
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          pip install numpy==2.3.5 scipy==1.17.0 pandas==2.2.3 powerlaw==2.0.0 matplotlib==3.10.8 safetensors
+          pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install ./ww
+          mkdir -p output
+          test "$(git -C ww rev-parse HEAD)" = "$WW"
+          git -C ww rev-parse HEAD > output/ww_sha.txt
+          git rev-parse HEAD > output/experiment_sha.txt
+          pip freeze > output/dependencies.txt
+          python -c "import weightwatcher as w; assert w.__version__=='0.9.3'"
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-weights
+          run-id: 50200473872
+          github-token: ${{ github.token }}
+          path: inputs
+      - run: python -u experiments/spectral_crossover/trap_replay.py smoke
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trap-smoke-093
+          path: output
+          if-no-files-found: error
+          retention-days: 90
