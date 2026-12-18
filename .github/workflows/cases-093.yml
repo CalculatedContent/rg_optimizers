@@ -1,0 +1,63 @@
+name: WeightWatcher 0.9.3 two-stage case studies
+on:
+  workflow_dispatch:
+  push:
+    branches: [experiment/cutoff-paper-093]
+    paths:
+      - '.github/workflows/cases-093.yml'
+      - 'experiments/estimator_paper_093/cases/**'
+permissions:
+  contents: read
+env:
+  R: experiments/estimator_paper_093/cases
+  INPUTS: raw/experiments/wiki103_29m_sharp_mp/ww091/adamw_full_seed42/results/step-00043452
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+jobs:
+  cases:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/estimator_paper_093/cases
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: 828c3bb5c0c876b88aced93019ec807213276300
+          path: raw
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /experiments/wiki103_29m_sharp_mp/ww091/adamw_full_seed42/results/step-00043452/spectra.npz
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: 13301de90abbefe97aafc47989fe060d699aea3b
+          path: ww
+          sparse-checkout: weightwatcher
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify 0.9.3 and stage the exact CPU modules
+        run: |
+          python -m pip install -q numpy==2.3.5 scipy==1.17.0 pandas==2.2.3 matplotlib==3.10.8 powerlaw==1.5
+          grep -F '__version__ = "0.9.3"' ww/weightwatcher/__init__.py
+          mkdir -p cpu/weightwatcher
+          cp ww/weightwatcher/{WW_powerlaw,constants,WW_sharp_mp,WW_silverstein,WW_fit_backends}.py cpu/weightwatcher/
+          echo "PYTHONPATH=$PWD/cpu" >> "$GITHUB_ENV"
+      - name: Fit observed spectra and verify fixed-exponent profiles
+        run: |
+          python -u "$R/replay.py" "$INPUTS"
+          python "$R/grid_check.py"
+          python "$R/plots.py" figures
+          cat "$R"/{results,counts,profile,starting_points,rmse_sensitivity,grid_check}.csv
+          python -m pip freeze > "$R/versions.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cases-093
+          if-no-files-found: error
+          path: |
+            experiments/estimator_paper_093/cases/
+            figures/
