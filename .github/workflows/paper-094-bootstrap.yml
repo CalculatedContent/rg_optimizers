@@ -1,0 +1,76 @@
+name: Paper 094 paired sample-tail bootstrap
+on:
+  push:
+    branches: [experiment/paper-094-sample-bootstrap]
+    paths:
+      - .github/workflows/paper-094-bootstrap.yml
+      - experiments/estimator_paper_093/boot/replay094.py
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  R: experiments/estimator_paper_093/boot
+  OPENBLAS_NUM_THREADS: 1
+  OMP_NUM_THREADS: 1
+  MKL_NUM_THREADS: 1
+  MPLBACKEND: Agg
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        index: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/estimator_paper_093/boot
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify pinned inputs and replay sample-level methods
+        run: |
+          cd "$R"
+          python -m pip install -q numpy==2.3.5 scipy==1.17.0 pandas==2.2.3 matplotlib==3.10.8 powerlaw==1.5
+          python prepare.py
+          python -u replay094.py ${{ matrix.index }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sample-094-${{ matrix.index }}
+          path: ${{ env.R }}/fresh/
+          if-no-files-found: error
+          retention-days: 14
+          overwrite: true
+  summary:
+    needs: replay
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/estimator_paper_093/boot
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sample-094-*
+          path: inputs
+      - name: Check coverage and report decisions
+        run: |
+          cd "$R"
+          python -m pip install -q numpy==2.3.5 scipy==1.17.0 pandas==2.2.3 matplotlib==3.10.8 powerlaw==1.5
+          python prepare.py
+          python -u replay094.py combine "$GITHUB_WORKSPACE/inputs"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: summary-094
+          path: ${{ env.R }}/summaries/
+          if-no-files-found: error
+          retention-days: 35
+          overwrite: true
