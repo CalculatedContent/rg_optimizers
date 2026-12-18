@@ -2,7 +2,7 @@
 
 This folder asks one primary question: **where does the correlated power-law tail begin?** The fitted exponent follows from the cutoff. Every analysis therefore preserves the population onset, observed test threshold, tested count, retained reconstruction rank and exponent as distinct outputs.
 
-The study covers 2,302 trained matrix observations. The 1,768-matrix core joins the K/Q atlas, Shakespeare, Modern-29M, JEPA, Fashion-MNIST, SETOL and VGG panels. The [extension](extended/README.md) adds 534 Fashion-MNIST and SETOL classifier spectra. A common comparison requiring at least 20 resolved modes contains 1,973 matrices. The [K/Q atlas](review/WeightWatcher-KQ-Atlas.pdf) gives one page to each of 524 key or query matrices. The [synthesis report](review/WeightWatcher-Cutoff-Review.pdf) explains the protocol, controls, numerical failures and current conclusions.
+The study covers 2,302 trained matrix observations. The 1,768-matrix core joins the K/Q atlas, Shakespeare, Modern-29M, JEPA, Fashion-MNIST, SETOL and VGG panels. The [extension](extended/README.md) adds 534 Fashion-MNIST and SETOL classifier spectra. A common comparison requiring at least 20 resolved modes contains 1,973 matrices. The [K/Q atlas](review/README.md) gives one page to each of 524 key or query matrices. The [synthesis report](review/README.md) explains the protocol, controls, numerical failures and current conclusions.
 
 ## Main result
 
