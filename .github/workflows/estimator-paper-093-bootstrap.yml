@@ -1,0 +1,284 @@
+name: WW 093 bootstrap with fresh cutoffs
+on:
+  push:
+    branches: [experiment/cutoff-paper-093]
+    paths:
+      - '.github/workflows/estimator-paper-093-bootstrap.yml'
+      - 'experiments/estimator_paper_093/boot/runner.py'
+      - 'experiments/estimator_paper_093/boot/prepare.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  R: experiments/estimator_paper_093/boot
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  MPLBACKEND: Agg
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/estimator_paper_093/boot
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned packages and verify module hashes
+        run: |
+          cd "$R"
+          python -m pip install -q numpy==2.3.5 scipy==1.17.0 pandas==2.2.3 matplotlib==3.10.8 powerlaw==1.5
+          python prepare.py
+      - name: Verify 884 null fits and replay four test spectra
+        run: |
+          cd "$R"
+          python -u runner.py smoke
+      - uses: actions/upload-artifact@v4
+        with:
+          name: boot093-tests
+          path: ${{ env.R }}/results
+          if-no-files-found: error
+          retention-days: 35
+          overwrite: true
+          compression-level: 1
+  observed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    needs: smoke
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        index: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/estimator_paper_093/boot
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned packages and verify module hashes
+        run: |
+          cd "$R"
+          python -m pip install -q numpy==2.3.5 scipy==1.17.0 pandas==2.2.3 matplotlib==3.10.8 powerlaw==1.5
+          python prepare.py
+      - name: observe --index ${{ matrix.index }}
+        run: |
+          cd "$R"
+          python -u runner.py observe --index ${{ matrix.index }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: boot093-observed-${{ matrix.index }}
+          path: ${{ env.R }}/results
+          if-no-files-found: error
+          retention-days: 35
+          overwrite: true
+          compression-level: 1
+  pool:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: observed
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/estimator_paper_093/boot
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned packages and verify module hashes
+        run: |
+          cd "$R"
+          python -m pip install -q numpy==2.3.5 scipy==1.17.0 pandas==2.2.3 matplotlib==3.10.8 powerlaw==1.5
+          python prepare.py
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: boot093-observed-*
+          path: ${{ env.R }}/inputs
+          merge-multiple: true
+      - name: Audit the 884 input spectra before resampling
+        run: |
+          cd "$R"
+          python -u runner.py pool
+      - uses: actions/upload-artifact@v4
+        with:
+          name: boot093-primary
+          path: ${{ env.R }}/results
+          if-no-files-found: error
+          retention-days: 90
+          overwrite: true
+          compression-level: 1
+  sensitivity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    needs: smoke
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        index: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/estimator_paper_093/boot
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned packages and verify module hashes
+        run: |
+          cd "$R"
+          python -m pip install -q numpy==2.3.5 scipy==1.17.0 pandas==2.2.3 matplotlib==3.10.8 powerlaw==1.5
+          python prepare.py
+      - name: Historical VGG sensitivity with seven 360-draw batches
+        run: |
+          cd "$R"
+          python -u runner.py sensitivity --index ${{ matrix.index }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: boot093-historical-${{ matrix.index }}
+          path: ${{ env.R }}/results
+          if-no-files-found: error
+          retention-days: 35
+          overwrite: true
+          compression-level: 1
+  sensitivity_summary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: sensitivity
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/estimator_paper_093/boot
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned packages and verify module hashes
+        run: |
+          cd "$R"
+          python -m pip install -q numpy==2.3.5 scipy==1.17.0 pandas==2.2.3 matplotlib==3.10.8 powerlaw==1.5
+          python prepare.py
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: boot093-historical-*
+          path: ${{ env.R }}/inputs
+          merge-multiple: true
+      - name: sensitivity-pool
+        run: |
+          cd "$R"
+          python -u runner.py sensitivity-pool
+      - uses: actions/upload-artifact@v4
+        with:
+          name: boot093-sensitivity-summary
+          path: ${{ env.R }}/results
+          if-no-files-found: error
+          retention-days: 90
+          overwrite: true
+          compression-level: 1
+  refits:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    needs: pool
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        index: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/estimator_paper_093/boot
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned packages and verify module hashes
+        run: |
+          cd "$R"
+          python -m pip install -q numpy==2.3.5 scipy==1.17.0 pandas==2.2.3 matplotlib==3.10.8 powerlaw==1.5
+          python prepare.py
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: boot093-primary
+          path: ${{ env.R }}/inputs
+          merge-multiple: true
+      - name: Full paired refits 1–120
+        run: |
+          cd "$R"
+          python -u runner.py draw --index ${{ matrix.index }} --wave 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: boot093-checkpoint-${{ matrix.index }}-0
+          path: ${{ env.R }}/results/draws-*-0.csv.gz
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+          compression-level: 1
+      - name: Full paired refits 121–240
+        run: |
+          cd "$R"
+          python -u runner.py draw --index ${{ matrix.index }} --wave 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: boot093-checkpoint-${{ matrix.index }}-1
+          path: ${{ env.R }}/results/draws-*-1.csv.gz
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+          compression-level: 1
+      - name: Full paired refits 241–360
+        run: |
+          cd "$R"
+          python -u runner.py draw --index ${{ matrix.index }} --wave 2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: boot093-refits-${{ matrix.index }}
+          path: ${{ env.R }}/results
+          if-no-files-found: error
+          retention-days: 60
+          overwrite: true
+          compression-level: 1
+  summary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    needs: refits
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/estimator_paper_093/boot
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned packages and verify module hashes
+        run: |
+          cd "$R"
+          python -m pip install -q numpy==2.3.5 scipy==1.17.0 pandas==2.2.3 matplotlib==3.10.8 powerlaw==1.5
+          python prepare.py
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: boot093-primary
+          path: ${{ env.R }}/inputs
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: boot093-refits-*
+          path: ${{ env.R }}/inputs
+          merge-multiple: true
+      - name: Verify all 318,240 draw IDs, all active methods and matched results
+        run: |
+          cd "$R"
+          python -u runner.py collect
+      - uses: actions/upload-artifact@v4
+        with:
+          name: boot093-final
+          path: ${{ env.R }}/results
+          if-no-files-found: error
+          retention-days: 90
+          overwrite: true
+          compression-level: 1
