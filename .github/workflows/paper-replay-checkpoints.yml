@@ -1,0 +1,93 @@
+name: Paper replay / validation and test checkpoints
+'on':
+  push:
+    branches: [experiment/muon-tail-informed-silverstein]
+    paths: [.github/workflows/paper-replay-checkpoints.yml]
+  workflow_dispatch:
+    inputs:
+      observed_run:
+        description: Run containing the completed boot093-primary artifact
+        required: true
+        type: string
+        default: '50198813034'
+permissions:
+  actions: read
+  contents: read
+env:
+  A: experiments/shakespeare_muon_silverstein_profile/grid/dyadic/paper_audit
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+jobs:
+  matched:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        sparse-checkout: experiments/shakespeare_muon_silverstein_profile/grid/dyadic/paper_audit
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - uses: actions/download-artifact@v4
+      with:
+        run-id: ${{ inputs.observed_run || '50198813034' }}
+        github-token: ${{ github.token }}
+        name: boot093-primary
+        path: observations
+    - name: Recover the paired estimates, validation choices and test matches
+      run: |
+        set -euo pipefail
+        python -m pip install -q numpy==2.3.5 scipy==1.17.0 pandas==2.2.3 matplotlib==3.10.8
+        python "$A/summarize_shakespeare.py" observations/observed.csv results
+        python "$A/agreement.py" results
+        echo "${{ inputs.observed_run || '50198813034' }}" > results/observed_run.txt
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: shakespeare-checkpoints
+        path: results/
+        if-no-files-found: error
+        retention-days: 75
+        overwrite: true
+  illustrations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        sparse-checkout: experiments/shakespeare_muon_silverstein_profile/grid/dyadic/paper_audit
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        ref: f8de7065693e1555d09daa45341dd3b29bdf6e87
+        path: frozen
+        sparse-checkout: experiments/estimator_paper_093/sim
+    - uses: actions/checkout@v4
+      with:
+        repository: CalculatedContent/WeightWatcher
+        ref: a1672e7d831eb473f03b016faa554cee8cbd3a55
+        persist-credentials: false
+        path: ww
+        sparse-checkout: weightwatcher
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Refit empirical illustrations with pinned WW modules
+      run: |
+        set -euo pipefail
+        python -m pip install -q numpy==2.3.5 scipy==1.17.0 pandas==2.2.3 matplotlib==3.10.8 powerlaw==1.5
+        grep -F '__version__ = "0.9.3"' ww/weightwatcher/__init__.py
+        mkdir -p cpu/weightwatcher
+        cp ww/weightwatcher/{WW_powerlaw,constants,WW_sharp_mp,WW_silverstein,WW_fit_backends}.py cpu/weightwatcher/
+        export PYTHONPATH="$PWD/cpu:$PWD/frozen/experiments/estimator_paper_093/sim"
+        python "$A/illustrations.py" results
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: paper-illustrations
+        path: results/
+        if-no-files-found: error
+        retention-days: 75
+        overwrite: true

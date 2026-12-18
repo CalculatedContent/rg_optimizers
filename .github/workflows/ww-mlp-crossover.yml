@@ -1,0 +1,55 @@
+name: Native WW 093 crossover MLP replay
+on:
+  push:
+    branches: [experiment/muon-tail-informed-silverstein]
+    paths: ['.github/workflows/ww-mlp-crossover.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  EXP: experiments/shakespeare_muon_silverstein_profile/grid/dyadic
+  OPENBLAS_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  MPLBACKEND: Agg
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9,10]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/shakespeare_muon_silverstein_profile/grid/dyadic
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: a1672e7d831eb473f03b016faa554cee8cbd3a55
+          path: ww
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned CPU tools
+        run: |
+          test "$(git -C ww rev-parse HEAD)" = a1672e7d831eb473f03b016faa554cee8cbd3a55
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.8.0
+          python -m pip install numpy==2.3.5 scipy==1.17.0 scikit-learn==1.8.0 safetensors==0.6.2 powerlaw==2.0.0 pandas==2.2.3 matplotlib==3.10.8 tqdm
+      - name: Replay the archived original-weight detector and both random distances
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$EXP"
+          PYTHONPATH="$GITHUB_WORKSPACE/ww" python -B -u crossover/additional/native.py \
+            --archives "$RUNNER_TEMP/inputs" --download --part ${{ matrix.shard }} --out "$RUNNER_TEMP/results"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-mlp-${{ matrix.shard }}
+          path: ${{ runner.temp }}/results
+          if-no-files-found: error
