@@ -1,0 +1,114 @@
+name: Muon final-checkpoint tail-informed Silverstein profile
+on:
+  push:
+    branches: [experiment/muon-tail-informed-silverstein]
+    paths:
+      - '.github/workflows/shakespeare-muon-tail-profile.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  profile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        projection: [K0, Q0, K1, Q1, K2, Q2, K3, Q3]
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      EXP: experiments/shakespeare_muon_silverstein_profile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: a1672e7d831eb473f03b016faa554cee8cbd3a55
+          path: ww
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48003391297
+          name: muon-long-control-segment2
+          github-token: ${{ github.token }}
+          path: archive
+      - name: Extract the frozen final checkpoint
+        run: |
+          set -euo pipefail
+          python -m pip install numpy==2.3.5 scipy==1.17.0 pytest
+          (cd archive && zip -q control.zip design.json status.json muon/seed_1340/last.pt)
+          mkdir -p result minimal/weightwatcher
+          cp ww/weightwatcher/WW_{silverstein,sharp_mp,fit_backends}.py minimal/weightwatcher/
+          touch minimal/weightwatcher/__init__.py
+          python "$EXP/extract.py" --archive archive/control.zip --output result/kq_weights.npz
+          python "$EXP/cutoffs.py" result/kq_weights.npz result/cutoffs.json
+          git rev-parse HEAD > result/rg_sha.txt
+          git -C ww rev-parse HEAD > result/ww_sha.txt
+          python -m pip freeze > result/requirements.txt
+      - name: Profile alpha on common reference cutoff windows
+        env:
+          MATRIX: ${{ matrix.projection }}
+        run: |
+          set -euo pipefail
+          export PYTHONPATH="$PWD/minimal"
+          windows=$(python - "$MATRIX" <<'PY'
+          import json,sys
+          r=json.load(open('result/cutoffs.json'))[sys.argv[1]]
+          k=r['k_localized']
+          if sys.argv[1]=='K1': print('19 27 28')
+          elif k<10: print('13 26 38')
+          else: print(max(10,round(.8*k)), k, min(127,round(1.2*k)))
+          PY
+          )
+          python -u "$EXP/silverstein_profile.py" --input result/kq_weights.npz --matrix "$MATRIX" --windows $windows --maxfev 600 --workers 2 --output result/profile.jsonl
+          OPENBLAS_NUM_THREADS=1 python -m pytest -q "$EXP/test_profile.py"
+          if [ "$MATRIX" = K1 ]; then
+            python -u "$EXP/profile_refine.py" --input result/kq_weights.npz --profile result/profile.jsonl --output result/refined.jsonl --workers 2 --maxfev 300
+            python -u "$EXP/finite_matrix_score.py" --input result/kq_weights.npz --refined result/refined.jsonl --output result/finite_score.jsonl --workers 2 --draws 512
+          fi
+          # Keep weights out of the output; the source artifact is immutable.
+          rm result/kq_weights.npz
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: muon-tail-profile-${{ matrix.projection }}
+          path: |
+            result/cutoffs.json
+            result/profile.jsonl
+            result/refined.jsonl
+            result/finite_score.jsonl
+            result/*sha.txt
+            result/requirements.txt
+          if-no-files-found: error
+          retention-days: 90
+  positive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: a1672e7d831eb473f03b016faa554cee8cbd3a55
+          path: ww
+      - run: |
+          python -m pip install numpy==2.3.5 scipy==1.17.0 pytest
+          mkdir -p minimal/weightwatcher
+          cp ww/weightwatcher/WW_{silverstein,sharp_mp,fit_backends}.py minimal/weightwatcher/
+          touch minimal/weightwatcher/__init__.py
+          OPENBLAS_NUM_THREADS=1 PYTHONPATH="$PWD/minimal" python -u experiments/shakespeare_muon_silverstein_profile/positive_control.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: silverstein-positive-control
+          path: positive_control.jsonl
+          if-no-files-found: error
