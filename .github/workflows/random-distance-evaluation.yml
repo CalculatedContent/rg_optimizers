@@ -1,0 +1,201 @@
+name: Randomization distance vs alpha
+'on':
+  push:
+    branches: ['experiment/random-distance-evaluation']
+    paths:
+      - .github/workflows/random-distance-evaluation.yml
+      - experiments/random_distance_evaluation/**
+  workflow_dispatch: {}
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: random-distance-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  R: experiments/random_distance_evaluation
+  WW: 8a82ea0e8c9e46c3f347499b74e16080ef19e474
+  MPLBACKEND: Agg
+  OMP_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/random_distance_evaluation
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: 8a82ea0e8c9e46c3f347499b74e16080ef19e474
+          persist-credentials: false
+          sparse-checkout: weightwatcher
+          path: ww
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: experiments/random_distance_evaluation/requirements.txt
+      - name: Verify and install WeightWatcher 0.9.3
+        run: |
+          set -euo pipefail
+          test "$(git -C ww rev-parse HEAD)" = "$WW"
+          python -m pip install -q -r "$R/requirements.txt"
+          python -m pip install -q --no-deps ./ww
+          mkdir -p results
+      - name: Verify small and rectangular cases and partition counts
+        run: python "$R/check.py" smoke
+  random:
+    needs: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9,10,11]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/random_distance_evaluation
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: 8a82ea0e8c9e46c3f347499b74e16080ef19e474
+          persist-credentials: false
+          sparse-checkout: weightwatcher
+          path: ww
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: experiments/random_distance_evaluation/requirements.txt
+      - name: Verify and install WeightWatcher 0.9.3
+        run: |
+          set -euo pipefail
+          test "$(git -C ww rev-parse HEAD)" = "$WW"
+          python -m pip install -q -r "$R/requirements.txt"
+          python -m pip install -q --no-deps ./ww
+          mkdir -p results
+      - name: Random frames, matched localized spectra, partial tails and two nulls
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          python -u "$R/bench.py" --shards 12 --index "$SHARD" --workers 2 --out "results/synthetic-$SHARD.csv"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rd-synthetic-${{ matrix.shard }}
+          path: results/*.csv
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
+  trained:
+    needs: random
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/random_distance_evaluation
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: 8a82ea0e8c9e46c3f347499b74e16080ef19e474
+          persist-credentials: false
+          sparse-checkout: weightwatcher
+          path: ww
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: experiments/random_distance_evaluation/requirements.txt
+      - name: Verify and install WeightWatcher 0.9.3
+        run: |
+          set -euo pipefail
+          test "$(git -C ww rev-parse HEAD)" = "$WW"
+          python -m pip install -q -r "$R/requirements.txt"
+          python -m pip install -q --no-deps ./ww
+          mkdir -p results
+      - name: Install CPU torch for weights-only loading
+        run: python -m pip install -q torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+      - name: Verify and extract 68 trained checkpoints
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python "$R/prepare_real.py" --out results/real.npz
+      - name: Run native weights and separate Q, K and V sensitivity
+        run: |
+          set -euo pipefail
+          python -u "$R/bench.py" --real results/real.npz --out results/trained.csv
+          python "$R/check.py" qkv --input results/real.npz --out projections.npz
+          python -u "$R/bench.py" --real projections.npz --out results/qkv.csv
+          python -m pip freeze > results/trained-environment.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rd-trained
+          path: |
+            results/*.csv
+            results/*.json
+            results/*.txt
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 60
+  report:
+    needs: trained
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/random_distance_evaluation
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: 8a82ea0e8c9e46c3f347499b74e16080ef19e474
+          persist-credentials: false
+          sparse-checkout: weightwatcher
+          path: ww
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: experiments/random_distance_evaluation/requirements.txt
+      - name: Verify and install WeightWatcher 0.9.3
+        run: |
+          set -euo pipefail
+          test "$(git -C ww rev-parse HEAD)" = "$WW"
+          python -m pip install -q -r "$R/requirements.txt"
+          python -m pip install -q --no-deps ./ww
+          mkdir -p results
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: rd-*
+          path: inputs
+          merge-multiple: true
+      - name: Check every row, test transfer and build figures
+        run: |
+          set -euo pipefail
+          test "$(find inputs -name 'synthetic-*.csv' | wc -l)" = 12
+          python "$R/check.py" combine --input inputs --out results
+          python "$R/predict.py" --input results/combined.csv --out results/validation
+          python "$R/plot.py" --input results/combined.csv --qkv results/qkv.csv --out results/figures
+          test -s results/figures/atlas.pdf
+          git rev-parse HEAD > results/rg_optimizers_sha.txt
+          git -C ww rev-parse HEAD > results/weightwatcher_sha.txt
+          cp inputs/trained-environment.txt results/
+          python -m pip freeze > results/report-environment.txt
+          cp "$R/README.md" results/
+          cat results/validation/findings.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: random-distance-report
+          path: results/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 90
