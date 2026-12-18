@@ -1,0 +1,165 @@
+name: Spectral crossover 093 precision and vector stability
+on:
+  push:
+    branches: [experiment/spectral-crossover-093]
+    paths: ['.github/workflows/crossover-precision.yml','experiments/spectral_crossover/precision.py','experiments/spectral_crossover/recover_weights.py']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+env:
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  MPLBACKEND: Agg
+  WW: a1672e7d831eb473f03b016faa554cee8cbd3a55
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            experiments/kq_atlas/results
+            experiments/spectral_crossover
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 214f973dbe8a2e0b9d0c2cd7512dfccce3ef3d67
+          path: archive
+          sparse-checkout: experiments/power_law_fit/shakespeare_checkpoints
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          pip install numpy==2.3.5
+          export PYTHONPATH="$PWD/archive/experiments/power_law_fit/shakespeare_checkpoints"
+          cd experiments/kq_atlas
+          python -u ../spectral_crossover/recover_weights.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-weights
+          path: experiments/kq_atlas/results/verified_weights.npz
+          if-no-files-found: error
+          retention-days: 90
+  replay:
+    needs: recover
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        include:
+          - {"kind":"modern","tag":"modern","shard":0,"shards":1}
+          - {"kind":"setol","tag":"setol-1","artifact":"setol-LR-1","run":48641196478,"shard":0,"shards":1}
+          - {"kind":"setol","tag":"setol-2","artifact":"setol-LR-2","run":48641196478,"shard":0,"shards":1}
+          - {"kind":"setol","tag":"setol-4","artifact":"setol-LR-4","run":48641196478,"shard":0,"shards":1}
+          - {"kind":"setol","tag":"setol-8","artifact":"setol-LR-8","run":48641196478,"shard":0,"shards":1}
+          - {"kind":"setol","tag":"setol-16","artifact":"setol-LR-16","run":48641196478,"shard":0,"shards":1}
+          - {"kind":"setol","tag":"setol-32","artifact":"setol-LR-32","run":48641196478,"shard":0,"shards":1}
+          - {"kind":"fashion","tag":"20-31001","artifact":"Fashion-Clean-Seed31001","run":43711325491,"shard":0,"shards":1}
+          - {"kind":"fashion","tag":"20-31002","artifact":"Fashion-Clean-Seed31002","run":43711325491,"shard":0,"shards":1}
+          - {"kind":"fashion","tag":"20-31003","artifact":"Fashion-Clean-Seed31003","run":43711325491,"shard":0,"shards":1}
+          - {"kind":"fashion","tag":"20-31004","artifact":"Fashion-Clean-Seed31004","run":43711325491,"shard":0,"shards":1}
+          - {"kind":"fashion","tag":"20-31005","artifact":"Fashion-Clean-Seed31005","run":43711325491,"shard":0,"shards":1}
+          - {"kind":"fashion","tag":"60-31001","artifact":"Fashion-Retry01-Seed31001","run":43793781330,"shard":0,"shards":1}
+          - {"kind":"fashion","tag":"60-31002","artifact":"Fashion-Retry01-Seed31002","run":43793781330,"shard":0,"shards":1}
+          - {"kind":"fashion","tag":"60-31003","artifact":"Fashion-Retry01-Seed31003","run":43793781330,"shard":0,"shards":1}
+          - {"kind":"fashion","tag":"60-31004","artifact":"Fashion-Retry01-Seed31004","run":43793781330,"shard":0,"shards":1}
+          - {"kind":"fashion","tag":"60-31005","artifact":"Fashion-Retry01-Seed31005","run":43793781330,"shard":0,"shards":1}
+          - {"kind":"shakespeare","tag":"shake-0","shard":0,"shards":8}
+          - {"kind":"shakespeare","tag":"shake-1","shard":1,"shards":8}
+          - {"kind":"shakespeare","tag":"shake-2","shard":2,"shards":8}
+          - {"kind":"shakespeare","tag":"shake-3","shard":3,"shards":8}
+          - {"kind":"shakespeare","tag":"shake-4","shard":4,"shards":8}
+          - {"kind":"shakespeare","tag":"shake-5","shard":5,"shards":8}
+          - {"kind":"shakespeare","tag":"shake-6","shard":6,"shards":8}
+          - {"kind":"shakespeare","tag":"shake-7","shard":7,"shards":8}
+          - {"kind":"jepa","tag":"1k","shard":0,"shards":4}
+          - {"kind":"jepa","tag":"1k","shard":1,"shards":4}
+          - {"kind":"jepa","tag":"1k","shard":2,"shards":4}
+          - {"kind":"jepa","tag":"1k","shard":3,"shards":4}
+          - {"kind":"jepa","tag":"22k","shard":0,"shards":4}
+          - {"kind":"jepa","tag":"22k","shard":1,"shards":4}
+          - {"kind":"jepa","tag":"22k","shard":2,"shards":4}
+          - {"kind":"jepa","tag":"22k","shard":3,"shards":4}
+          - {"kind":"null","tag":"null-0","shard":0,"shards":4}
+          - {"kind":"null","tag":"null-1","shard":1,"shards":4}
+          - {"kind":"null","tag":"null-2","shard":2,"shards":4}
+          - {"kind":"null","tag":"null-3","shard":3,"shards":4}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            experiments/kq_atlas/results
+            experiments/spectral_crossover
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: a1672e7d831eb473f03b016faa554cee8cbd3a55
+          path: ww
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          pip install numpy==2.3.5 scipy==1.17.0 pandas==2.2.3 powerlaw==2.0.0 matplotlib==3.10.8 safetensors
+          pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install --no-deps ./ww
+          mkdir -p output
+          test "$(git -C ww rev-parse HEAD)" = "$WW"
+          git -C ww rev-parse HEAD > output/ww_sha.txt
+          git rev-parse HEAD > output/experiment_sha.txt
+          pip freeze > output/dependencies.txt
+          python -c "import weightwatcher as w; assert w.__version__=='0.9.3'"
+      - uses: actions/download-artifact@v4
+        if: matrix.kind == 'setol' || matrix.kind == 'fashion'
+        with:
+          name: ${{ matrix.artifact }}
+          run-id: ${{ matrix.run }}
+          github-token: ${{ github.token }}
+          path: inputs
+      - uses: actions/download-artifact@v4
+        if: matrix.kind == 'shakespeare'
+        with:
+          name: verified-weights
+          path: inputs
+      - run: python -u experiments/spectral_crossover/precision.py "${{ matrix.kind }}" --tag "${{ matrix.tag }}" --shard ${{ matrix.shard }} --shards ${{ matrix.shards }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: precision-${{ matrix.kind }}-${{ matrix.tag }}-${{ matrix.shard }}
+          path: output
+          if-no-files-found: error
+          retention-days: 90
+  aggregate:
+    needs: replay
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/spectral_crossover
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: precision-*
+          path: parts
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          pip install pandas==2.2.3 numpy==2.3.5
+          python experiments/spectral_crossover/precision_summary.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: precision-summary
+          path: report
+          if-no-files-found: error
+          retention-days: 90
