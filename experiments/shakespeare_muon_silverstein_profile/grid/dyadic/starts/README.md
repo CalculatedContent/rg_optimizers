@@ -49,3 +49,32 @@ python dyadic/starts/compare.py dyadic/starts/run-00-of-01.csv --keep all
 ```
 
 For a parallel replay pass `--shard i --shards 10` for i = 0 through 9 and use all ten CSV paths in the comparison command. Each job flushes results after each fit and skips completed label–method pairs on restart. To reproduce only the controls and eight original Muon-control matrices from any complete sweep, use `--keep pilot` in the comparison command. To include the entire 392-matrix K/Q atlas, use `--keep atlas`.
+
+### Single-start and default sensitivity
+
+The complete sweep in `full/` counts 1,768 trained spectra and 128 control pairs. To make the full tables after running the fit jobs, use `python dyadic/starts/compare.py dyadic/starts/run-00-of-01.csv --keep all --folder dyadic/starts/full`, then `python dyadic/starts/designs.py dyadic/starts/full` and `python dyadic/starts/stability_summary.py dyadic/starts/full` from `grid/`. The last script computes the across-start comparison from the compressed fit values saved to twelve significant digits.
+
+- `variation.csv` compares the range over five **single-start** solutions with the CDF objective and the same bounds. The eligible-count columns distinguish at least two successful fits from all five. The exponent and rank ranges can come from different pairs. A span of ten percent means a difference in selected count of at least one tenth of the original matrix dimension.
+- `versus_default.csv` compares each seed or pool against the standard multistart on the same label. Report lost and gained fits alongside paired differences. Each real spectrum can contribute to multiple family or K/Q summaries. Model and checkpoint repetition preclude treating those counts as independent samples.
+- An exponent that remains close across starts can coexist with a moving sample rank. The rank is obtained from the population fraction and the numerical fit dimension. The number of modes in the KS test is a separate quantity.
+
+### Investigation of refused initializers
+
+The unmodified default returned 1,476 fits among 1,617 matrices of dimension at least 20. The 151 smaller output layers in the 1,768-matrix panel remain marked `small`. Among eligible matrices, there were 41 exponent-bound refusals, 74 other invalid-start refusals and 26 Slope MP initialization failures. The four-window start returned 1,512 fits. It gained 56 cases and lost 20 against the default. The coverage improvement of 2.2 percentage points cannot establish the accuracy of the new fits.
+
+All 26 failed initializers exhausted the Slope MP limit of 65 function evaluations on the lower-cost start. Thirteen had a more expensive converged alternative. When the limit rose to 130, each selected solution converged in 66–107 evaluations. A limit of 260 produced the same recorded exponents and counts. In two cases the recovered initializer nevertheless reached the upper bound. Numerical convergence and identification of a tail remain separate questions.
+
+Of those 26 failures, 23 occurred on JEPA, including 11 keys or queries. Only nine of the 23 had any modes below the numerical threshold. These failures therefore need no hypothesis of rank collapse. The follow-up targets only the refused starts. It cannot establish how globally changing this limit would affect the already accepted fits.
+
+From `grid/`, with the same inputs and environment as above, run the following. The first command instruments the two Slope MP starts in the local process. The second repeats the standard multistart Silverstein fit on those same 26 inputs, changing only the Slope MP evaluation limit. For the local accelerated replay, add `--fast` to the second command. The original results are preserved.
+
+```sh
+python dyadic/starts/inspect_seeds.py dyadic/starts/full
+python dyadic/starts/retry_slope.py dyadic/starts/full
+```
+
+Read [slope_budgets.csv](full/slope_budgets.csv) for each start's cost, evaluations, optimality and exit status. The [downstream retries](full/retry_slope.csv) use rank and xmin as defined above. These retries are an experiment on the solver's stopping rule. They do not alter the WeightWatcher source.
+
+With the 130-evaluation retry, Silverstein returned 25 of the 26 previously refused fits. All 23 JEPA cases and the two Modern-29M cases returned an estimate. The Muon hold010 validation-selected block 3 key still hit an exponent bound. A retry restricted to these specific failures would bring JEPA coverage from 362/386 (93.8%) to 385/386 (99.7%) and overall coverage from 1,476/1,617 (91.3%) to 1,501/1,617 (92.8%). The remaining JEPA refusal was an output projection that had already passed initialization before reaching a bound.
+
+**The improved coverage does not establish that these fits describe the extreme tail.** For the 11 recovered JEPA K/Q observations, α ranged from 1.212 to 1.243. The median implied rank was 1,033 of 1,280 and median full-spectrum KS was 0.070. Yet the median conditional upper-tenth KS was 0.524, with a minimum of 0.439. The 117 originally accepted JEPA K/Q fits also had high median upper-tenth KS (0.472). The stopping rule explains why the initializer refused those 11 cases. It leaves the systematic upper-tail misfit unresolved.
