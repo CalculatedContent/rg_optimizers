@@ -39,7 +39,7 @@ Muon-control final block 1 K remains unresolved. Equal-data CDF fits from a comm
 
 Run 50219674382 failed only in its ancillary SGDM 1344 vector job because `vectors/matches.csv` was absent from that job's checkout. The dedicated replacement in run 50220744766 succeeded. It verified 26 spectra, 6,402 vectors and zero maximum relative L2 reconstruction error. GitHub recorded artifact SHA-256 `703ae9c3bc5eab00c0f6f6ec90d103a5c25a5eb4a376bb8752b2fd142d3165e2`.
 
-Paper replay workflows at the time of this snapshot had completed successfully for stages, validation/test checkpoints, cases, Modern-29M, native MLP and VGG. The long simulation, real-matrix replay and bootstrap workflows remain separate running records. Their pending state does not change the completed analyses in these reports.
+All requested paper replays have now concluded successfully: stages, validation/test checkpoints, cases, Modern-29M, native MLP, VGG, the 5,820-spectrum simulation, the 964-spectrum real-matrix replay and the eight-draw bootstrap prefix. The bootstrap prefix validates 7,072 shared draws; it is not the separate 360-draw inferential campaign. The exact final counts and downloaded artifact hashes are in the [final verification](FINAL_STATUS_2026-12-17.md).
 
 ## Integrity and limits
 
