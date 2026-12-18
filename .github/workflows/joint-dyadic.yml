@@ -1,0 +1,71 @@
+name: Silverstein logarithmic Joint AD
+on:
+  push:
+    branches: [experiment/muon-tail-informed-silverstein]
+    paths: ['.github/workflows/joint-dyadic.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    strategy:
+      fail-fast: false
+      matrix:
+        cohort: [both, rect, panel]
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      EXP: experiments/shakespeare_muon_silverstein_profile/grid
+      COHORT: ${{ matrix.cohort }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: a1672e7d831eb473f03b016faa554cee8cbd3a55
+          path: ww
+          sparse-checkout: weightwatcher
+      - uses: actions/checkout@v4
+        if: matrix.cohort != 'panel'
+        with:
+          ref: b3e4647d436833f7d47823ec9a26c8dc4db416d9
+          path: atlas
+          sparse-checkout: |
+            experiments/kq_atlas/results
+      - name: Verify and run the grid
+        run: |
+          set -euo pipefail
+          python -m pip install numpy==2.3.5 scipy==1.17.0 pandas==2.2.3
+          mkdir -p minimal/weightwatcher
+          cp ww/weightwatcher/WW_{silverstein,sharp_mp,fit_backends}.py minimal/weightwatcher/
+          touch minimal/weightwatcher/__init__.py
+          export PYTHONPATH="$PWD/minimal:$PWD/$EXP"
+          cd "$EXP"
+          mkdir -p dyadic/out
+          rm -f dyadic/out/*.csv
+          g++ -std=c++17 -O3 -march=native -ffast-math -ffp-contract=off -fopenmp-simd -fPIC -shared dyadic/kernel.cpp -o dyadic/kernel.so
+          if [ "$COHORT" = panel ]; then
+            python dyadic/restore.py
+          else
+            python dyadic/collect_atlas.py "$GITHUB_WORKSPACE/atlas/experiments/kq_atlas/results"
+          fi
+          python -u dyadic/replay.py "$COHORT" 2
+          if [ "$COHORT" = both ]; then
+            python dyadic/assess.py
+            python dyadic/check.py
+            cp dyadic/check.csv dyadic/out/
+          fi
+          git rev-parse HEAD > dyadic/out/source.txt
+          python -m pip freeze > dyadic/out/environment.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: joint-ad-${{ matrix.cohort }}
+          path: experiments/shakespeare_muon_silverstein_profile/grid/dyadic/out/
+          if-no-files-found: error
