@@ -2,6 +2,8 @@
 
 Does the rank implied by a fitted tail preserve language-model behavior? We replace one matrix by its leading singular components, leave all other parameters fixed, and re-evaluate the same character sequences. A large retained rank makes reconstruction easier. Report the retained fraction alongside perplexity.
 
+The [paired refinement analysis](REFINED.md) covers all 240 Shakespeare K/Q spectra, including 1,025 distinct edits at the proposed ranks and a test of vector localization on held-out seeds.
+
 ## Muon control, step 547,250, block 1 key
 
 ![Measured test perplexity change on the Muon K1 rank sweep](K1.png)
