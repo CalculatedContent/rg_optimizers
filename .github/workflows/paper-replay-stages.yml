@@ -1,0 +1,103 @@
+name: Paper replay / stages
+'on':
+  push:
+    branches:
+    - experiment/muon-tail-informed-silverstein
+    paths:
+    - .github/workflows/paper-replay-stages.yml
+  workflow_dispatch: {}
+permissions:
+  actions: read
+  contents: read
+env:
+  R: experiments/estimator_paper_093
+  WW: a1672e7d831eb473f03b016faa554cee8cbd3a55
+  MPLBACKEND: Agg
+  WORKERS: '3'
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  A: audit-files/experiments/shakespeare_muon_silverstein_profile/grid/dyadic/paper_audit
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        sparse-checkout: experiments/estimator_paper_093/stages
+        ref: f8de7065693e1555d09daa45341dd3b29bdf6e87
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        path: audit-files
+        ref: ${{ github.sha }}
+        sparse-checkout: experiments/shakespeare_muon_silverstein_profile/grid/dyadic/paper_audit
+    - name: Set the WW revision and preserve all five module hash checks
+      run: |
+        set -euo pipefail
+        python3 "$A/pin_replay.py"
+    - uses: actions/checkout@v4
+      with:
+        ref: 828c3bb5c0c876b88aced93019ec807213276300
+        path: previous
+        persist-credentials: false
+        sparse-checkout-cone-mode: false
+        sparse-checkout: /experiments/wiki103_29m_sharp_mp/ww091/adamw_full_seed42/results/step-00043452/spectra.npz
+    - uses: actions/checkout@v4
+      with:
+        repository: CalculatedContent/WeightWatcher
+        ref: a1672e7d831eb473f03b016faa554cee8cbd3a55
+        path: ww
+        persist-credentials: false
+        sparse-checkout: |
+          weightwatcher
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Install and verify the 0.9.3 precision revision
+      run: |
+        test "$(git -C ww rev-parse HEAD)" = "$WW"
+        python -m pip install -q numpy==2.3.5 scipy==1.17.0 pandas==2.2.3 matplotlib==3.10.8 powerlaw==1.5 scikit-learn==1.8.0 matplotlib-inline safetensors tqdm joblib
+        python -m pip install -q --no-deps ./ww
+        python - <<'PY'
+        import weightwatcher as ww, pathlib, hashlib
+        assert ww.__version__ == '0.9.3'
+        for name in ('WW_silverstein.py','WW_sharp_mp.py','WW_fit_backends.py','WW_powerlaw.py'):
+            actual=pathlib.Path(ww.__file__).with_name(name).read_bytes()
+            assert actual==(pathlib.Path('ww/weightwatcher')/name).read_bytes()
+            print(name,hashlib.sha256(actual).hexdigest())
+        PY
+    - name: Refit every K and Q with default and three controls
+      run: |
+        mkdir -p "$R/data"
+        cp previous/experiments/wiki103_29m_sharp_mp/ww091/adamw_full_seed42/results/step-00043452/spectra.npz "$R/data/"
+        echo "ff34bc9175c45af30f4800fcbea819cbcee78646dc56dec4cf42675af72e53c3  $R/data/spectra.npz" | sha256sum -c -
+        python "$R/stages/replay.py"
+        cat "$R/stages/stage_results.csv"
+        python -m pip freeze > "$R/stages/versions.txt"
+        echo "$WW" > "$R/stages/ww-revision.txt"
+    - uses: actions/upload-artifact@v4
+      with:
+        name: stages-093
+        path: experiments/estimator_paper_093/stages
+        if-no-files-found: error
+    - uses: actions/download-artifact@v4
+      with:
+        run-id: 50197687429
+        github-token: ${{ github.token }}
+        name: stages-093
+        path: reference
+    - name: Pair fresh and frozen output, no reuse during fitting
+      run: |
+        set -euo pipefail
+        python "$A/compare_archive.py" stages reference experiments/estimator_paper_093/stages comparison
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: comparison-stages
+        path: comparison
+        if-no-files-found: error
+        retention-days: 45
+        overwrite: true

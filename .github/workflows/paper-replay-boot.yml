@@ -1,0 +1,318 @@
+name: Paper replay / boot
+'on':
+  push:
+    branches:
+    - experiment/muon-tail-informed-silverstein
+    paths:
+    - .github/workflows/paper-replay-boot.yml
+  workflow_dispatch: {}
+permissions:
+  actions: read
+  contents: read
+env:
+  R: experiments/estimator_paper_093/boot
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  MPLBACKEND: Agg
+  A: audit-files/experiments/shakespeare_muon_silverstein_profile/grid/dyadic/paper_audit
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        sparse-checkout: experiments/estimator_paper_093/boot
+        persist-credentials: false
+        ref: f8de7065693e1555d09daa45341dd3b29bdf6e87
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        path: audit-files
+        ref: ${{ github.sha }}
+        sparse-checkout: experiments/shakespeare_muon_silverstein_profile/grid/dyadic/paper_audit
+    - name: Set the WW revision and preserve all five module hash checks
+      run: |
+        set -euo pipefail
+        python3 "$A/pin_replay.py"
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Install pinned packages and verify module hashes
+      run: |
+        cd "$R"
+        python -m pip install -q numpy==2.3.5 scipy==1.17.0 pandas==2.2.3 matplotlib==3.10.8 powerlaw==1.5
+        python prepare.py
+    - name: Verify 884 null fits and replay four test spectra
+      run: |
+        cd "$R"
+        python -u runner.py smoke
+    - uses: actions/upload-artifact@v4
+      with:
+        name: boot093-tests
+        path: ${{ env.R }}/results
+        if-no-files-found: error
+        retention-days: 35
+        overwrite: true
+        compression-level: 1
+  observed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    needs: smoke
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        index:
+        - 0
+        - 1
+        - 2
+        - 3
+        - 4
+        - 5
+        - 6
+        - 7
+        - 8
+        - 9
+        - 10
+        - 11
+        - 12
+        - 13
+        - 14
+        - 15
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        sparse-checkout: experiments/estimator_paper_093/boot
+        persist-credentials: false
+        ref: f8de7065693e1555d09daa45341dd3b29bdf6e87
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        path: audit-files
+        ref: ${{ github.sha }}
+        sparse-checkout: experiments/shakespeare_muon_silverstein_profile/grid/dyadic/paper_audit
+    - name: Set the WW revision and preserve all five module hash checks
+      run: |
+        set -euo pipefail
+        python3 "$A/pin_replay.py"
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Install pinned packages and verify module hashes
+      run: |
+        cd "$R"
+        python -m pip install -q numpy==2.3.5 scipy==1.17.0 pandas==2.2.3 matplotlib==3.10.8 powerlaw==1.5
+        python prepare.py
+    - name: observe --index ${{ matrix.index }}
+      run: |
+        cd "$R"
+        python -u runner.py observe --index ${{ matrix.index }}
+    - uses: actions/upload-artifact@v4
+      with:
+        name: boot093-observed-${{ matrix.index }}
+        path: ${{ env.R }}/results
+        if-no-files-found: error
+        retention-days: 35
+        overwrite: true
+        compression-level: 1
+  pool:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: observed
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        sparse-checkout: experiments/estimator_paper_093/boot
+        persist-credentials: false
+        ref: f8de7065693e1555d09daa45341dd3b29bdf6e87
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        path: audit-files
+        ref: ${{ github.sha }}
+        sparse-checkout: experiments/shakespeare_muon_silverstein_profile/grid/dyadic/paper_audit
+    - name: Set the WW revision and preserve all five module hash checks
+      run: |
+        set -euo pipefail
+        python3 "$A/pin_replay.py"
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Install pinned packages and verify module hashes
+      run: |
+        cd "$R"
+        python -m pip install -q numpy==2.3.5 scipy==1.17.0 pandas==2.2.3 matplotlib==3.10.8 powerlaw==1.5
+        python prepare.py
+    - uses: actions/download-artifact@v4
+      with:
+        pattern: boot093-observed-*
+        path: ${{ env.R }}/inputs
+        merge-multiple: true
+    - name: Audit the 884 input spectra before resampling
+      run: |
+        cd "$R"
+        python -u runner.py pool
+    - uses: actions/upload-artifact@v4
+      with:
+        name: boot093-primary
+        path: ${{ env.R }}/results
+        if-no-files-found: error
+        retention-days: 90
+        overwrite: true
+        compression-level: 1
+    - uses: actions/download-artifact@v4
+      with:
+        run-id: 50198813034
+        github-token: ${{ github.token }}
+        name: boot093-primary
+        path: reference
+    - uses: actions/download-artifact@v4
+      with:
+        run-id: 50198813034
+        github-token: ${{ github.token }}
+        name: boot093-sensitivity-summary
+        path: reference-vgg
+    - name: Verify archived 60,480-draw sensitivity coverage
+      run: |
+        set -euo pipefail
+        python "$A/audit_source.py" reference-vgg
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: validated-vgg-reference
+        path: reference-vgg
+        if-no-files-found: error
+        retention-days: 45
+        overwrite: true
+    - name: Pair fresh and frozen output, no reuse during fitting
+      run: |
+        set -euo pipefail
+        python "$A/compare_archive.py" boot reference experiments/estimator_paper_093/boot/results comparison
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: comparison-boot
+        path: comparison
+        if-no-files-found: error
+        retention-days: 45
+        overwrite: true
+  refits:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    needs: pool
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        index:
+        - 0
+        - 1
+        - 2
+        - 3
+        - 4
+        - 5
+        - 6
+        - 7
+        - 8
+        - 9
+        - 10
+        - 11
+        - 12
+        - 13
+        - 14
+        - 15
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        sparse-checkout: experiments/estimator_paper_093/boot
+        persist-credentials: false
+        ref: f8de7065693e1555d09daa45341dd3b29bdf6e87
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        path: audit-files
+        ref: ${{ github.sha }}
+        sparse-checkout: experiments/shakespeare_muon_silverstein_profile/grid/dyadic/paper_audit
+    - name: Set the WW revision and preserve all five module hash checks
+      run: |
+        set -euo pipefail
+        python3 "$A/pin_replay.py"
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Install pinned packages and verify module hashes
+      run: |
+        cd "$R"
+        python -m pip install -q numpy==2.3.5 scipy==1.17.0 pandas==2.2.3 matplotlib==3.10.8 powerlaw==1.5
+        python prepare.py
+    - uses: actions/download-artifact@v4
+      with:
+        pattern: boot093-primary
+        path: ${{ env.R }}/inputs
+        merge-multiple: true
+    - name: Prefix only, eight paired draws per spectrum
+      run: |
+        set -euo pipefail
+        cd "$R"
+        python -u "$GITHUB_WORKSPACE/$A/verify_prefix.py" "${{ matrix.index }}"
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: prefix-index-${{ matrix.index }}
+        path: ${{ env.R }}/results
+        if-no-files-found: error
+        retention-days: 45
+        overwrite: true
+  summary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    needs: refits
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        sparse-checkout: experiments/estimator_paper_093/boot
+        persist-credentials: false
+        ref: f8de7065693e1555d09daa45341dd3b29bdf6e87
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        path: audit-files
+        ref: ${{ github.sha }}
+        sparse-checkout: experiments/shakespeare_muon_silverstein_profile/grid/dyadic/paper_audit
+    - name: Set the WW revision and preserve all five module hash checks
+      run: |
+        set -euo pipefail
+        python3 "$A/pin_replay.py"
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Install pinned packages and verify module hashes
+      run: |
+        cd "$R"
+        python -m pip install -q numpy==2.3.5 scipy==1.17.0 pandas==2.2.3 matplotlib==3.10.8 powerlaw==1.5
+        python prepare.py
+    - uses: actions/download-artifact@v4
+      with:
+        pattern: boot093-primary
+        path: ${{ env.R }}/inputs
+        merge-multiple: true
+    - uses: actions/download-artifact@v4
+      with:
+        pattern: prefix-index-*
+        path: ${{ env.R }}/inputs
+        merge-multiple: true
+    - name: Check all 7,072 prefix draws
+      run: |
+        set -euo pipefail
+        cd "$R"
+        python "$GITHUB_WORKSPACE/$A/verify_prefix.py" collect
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: prefix-coverage
+        path: ${{ env.R }}/results
+        if-no-files-found: error
+        retention-days: 45
+        overwrite: true
