@@ -1,0 +1,73 @@
+name: WW 093 two-stage experiment on Modern-29M
+on:
+  push:
+    branches: [experiment/cutoff-paper-093]
+    paths:
+      - '.github/workflows/cutoff-stages-093.yml'
+      - 'experiments/estimator_paper_093/stages/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  R: experiments/estimator_paper_093
+  WW: 13301de90abbefe97aafc47989fe060d699aea3b
+  MPLBACKEND: Agg
+  WORKERS: '3'
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/estimator_paper_093/stages
+      - uses: actions/checkout@v4
+        with:
+          ref: 828c3bb5c0c876b88aced93019ec807213276300
+          path: previous
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /experiments/wiki103_29m_sharp_mp/ww091/adamw_full_seed42/results/step-00043452/spectra.npz
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: 13301de90abbefe97aafc47989fe060d699aea3b
+          path: ww
+          persist-credentials: false
+          sparse-checkout: |
+            weightwatcher
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install and verify the 0.9.3 precision revision
+        run: |
+          test "$(git -C ww rev-parse HEAD)" = "$WW"
+          python -m pip install -q numpy==2.3.5 scipy==1.17.0 pandas==2.2.3 matplotlib==3.10.8 powerlaw==1.5 scikit-learn==1.8.0 matplotlib-inline safetensors tqdm joblib
+          python -m pip install -q --no-deps ./ww
+          python - <<'PY'
+          import weightwatcher as ww, pathlib, hashlib
+          assert ww.__version__ == '0.9.3'
+          for name in ('WW_silverstein.py','WW_sharp_mp.py','WW_fit_backends.py','WW_powerlaw.py'):
+              actual=pathlib.Path(ww.__file__).with_name(name).read_bytes()
+              assert actual==(pathlib.Path('ww/weightwatcher')/name).read_bytes()
+              print(name,hashlib.sha256(actual).hexdigest())
+          PY
+      - name: Refit every K and Q with default and three controls
+        run: |
+          mkdir -p "$R/data"
+          cp previous/experiments/wiki103_29m_sharp_mp/ww091/adamw_full_seed42/results/step-00043452/spectra.npz "$R/data/"
+          echo "ff34bc9175c45af30f4800fcbea819cbcee78646dc56dec4cf42675af72e53c3  $R/data/spectra.npz" | sha256sum -c -
+          python "$R/stages/replay.py"
+          cat "$R/stages/stage_results.csv"
+          python -m pip freeze > "$R/stages/versions.txt"
+          echo "$WW" > "$R/stages/ww-revision.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stages-093
+          path: experiments/estimator_paper_093/stages
+          if-no-files-found: error
+
