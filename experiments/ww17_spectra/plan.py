@@ -11,15 +11,20 @@ MODELS = json.loads((ROOT / "models.json").read_text())
 
 
 def plan(outdir, selection):
-    keys = list(json.loads((ROOT / "hybrid.json").read_text())) if selection == "hybrid" else list(MODELS) if selection == "all" else selection.split(",")
+    groups = {"scale":"new.json", "hybrid":"hybrid.json"}
+    if selection in groups:
+        keys = list(json.loads((ROOT / groups[selection]).read_text()))
+    else:
+        keys = list(MODELS) if selection == "all" else selection.split(",")
+    revisions = json.loads((ROOT / "revisions.json").read_text())
     assert len(set(keys)) == len(keys) and set(keys) <= set(MODELS)
     outdir.mkdir(parents=True, exist_ok=True)
     plans, matrix = {}, []
 
     def pin(key):
         try:
-            meta = resolve(MODELS[key], json.loads((ROOT / "revisions.json").read_text())[key])
-            if selection == "hybrid":
+            meta = resolve(MODELS[key], revisions[key])
+            if selection in groups:
                 if not all(name.endswith(".safetensors") and name in meta["sha256"] and
                            meta["sizes"][name] > 0 for name in meta["files"]):
                     raise ValueError("Expected verifiable safetensors shards")
@@ -39,7 +44,14 @@ def plan(outdir, selection):
             per_job = 3 if key in ("moonlight","moon-instruct") else 1
             for i in range(0, len(files), per_job):
                 matrix.append({"key":key, "start":i, "count":min(per_job,len(files)-i)})
-    matrix.sort(key=lambda row: (row["key"]=="q4-35b" and row["start"]<10, row["start"] if row["key"]!="q4-35b" else (32-row["start"]), row["key"]!="kimi-48b"))
+    def priority(row):
+        # Decoder matrices are mostly near the end of the Qwen4 checkpoint.
+        i = row["start"]
+        if row["key"] == "q4-35b":
+            return i < 10, len(plans["q4-35b"]["files"]) - 1 - i, True
+        return False, i, row["key"] not in ("kimi-48b", "q25-72b")
+
+    matrix.sort(key=priority)
     (outdir / "models.lock.json").write_text(json.dumps(plans, indent=2) + "\n")
     if os.getenv("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a") as f:

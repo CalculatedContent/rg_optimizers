@@ -1,89 +1,51 @@
-# WeightWatcher on 17 pretrained checkpoints
+# WeightWatcher on 30 pretrained checkpoints
 
-This experiment compares the default WWFit power-law MLE with Slope MP on the same matrices. [Actions run](https://github.com/CalculatedContent/rg_optimizers/actions/runs/50639345725) · [Results](results/README.md) · [Coverage](results/coverage.csv) · [Every matrix](results/matrices.csv) · [Model and projection summaries](results/summary.csv)
+[All 30 checkpoints](figures/WeightWatcher_30_Checkpoints.png) · [Qwen and Kimi](figures/Qwen_Kimi.png) · [Layer plots](figures/Alpha_30_Checkpoints.pdf) · [Means, sample SDs and coverage](figures/WeightWatcher_30_Checkpoints.csv)
 
-All 58 weight files were processed. Of 8,546 spectra, WWFit returned 8,545 estimates and Slope MP converged on 7,024. Slope MP returned 1,521 nonconverged fits. DINOv2's one-row mask token had insufficient rank for either estimator. The paired sample contains 6,275 matrices including 930 of 955 standalone K/Q projections.
+This comparison uses [WeightWatcher 0.9.3](https://github.com/CalculatedContent/WeightWatcher/tree/8a82ea0e8c9e46c3f347499b74e16080ef19e474) to fit WWFit (Pareto maximum likelihood with cutoff selection) and Slope MP (joint MP and Pareto minimum distance) to identical spectra. We extended the [original 17-checkpoint study](ORIGINAL_17.md) with 13 checkpoints. The original measurements remain unchanged.
 
-Independent checks reproduced 8,449 ordinary MLEs with maximum absolute difference below 1.7 × 10⁻¹², checked 8,545 Slope MP cutoffs and verified all 8,546 array digests. See the audit script below for exclusions.
+![Paired key, query and all-matrix means](figures/WeightWatcher_30_Checkpoints.png)
 
-![Key and query estimates with paired layer counts](results/kq.svg)
+## What changes with scale and attention type?
 
-[Key and query means, medians, SD and matrix dimensions](results/kq.csv) · [OpenRaiser matched layers](results/matched.csv) · [Independent numerical checks](results/audit.json)
+Both estimators qualified on 51,504 of 70,878 matrices, including 2,099 of 2,197 standalone key and query projections. The averages give each eligible matrix in the displayed group equal weight.
 
-## Muon and AdamW on the same layer paths
+* Slope MP fell closer to the theoretical reference α = 2 on 1,724 of 2,099 K/Q matrices (82.1%). This includes 950 of the 1,169 newly eligible K/Q matrices (81.3%). The corresponding fractions within [1.8, 2.2] across all K/Q were 222/2,099 for Slope MP and 114/2,099 for WWFit.
+* Slope MP was closer to 2 on 70 of 71 displayed K/Q group means. For Qwen3.5 9B DeltaNet keys, WWFit averaged 3.151 and Slope MP 3.219 across 18 eligible blocks. The full-attention queries averaged 3.188 and 2.158 across all eight blocks.
+* WWFit had lower in-sample log–log RMSE on the common upper tail for 1,851 of 2,098 scorable K/Q pairs. Slope MP had lower error on 247. The common cutoff is the larger of the two thresholds, with at least ten observations required. The fitted exponents remain fixed. One paired projection had too few observations above the common cutoff.
+* The mean across eligible matrices was lower for Slope MP in every checkpoint. Expert weights dominate the large mixture-of-experts models. Slope MP landed within 0.00001 of its 6.5 upper bound on 11,699 eligible matrices, including seven K/Q projections. The plots retain these fits.
+* The trained spectra have unknown exponents. Agreement with a proposed HTSR reference and descriptive fit on a shared tail address different questions. Neither establishes recovery of the true exponent. The checkpoints are a selected sample and related releases share training history.
 
-For each architecture and role, we match by tensor path and require both fits to qualify in **both** checkpoints. The chart above instead uses all eligible pairs in each checkpoint. The two summaries therefore have different denominators.
+![Qwen and Kimi attention types](figures/Qwen_Kimi.png)
 
-| Architecture | Role | Common layers | Muon WWFit | Muon Slope MP | AdamW WWFit | AdamW Slope MP |
-|---|---|---:|---:|---:|---:|---:|
-| Transformer++ | K | 21/24 | 4.059 | 1.553 | 2.913 | 2.161 |
-| Transformer++ | Q | 20/24 | 3.881 | 1.635 | 2.590 | 2.124 |
-| Gated linear attention | K | 23/24 | 4.002 | 3.993 | 2.590 | 2.269 |
-| Gated linear attention | Q | 23/24 | 3.933 | 3.668 | 2.603 | 2.284 |
+## Reading the hybrid checkpoints
 
-In Transformer++, changing estimators reverses the ordering of the two training recipes. On the Muon checkpoint, the median bulk ratio D is 0.109 for keys and 0.042 for queries. Slope MP has lower common-tail log-survival RMSE on 0 of those 41 projections. This combination calls for checking bulk shape before interpreting the low exponents. The comparison uses the same data for fitting and scoring, so it cannot determine accuracy against a true exponent.
+* Qwen3.5 and Qwen4 use a packed Q and output gate in the full or sparse attention layers. We separate the two within each head. DeltaNet weights split into contiguous query, key and value projections. The left panels use the main text decoder and separate these layer types. Vision, multi-token prediction auxiliaries, indexer and output gate weights remain outside K/Q. The all-matrix panel includes eligible auxiliary matrices.
+* Kimi Linear uses Kimi Delta Attention (KDA) in 20 blocks and multi-head latent attention (MLA) in seven. The MLA queries and compressed KV factors have separate summaries. Moonlight and Kimi MLA have no standalone K estimate.
+* The unit of analysis is a stored 2D weight or an unpacked projection. Qwen4 routed experts are unpacked by expert and projection, including separate gate and up matrices. Its partitioned n-gram embedding tables count as stored. The aggregate includes the 2D weights in the checkpoint and these logical projections. Normalization vectors and convolution kernels are outside this scope.
+* V-JEPA 2 encoders and predictors have separate K/Q summaries. The all-matrix panel pools both components per checkpoint. Each layer page reports mean ± sample SD across eligible blocks. SD describes layer variation.
 
-Both estimators give higher means for Muon in the gated model. Its keys and queries are 1024 × 2048, while the Transformer++ projections are 2048 × 2048. Shape and architecture change together.
+## Data and checks
 
-## Other checkpoints
+| Batch | Checkpoints | Weight files | Matrices | Paired | Eligible K/Q | Results |
+|---|---:|---:|---:|---:|---:|---|
+| [Original](https://github.com/CalculatedContent/rg_optimizers/actions/runs/50639345725) | 17 | 58 | 8,546 | 6,275 | 930 / 955 | [Archive](results/) |
+| [Scale](https://github.com/CalculatedContent/rg_optimizers/actions/runs/50660375158) | 8 | 137 | 8,014 | 5,670 | 816 / 851 | [Archive](scale_results/) |
+| [Qwen and Kimi](https://github.com/CalculatedContent/rg_optimizers/actions/runs/50662808911) | 5 | 73 | 54,318 | 39,559 | 353 / 391 | [Archive](hybrid_results/) |
 
-The V-JEPA 2 chart separates predictor from encoder. The I-JEPA release here contains encoder matrices. Moonlight uses compressed key/value factors, so no standalone key mean appears. Its many experts also make a pooled average across all models misleading.
+Each archive includes the immutable model manifest, pinned WeightWatcher source and environment, coverage, per-matrix fits, and squared singular values. See [the original description](ORIGINAL_17.md) for the file schema. Paired fits require finite estimates, Slope MP convergence, at least one posterior tail assignment and at least ten values above its bulk-free threshold. The audit recomputes spectrum hashes, numerical ranks, ordinary MLE scores for eligible untied thresholds, Slope MP thresholds, and eligibility. The two additional checks verify the projection counts and block indices. The hybrid check also verifies the dimensions.
 
-## What we measured
+## Reproduce the graphics
 
-* The checkpoint list is in [models.json](models.json) and the exact Hugging Face commits are in [revisions.json](revisions.json). [The manifest](results/models.lock.json) lists weight files and their sizes and digests. Work units download and verify one shard at a time. Only derived data are retained.
-* We measure all stored two-dimensional tensors, including embeddings, output heads and experts. A projection stored only once counts once. Each input to both estimators is the complete set of squared singular values, computed in float64 from the smaller Gram matrix with no centering or layer rescaling. The archived arrays include zeros. Tiny negative values from floating-point roundoff are clipped at zero.
-* Pythia stores Q, K and V interleaved by head. We reconstruct three full projections, preserving head order. For latent attention in Moonlight we report the native query and the two key/value factors separately. Gated linear attention and grouped-query attention need their own shape comparisons. DiT uses only the diffusion transformer. The released vision weights may include multiple components. The full tensor path distinguishes them.
-* We call [WeightWatcher 0.9.3](https://github.com/CalculatedContent/WeightWatcher/tree/8a82ea0e8c9e46c3f347499b74e16080ef19e474) directly, using `WW_powerlaw.WWFit` and `WW_sharp_mp.fit_sharp_mp` with CPU defaults. Both fits use the relative numerical threshold of 1e-12 times the largest eigenvalue. WWFit needs at least eight usable values and has a small-sample correction below 20. Slope MP needs at least 12. Neither method removes leading modes or targets a particular exponent.
-
-## Reading the data
-
-| Column | Meaning |
-|---|---|
-| `ww_alpha`, `slope_alpha` | Power-law exponents. Check status before using a returned value. |
-| `ww_cutoff`, `ww_k` | WWFit lower cutoff and number at or above it |
-| `slope_onset`, `slope_edge`, `slope_cutoff` | Pareto onset, upper MP edge and maximum of the two |
-| `slope_overlap_count` | Positive modes from fitted onset up to, but excluding, the MP edge |
-| `slope_k`, `slope_h` | Posterior tail count and count at or above the bulk-free cutoff |
-| `paired` | Both fits OK, Slope MP posterior count ≥ 1 and bulk-free count ≥ 10 |
-| `bulk_d` | Empirical 10th-to-50th percentile ratio divided by its nominal MP counterpart |
-| `*_common_*` | Descriptive KS, AD and log-survival RMSE on the same upper observations for both fits, at least ten above the larger cutoff. No refitting or calibrated p-values. |
-| `slope_erg_gap`, `slope_erg_old_gap` | Signed differences of geometric and arithmetic ERG ranks from the posterior count |
-| `spectral_entropy` | Shannon entropy in nats of normalized squared singular values |
-
-Summary statistics weight eligible matrices equally. Read the eligible count alongside the total. Each model has a single checkpoint. The optimizer comparisons also reflect recipe differences, including learning rates. Multiple layers in one network are dependent. A mean near two does not establish a power law or an optimum in held-out performance.
-
-## Reuse the saved spectra
-
-From this directory, run the following Python snippet with NumPy installed. Each row contains the group and array name needed to recover the full spectrum without model downloads.
-
-```python
-from pathlib import Path
-import csv
-import numpy as np
-
-root = Path("results")
-with (root / "matrices.csv").open() as f:
-    row = next(r for r in csv.DictReader(f)
-               if r["key"] == "transformer-muon" and r["role"] == "Q")
-with np.load(root / "shards" / row["group"] / "spectra.npz",
-             allow_pickle=False) as data:
-    values = data[row["spectrum"]]
-assert len(values) == min(int(row["rows"]), int(row["cols"]))
-print(row["matrix"], row["ww_alpha"], row["slope_alpha"], values[-5:])
-```
-
-## Reproduce
-
-The [workflow](../../.github/workflows/ww17-spectra.yml) specifies Python 3.12, the CPU PyTorch wheel, BLAS settings and the exact WeightWatcher source commit. The [package list](results/packages.txt) records the preflight environment. With those dependencies installed and WeightWatcher on PYTHONPATH, the following commands run tests and process a single-shard model.
+From this directory with NumPy, pandas, Matplotlib and PyMuPDF installed, run the following commands.
 
 ```sh
-python -m unittest discover -s . -v
-python plan.py sample pythia-410m
-python run.py sample/models.lock.json pythia-410m 0 1 sample/shards
-python collect.py sample
+python audit.py results
+python audit.py scale_results
+python scale_check.py scale_results
+python audit.py hybrid_results
+python check_hybrid.py hybrid_results
+python build_report.py figures
 ```
 
-With the full results directory present, run `python audit.py results` to recheck the spectra, the ordinary MLE formula at each selected cutoff with a unique threshold, and the Slope MP cutoff calculations. The independent MLE check excludes the small-sample branch and ties at the cutoff. Run `python matched.py results` and `python plot.py results` to regenerate the matched table and the K/Q comparison.
-
-For a multi-shard model pass the zero-based start and number of consecutive files to run.py. Cover each file exactly once. The collector verifies every array's length, ordering, finiteness and SHA-256 digest, checks matrix uniqueness and flags missing shards or roles.
+The original jobs used the [17-checkpoint workflow](../../.github/workflows/ww17-spectra.yml), the [scale workflow](../../.github/workflows/ww25-scale.yml) and the [hybrid workflow](../../.github/workflows/ww30-hybrid.yml). The exact model commits are in revisions.json. To plan individual batches use `python plan.py lock scale` or `python plan.py lock hybrid`. These commands access model metadata. Rebuilding the graphics uses only the archived results.
