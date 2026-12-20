@@ -52,7 +52,7 @@ def collect(root):
                         raise RuntimeError("spectrum failed integrity check: " + r['matrix'])
             rows.extend(batch)
             done |= files
-        for role in (["Q","KV_A","KV_B"] if key == "moonlight" else ["Q","K"]):
+        for role in (["Q","KV_A","KV_B"] if key in ("moonlight","moon-instruct") else ["Q","K"]):
             if not any(r["role"]==role for r in rows):
                 issues.append("missing " + role)
         for method in ('ww', 'slope'):

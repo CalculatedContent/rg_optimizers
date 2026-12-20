@@ -11,14 +11,19 @@ MODELS = json.loads((ROOT / "models.json").read_text())
 
 
 def plan(outdir, selection):
-    keys = list(MODELS) if selection == "all" else selection.split(",")
+    keys = list(json.loads((ROOT / "new.json").read_text())) if selection == "scale" else list(MODELS) if selection == "all" else selection.split(",")
     assert len(set(keys)) == len(keys) and set(keys) <= set(MODELS)
     outdir.mkdir(parents=True, exist_ok=True)
     plans, matrix = {}, []
 
     def pin(key):
         try:
-            return resolve(MODELS[key], json.loads((ROOT / "revisions.json").read_text())[key])
+            meta = resolve(MODELS[key], json.loads((ROOT / "revisions.json").read_text())[key])
+            if selection == "scale":
+                if not all(name.endswith(".safetensors") and name in meta["sha256"] and
+                           meta["sizes"][name] > 0 for name in meta["files"]):
+                    raise ValueError("Expected verifiable safetensors shards")
+            return meta
         except Exception as error:
             return {"error": str(error)}
 
@@ -31,10 +36,10 @@ def plan(outdir, selection):
             files = data["files"]
             print(key, data["sha"], len(files), sum(data["sizes"].values()), flush=True)
             # Bound job count on the many small MoE files. Large shards run separately.
-            per_job = 3 if key == "moonlight" else 1
+            per_job = 3 if key in ("moonlight","moon-instruct") else 1
             for i in range(0, len(files), per_job):
                 matrix.append({"key":key, "start":i, "count":min(per_job,len(files)-i)})
-    matrix.sort(key=lambda row: (row["key"] not in ("pythia-12b","pythia-6p9b","qwen","moonlight"),row["start"]))
+    matrix.sort(key=lambda row: (row["start"], row["key"] != "q25-72b"))
     (outdir / "models.lock.json").write_text(json.dumps(plans, indent=2) + "\n")
     if os.getenv("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a") as f:
