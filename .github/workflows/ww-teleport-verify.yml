@@ -1,0 +1,51 @@
+name: Verify released post-teleport tensors against independent reconstruction
+on:
+  push:
+    branches: [experiment/ww-teleport-verify]
+    paths: ['experiments/ww_teleport/**','.github/workflows/ww-teleport-verify.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  WW_SHA: 8a82ea0e8c9e46c3f347499b74e16080ef19e474
+  MPLBACKEND: Agg
+  PYTHONUNBUFFERED: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  SURVEY: experiments/ww_teleport
+jobs:
+  analyze:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        batch: [50, 500, 1000, 1800]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/ww_teleport
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install --no-cache-dir requests numpy
+          python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 'torch==2.16.0'
+
+      - name: Reconstruct and hash saved FP32 tensors
+        run: |
+          export PYTHONPATH="$PWD/ww_source"
+          mkdir -p out
+
+          python -u "$SURVEY/rebuild.py" "${{ matrix.batch }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rebuilt-${{ matrix.batch }}
+          path: out/
+          retention-days: 14
+          overwrite: true
