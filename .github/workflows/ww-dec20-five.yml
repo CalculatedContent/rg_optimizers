@@ -1,0 +1,58 @@
+name: WeightWatcher on five December LLM releases
+on:
+  push:
+    branches: [experiment/ww-dec20-five]
+    paths: ['experiments/ww_dec20/**','.github/workflows/ww-dec20-five.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  WW_SHA: 8a82ea0e8c9e46c3f347499b74e16080ef19e474
+  MPLBACKEND: Agg
+  PYTHONUNBUFFERED: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  SURVEY: experiments/ww_dec20
+jobs:
+  analyze:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        batch: [relic-0, relic-1, relic-2, relic-3, relic-4, relic-5, matilda-0, matilda-1, matilda-2, matilda-3, matilda-4, matilda-5, glimmer-0, glimmer-1, glimmer-2, glimmer-3, glimmer-4, intellect-0, intellect-1, cascade-0]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/ww_dec20
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: ${{ env.WW_SHA }}
+          sparse-checkout: weightwatcher
+          path: ww_source
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install --no-cache-dir -r "$SURVEY/requirements.txt"
+          python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 'torch==2.16.0'
+          test "$(git -C ww_source rev-parse HEAD)" = "$WW_SHA"
+      - name: Run WeightWatcher.analyze with explicit layer IDs
+        run: |
+          export PYTHONPATH="$PWD/ww_source"
+          mkdir -p out
+          python -m pip freeze > out/packages.txt
+          python -u "$SURVEY/analyze.py" "${{ matrix.batch }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: five-${{ matrix.batch }}
+          path: out/
+          retention-days: 14
+          overwrite: true
