@@ -18,7 +18,7 @@ def plan(outdir, selection):
 
     def pin(key):
         try:
-            return resolve(MODELS[key])
+            return resolve(MODELS[key], json.loads((ROOT / "revisions.json").read_text())[key])
         except Exception as error:
             return {"error": str(error)}
 
@@ -34,6 +34,7 @@ def plan(outdir, selection):
             per_job = 3 if key == "moonlight" else 1
             for i in range(0, len(files), per_job):
                 matrix.append({"key":key, "start":i, "count":min(per_job,len(files)-i)})
+    matrix.sort(key=lambda row: (row["key"] not in ("pythia-12b","pythia-6p9b","qwen","moonlight"),row["start"]))
     (outdir / "models.lock.json").write_text(json.dumps(plans, indent=2) + "\n")
     if os.getenv("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a") as f:

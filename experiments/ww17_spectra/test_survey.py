@@ -99,5 +99,22 @@ class FitTests(unittest.TestCase):
             fit.fit(np.array([-1., 1.]), (2, 2))
 
 
+
+
+class SpectraTests(unittest.TestCase):
+    def test_both_orientations_and_chunk_boundaries(self):
+        from run import spectrum
+        from diagnostics import common
+        w = torch.randn((16, 4120), dtype=torch.float64)
+        expected = np.linalg.svd(w.numpy(), compute_uv=False)[::-1] ** 2
+        for a in (w, w.T):
+            np.testing.assert_allclose(spectrum(a), expected, rtol=1e-10)
+        x = np.arange(1., 51.)
+        s = common(x, dict(ww_status='ok', slope_status='ok', ww_alpha=2,
+                           ww_cutoff=5, slope_alpha=2, slope_cutoff=15))
+        self.assertEqual(s['common_n'], 36)
+        self.assertEqual(s['ww_common_ks'], s['slope_common_ks'])
+
+
 if __name__ == "__main__":
     unittest.main()
