@@ -1,0 +1,73 @@
+name: Public WeightWatcher analyze vs archived checkpoint fits
+on:
+  push:
+    branches: [experiment/ww-analyze-check-20261220]
+    paths: ['experiments/ww17_spectra/analyze_check/**', '.github/workflows/ww-analyze-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  WW_SHA: 8a82ea0e8c9e46c3f347499b74e16080ef19e474
+  MPLBACKEND: Agg
+  PYTHONUNBUFFERED: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  SURVEY: experiments/ww17_spectra
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {group: transformer-muon-01, folder: results}
+          - {group: transformer-adamw-01, folder: results}
+          - {group: dinov2-00, folder: results}
+          - {group: vjepal-00, folder: results}
+          - {group: ijepa-00, folder: results}
+          - {group: vjepag-00, folder: scale_results}
+          - {group: q25-72b-17, folder: scale_results}
+          - {group: q3-32b-08, folder: scale_results}
+          - {group: q3-8b-01, folder: hybrid_results}
+          - {group: q35-9b-03, folder: hybrid_results}
+          - {group: q4-35b-31, folder: hybrid_results}
+          - {group: kimi-48b-02, folder: hybrid_results}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /experiments/ww17_spectra/requirements.txt
+            /experiments/ww17_spectra/weights.py
+            /experiments/ww17_spectra/analyze_check/
+            /experiments/ww17_spectra/${{ matrix.folder }}/models.lock.json
+            /experiments/ww17_spectra/${{ matrix.folder }}/shards/${{ matrix.group }}/
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: ${{ env.WW_SHA }}
+          sparse-checkout: weightwatcher
+          path: ww_source
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install --no-cache-dir -r "$SURVEY/requirements.txt"
+          python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 'torch==2.16.0'
+      - name: Run public WeightWatcher twice on selected layers
+        run: |
+          export PYTHONPATH="$PWD/ww_source:$PWD/$SURVEY"
+          python "$SURVEY/analyze_check/run_check.py" "${{ matrix.group }}"
+          python -m pip freeze > out/${{ matrix.group }}/packages.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: proper-${{ matrix.group }}
+          path: out/
+          retention-days: 14
+          overwrite: true
