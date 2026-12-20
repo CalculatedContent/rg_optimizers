@@ -1,0 +1,23 @@
+name: Check recent LLM releases and attention layouts
+on:
+  push:
+    branches: [experiment/ww-dec20-inspect]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/ww_dec20
+          persist-credentials: false
+      - run: |
+          python -m pip install requests
+          python -u experiments/ww_dec20/probe.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: layouts
+          path: out/
