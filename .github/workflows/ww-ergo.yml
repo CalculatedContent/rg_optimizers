@@ -1,0 +1,62 @@
+name: Amazon Ergo BF16 K and Q with WeightWatcher
+on:
+  push:
+    branches: [experiment/ww-ergo-bf16-20261220]
+    paths: ['experiments/ww_ergo/**','.github/workflows/ww-ergo.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  WW_SHA: 8a82ea0e8c9e46c3f347499b74e16080ef19e474
+  MPLBACKEND: Agg
+  PYTHONUNBUFFERED: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  SURVEY: experiments/ww_ergo
+jobs:
+  analyze:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      max-parallel: 16
+      matrix:
+        start: [0,4,8,12,16,20,24,28,32,36,40,44,48,52,56,60]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/ww_ergo
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: ${{ env.WW_SHA }}
+          sparse-checkout: weightwatcher
+          path: ww_source
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install --no-cache-dir -r "$SURVEY/requirements.txt"
+          python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 'torch==2.16.0'
+          test "$(git -C ww_source rev-parse HEAD)" = "$WW_SHA"
+      - name: Analyze four blocks with the public WeightWatcher API
+        env:
+          START: ${{ matrix.start }}
+        run: |
+          export PYTHONPATH="$PWD/ww_source"
+          python "$SURVEY/analyze_ergo.py" prepare
+          mkdir -p out
+          cp config.json index.json out/
+          python -m pip freeze > out/packages.txt
+          seq "$START" "$(( START+3 ))" | xargs -n 1 -P 4 python -u "$SURVEY/analyze_ergo.py"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ergo-${{ matrix.start }}
+          path: out/
+          retention-days: 14
+          overwrite: true
