@@ -4,6 +4,8 @@ Input is the raw [output, input] weight. All projected rows are preserved in
 their original order within a role. No per-head or transposed duplicates.
 """
 
+from decoder import HYBRID, hybrid_roles
+
 # (hidden_size, num_attention_heads) in each EleutherAI checkpoint config.json.
 _PYTHIA = {
     "eleutherai/pythia-410m": (1024, 16),
@@ -37,7 +39,7 @@ def _role(module):
         return "embedding"
     if "experts" in parts or "shared_experts" in parts:
         return "expert"
-    if module.endswith(".mlp.gate"):
+    if module.endswith((".mlp.gate", ".block_sparse_moe.gate")):
         return "router"
     if ("mlp" in parts or "ff" in parts or "feed_forward" in parts
             or module.endswith((".intermediate.dense", ".output.dense"))
@@ -50,6 +52,11 @@ def projections(model_id, name, tensor):
     """Yield (unique name, role, matrix) for each logical projection."""
     if tensor.ndim != 2:
         raise ValueError(f"Expected a matrix for {name}, got {tensor.shape}")
+    if model_id in HYBRID:
+        special = hybrid_roles(model_id,name,tensor)
+        if special is not None:
+            yield from special
+            return
     module = name.lower().removesuffix(".weight")
     leaf = module.split(".")[-1]
     if leaf == "query_key_value":

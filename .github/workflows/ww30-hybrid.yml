@@ -1,0 +1,178 @@
+name: WeightWatcher • Qwen3, Qwen3.5, Qwen4 and Kimi Linear
+on:
+  push:
+    branches: [experiment/ww30-hybrid-20261220]
+    paths: ['experiments/ww17_spectra/**', '.github/workflows/ww30-hybrid.yml']
+  workflow_dispatch:
+    inputs:
+      models:
+        description: 'hybrid or comma-separated keys in hybrid.json'
+        default: hybrid
+permissions:
+  contents: read
+env:
+  WW_SHA: 8a82ea0e8c9e46c3f347499b74e16080ef19e474
+  MPLBACKEND: Agg
+  PYTHONUNBUFFERED: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  SURVEY: experiments/ww17_spectra
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /experiments/ww17_spectra/*
+            !/experiments/ww17_spectra/results/
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install requests
+      - id: plan
+        env:
+          MODELS: ${{ inputs.models || 'hybrid' }}
+        run: python "$SURVEY/plan.py" lock "$MODELS"
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: ${{ env.WW_SHA }}
+          sparse-checkout: weightwatcher
+          path: ww_source
+          persist-credentials: false
+      - name: Test pinned estimators and checkpoint readers
+        run: |
+          python -m pip install --no-cache-dir -r "$SURVEY/requirements.txt"
+          python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 'torch==2.16.0'
+          cp -r ww_source/weightwatcher lock/
+          export PYTHONPATH="$PWD/lock"
+          python -m unittest discover -s "$SURVEY" -v
+          python -m pip freeze > lock/packages.txt
+          echo "$WW_SHA" > lock/weightwatcher.sha
+          df -h .
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ww30-lock
+          path: lock/
+          retention-days: 14
+          overwrite: true
+  fit:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      max-parallel: 16
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /experiments/ww17_spectra/*
+            !/experiments/ww17_spectra/results/
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: ww30-lock
+          path: lock
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install --no-cache-dir -r "$SURVEY/requirements.txt"
+          python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 'torch==2.16.0'
+      - name: Compute spectra and fit both estimators
+        env:
+          GRAM_THREADS: '3'
+          KEY: ${{ matrix.key }}
+          START: ${{ matrix.start }}
+          COUNT: ${{ matrix.count }}
+        run: |
+          test "$(cat lock/weightwatcher.sha)" = "$WW_SHA"
+          export PYTHONPATH="$PWD/lock"
+          python "$SURVEY/run.py" lock/models.lock.json "$KEY" "$START" "$COUNT" out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ww30-data-${{ matrix.key }}-${{ matrix.start }}
+          path: out/
+          if-no-files-found: warn
+          compression-level: 1
+          retention-days: 14
+          overwrite: true
+
+  publish:
+    needs: [plan, fit]
+    if: always() && !cancelled() && needs.plan.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      RESULT: experiments/ww17_spectra/hybrid_results
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/ww17_spectra
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: ww30-lock
+          path: lock
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ww30-data-*
+          path: experiments/ww17_spectra/hybrid_results/shards
+          merge-multiple: true
+      - name: Check every spectrum, matrix and shard
+        id: check
+        run: |
+          python -m pip install numpy==2.3.5
+          mkdir -p "$RESULT"
+          cp lock/{models.lock.json,weightwatcher.sha,packages.txt} "$RESULT/"
+          python "$SURVEY/collect.py" "$RESULT"
+          python "$SURVEY/check_hybrid.py" "$RESULT"
+          python "$SURVEY/audit.py" "$RESULT" > "$RESULT/audit.json"
+          mkdir -p small
+          cp "$RESULT"/*.{csv,json,sha,txt,md} small/
+          cat "$RESULT/audit.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ww30-summary
+          path: small/
+          retention-days: 30
+          overwrite: true
+          if-no-files-found: warn
+      - name: Archive verified results
+        if: always() && hashFiles('experiments/ww17_spectra/hybrid_results/summary.csv') != ''
+        run: |
+          cat "$RESULT/README.md" >> "$GITHUB_STEP_SUMMARY"
+          if test "${{ steps.check.outcome }}" != success; then
+            echo "Incomplete analysis. See diagnostic artifacts." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f -- "$RESULT"
+          git commit -m "Archive WeightWatcher measurements for run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT"
+          git push origin "HEAD:refs/heads/results/ww30-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ww30-results
+          path: experiments/ww17_spectra/hybrid_results/
+          retention-days: 30
+          overwrite: true

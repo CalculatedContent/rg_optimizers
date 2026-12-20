@@ -23,6 +23,7 @@ def _weights(repo, names):
     prefix = "transformer/" if repo in DIT else ""
     for stem, suffix in [
         ("diffusion_pytorch_model" if prefix else "model", ".safetensors"),
+        ("model.safetensors", ".safetensors"),
         ("diffusion_pytorch_model" if prefix else "pytorch_model", ".bin"),
     ]:
         base = prefix + stem
@@ -119,8 +120,23 @@ def _matrices(path):
         from safetensors import safe_open
         with safe_open(str(path), framework="pt", device="cpu") as f:
             for key in f.keys():
-                if len(f.get_slice(key).get_shape()) == 2:
+                shape = f.get_slice(key).get_shape()
+                if len(shape)==2:
                     yield key, f.get_tensor(key)
+                elif len(shape)==3 and '.mlp.experts.' in key:
+                    # Preserve each expert and split gate/up along the output axis.
+                    packed = f.get_tensor(key)
+                    for i,expert in enumerate(packed.unbind(0)):
+                        if key.endswith('gate_up_proj'):
+                            if expert.shape[0]%2:
+                                raise ValueError(f'Unexpected gate/up layout {key} {shape}')
+                            for label,t in zip(('gate','up'), expert.chunk(2,dim=0)):
+                                yield f'{key}.{i}.{label}',t
+                        elif key.endswith('down_proj'):
+                            yield f'{key}.{i}.down',expert
+                        else:
+                            raise ValueError(f'Unexpected expert layout {key} {shape}')
+                    del packed
     else:
         import torch
         state = torch.load(path, map_location="cpu", weights_only=True,
