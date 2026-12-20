@@ -1,0 +1,63 @@
+name: WeightWatcher MLE and Slope MP
+on:
+  push:
+    branches: [experiment/ww17-spectra-20261220]
+    paths: ['experiments/ww17_spectra/**', '.github/workflows/ww17-spectra.yml']
+  workflow_dispatch:
+    inputs:
+      models:
+        description: 'all or comma-separated keys in models.json'
+        default: all
+permissions:
+  contents: read
+env:
+  WW_SHA: 8a82ea0e8c9e46c3f347499b74e16080ef19e474
+  MPLBACKEND: Agg
+  PYTHONUNBUFFERED: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  SURVEY: experiments/ww17_spectra
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/ww17_spectra
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install requests
+      - id: plan
+        env:
+          MODELS: ${{ inputs.models || 'all' }}
+        run: python "$SURVEY/plan.py" lock "$MODELS"
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: ${{ env.WW_SHA }}
+          sparse-checkout: weightwatcher
+          path: ww_source
+          persist-credentials: false
+      - name: Test pinned estimators and checkpoint readers
+        run: |
+          python -m pip install --no-cache-dir -r "$SURVEY/requirements.txt"
+          python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 'torch>=2.8,<3'
+          cp -r ww_source/weightwatcher lock/
+          export PYTHONPATH="$PWD/lock"
+          python -m unittest discover -s "$SURVEY" -v
+          python -m pip freeze > lock/packages.txt
+          echo "$WW_SHA" > lock/weightwatcher.sha
+          df -h .
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ww17-lock
+          path: lock/
+          retention-days: 14
+          overwrite: true
