@@ -1,5 +1,9 @@
 # Amazon Ergo attention weights and correlation traps
 
+## What the trap result covers
+
+**WeightWatcher detected 26–40 traps per shuffle in block 1, expert 96’s down projection.** The zero counts in the K/Q scan apply only to the separate key and query matrices. [Additional checks on ERGO expert 96, neighboring experts, value projections and routers](expert_audit/README.md) cover different weights. No complete model-wide count is available.
+
 **WeightWatcher detected zero correlation traps across all 64 key and 64 query matrices.** All 392 shuffled spectra yielded a valid randomized bulk fit. The maximum shuffled eigenvalue came closest to its corrected threshold in Q block 43, where it reached 96.95% of the threshold.
 
 [Three figures (PDF)](results/Ergo_Traps.pdf) · [One row per matrix](results/diagnostics.csv) · [All shuffles](results/shuffles.csv) · [Local and global summaries](results/summary.csv) · [Earlier power-law analysis](../ww_ergo/README.md)
