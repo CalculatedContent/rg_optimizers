@@ -1,0 +1,69 @@
+name: ERGO full inventory test and shard 1 and 2 coverage
+on:
+  push:
+    branches: [experiment/ergo-shard-coverage-v1]
+    paths: ['experiments/ww_ergo_traps/**','.github/workflows/ergo-shard-coverage.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  WW_SHA: 8a82ea0e8c9e46c3f347499b74e16080ef19e474
+  MPLBACKEND: Agg
+  PYTHONUNBUFFERED: '1'
+  OPENBLAS_NUM_THREADS: '2'
+  MKL_NUM_THREADS: '2'
+  OMP_NUM_THREADS: '2'
+  SURVEY: experiments/ww_ergo_traps
+jobs:
+  checks:
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [pilot, output, tok_embeddings, block0]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 260
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/ww_ergo_traps
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: ${{ env.WW_SHA }}
+          sparse-checkout: weightwatcher
+          path: ww_source
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install --no-cache-dir -r "$SURVEY/requirements.txt"
+          python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 'torch==2.16.0'
+          test "$(git -C ww_source rev-parse HEAD)" = "$WW_SHA"
+
+
+      - name: Test detector on the pinned checkpoint
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          export PYTHONPATH="$PWD/ww_source:$PWD/$SURVEY"
+          mkdir -p out
+          python -m pip freeze > out/packages.txt
+          case "$TARGET" in
+            pilot)
+              python "$SURVEY/full/check.py" plan
+              python "$SURVEY/full/check.py" smoke
+              python "$SURVEY/full/large.py" smoke
+              ;;
+            block0) python "$SURVEY/full/check.py" 0 0 -1 ;;
+            *) python "$SURVEY/full/large.py" "$TARGET" ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: initial-${{ matrix.target }}
+          path: out/
+          retention-days: 10
+          overwrite: true
