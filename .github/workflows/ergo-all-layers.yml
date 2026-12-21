@@ -1,0 +1,150 @@
+name: ERGO WeightWatcher validation across all layers
+on:
+  push:
+    branches: [experiment/ergo-all-layers-v1]
+    paths: ['experiments/ww_ergo_traps/**','.github/workflows/ergo-all-layers.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  WW_SHA: 8a82ea0e8c9e46c3f347499b74e16080ef19e474
+  MPLBACKEND: Agg
+  PYTHONUNBUFFERED: '1'
+  OPENBLAS_NUM_THREADS: '2'
+  MKL_NUM_THREADS: '2'
+  OMP_NUM_THREADS: '2'
+  SURVEY: experiments/ww_ergo_traps
+  INITIAL_RUN: '50723077724'
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 315
+    strategy:
+      fail-fast: false
+      max-parallel: 16
+      matrix:
+        block: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63]
+        chunk: [0,1,2,3]
+    env:
+      BLOCK: ${{ matrix.block }}
+      CHUNK: ${{ matrix.chunk }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/ww_ergo_traps
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: ${{ env.WW_SHA }}
+          sparse-checkout: weightwatcher
+          path: ww_source
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install --no-cache-dir -r "$SURVEY/requirements.txt"
+          python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 'torch==2.16.0'
+          test "$(git -C ww_source rev-parse HEAD)" = "$WW_SHA"
+      - name: Validate this block's non-expert matrices
+        run: |
+          export PYTHONPATH="$PWD/ww_source:$PWD/$SURVEY"
+          mkdir -p out
+          python -m pip freeze > "out/env-$BLOCK-$CHUNK.txt"
+          timeout 65m python "$SURVEY/full/check.py" "$BLOCK" "$CHUNK" -1
+      - name: Test 128 individual expert projections with two isolated processes
+        if: ${{ !cancelled() }}
+        run: |
+          export PYTHONPATH="$PWD/ww_source:$PWD/$SURVEY"
+          mkdir -p out
+          rc=0
+          timeout 215m python "$SURVEY/full/check.py" "$BLOCK" "$CHUNK" 0 &
+          a=$!
+          timeout 215m python "$SURVEY/full/check.py" "$BLOCK" "$CHUNK" 1 &
+          b=$!
+          wait "$a" || rc=1
+          wait "$b" || rc=1
+          exit "$rc"
+      - name: Preserve every completed matrix
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chunk-${{ matrix.block }}-${{ matrix.chunk }}
+          path: out/
+          if-no-files-found: error
+          retention-days: 10
+          overwrite: true
+  report:
+    needs: verify
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/ww_ergo_traps
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: chunk-*
+          path: inputs/groups
+      - name: Retrieve the two vocabulary matrices and block zero
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.INITIAL_RUN }}
+          pattern: initial-*
+          path: inputs/initial
+      - name: Reconcile every tensor and draw the layer map
+        run: |
+          python -m pip install --no-cache-dir numpy pandas matplotlib
+          python "$SURVEY/full/aggregate.py" inputs report --allow-partial
+          python "$SURVEY/full/make_plot.py" report/matrices.csv report
+      - name: Save all counts, raw rows and plots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ERGO-trap-report
+          if-no-files-found: error
+          path: report/
+          overwrite: true
+          retention-days: 14
+      - name: Require complete checkpoint coverage
+        run: |
+          test "$(wc -l < report/matrices.csv)" -eq 32833
+          test "$(wc -l < report/missing.csv)" -eq 1
+          test -s report/Ergo_All_Traps.pdf
+          test -s report/Ergo_All_Traps.png
+  save:
+    needs: report
+    if: ${{ !cancelled() && needs.report.result == 'success' && github.event_name == 'push' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/ww_ergo_traps
+      - uses: actions/download-artifact@v4
+        with:
+          name: ERGO-trap-report
+          path: experiments/ww_ergo_traps/full/results
+      - name: Record verified report on its own results branch
+        run: |
+          branch="results/ergo-all-layers-$GITHUB_RUN_ID"
+          git switch -c "$branch"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          cd "$SURVEY/full/results"
+          git add -f README.md matrices.csv missing.csv positive.csv vectors.csv evidence.jsonl.gz Ergo_All_Traps.png Ergo_All_Traps.pdf
+          git commit -m "ERGO complete per-matrix WeightWatcher trap results for run $GITHUB_RUN_ID"
+          git push origin "HEAD:refs/heads/$branch"
+          echo "[Open report](https://github.com/$GITHUB_REPOSITORY/tree/$branch/$SURVEY/full/results)" >> "$GITHUB_STEP_SUMMARY"
