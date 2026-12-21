@@ -43,6 +43,10 @@ jobs:
           echo "PYTHONPATH=$PWD/ww_source" >> "$GITHUB_ENV"
       - name: Check inventory, archived K and Q, real expert projections and streamed solver
         run: python "$SURVEY/pilot.py"
+      - name: Compare both expert Slope_MP results to WeightWatcher.analyze
+        run: |
+          python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 'torch==2.16.0'
+          python "$SURVEY/native_check.py"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -50,3 +54,138 @@ jobs:
           path: controls/
           retention-days: 7
           overwrite: true
+  compute:
+    needs: pilot
+    runs-on: ubuntu-24.04
+    timeout-minutes: 220
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        part: [0, 1, 126, 142, 143, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125]
+    env:
+      PART: ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            experiments/ww_ergo_spectra
+            experiments/ww_ergo_traps
+            experiments/ww_ergo/raw
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: ${{ env.WW_SHA }}
+          sparse-checkout: weightwatcher
+          path: ww_source
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install --no-cache-dir -r experiments/ww_ergo_traps/requirements.txt
+          test "$(git -C ww_source rev-parse HEAD)" = "$WW_SHA"
+          echo "PYTHONPATH=$PWD/ww_source" >> "$GITHUB_ENV"
+      - name: Compute spectra and run both power-law estimators on each matrix
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          python -m pip freeze > "out/env-$PART.txt"
+          if (( PART >= 142 )); then
+            export OPENBLAS_NUM_THREADS=4 OMP_NUM_THREADS=4 MKL_NUM_THREADS=4
+            python "$SURVEY/spectra.py" "$PART" 0 1
+          else
+            python "$SURVEY/spectra.py" "$PART" 0 2 &
+            a=$!
+            python "$SURVEY/spectra.py" "$PART" 1 2 &
+            b=$!
+            rc=0
+            wait "$a" || rc=1
+            wait "$b" || rc=1
+            exit "$rc"
+          fi
+      - name: Preserve original spectra and all fit outcomes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: spectra-${{ matrix.part }}
+          path: out/
+          compression-level: 1
+          retention-days: 7
+          if-no-files-found: error
+          overwrite: true
+  report:
+    needs: compute
+    if: ${{ !cancelled() && needs.compute.result != 'skipped' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      FIT_RUN: ${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            experiments/ww_ergo_spectra
+            experiments/ww_ergo_traps
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Gather the 144 spectral groups
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.FIT_RUN }}
+          pattern: spectra-*
+          path: inputs/
+      - name: Fetch existing correlation-trap measurements when available
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50723563636
+          name: ERGO-trap-report
+          path: traps/
+      - name: Validate membership, hashes, eigenvalues and fit coverage
+        run: |
+          python -m pip install --no-cache-dir -r experiments/ww_ergo_traps/requirements.txt
+          python "$SURVEY/report.py" inputs traps report
+          test -s report/ERGO_Alpha.pdf
+          test -s report/ERGO_Alpha.png
+      - name: Save the report and coverage audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ERGO-spectral-report
+          path: report/
+          if-no-files-found: error
+          retention-days: 14
+          overwrite: true
+  archive:
+    needs: report
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/ww_ergo_spectra
+      - uses: actions/download-artifact@v4
+        with:
+          name: ERGO-spectral-report
+          path: experiments/ww_ergo_spectra/results
+      - name: Save tables and plots on a new results branch
+        run: |
+          branch="results/ergo-spectra-$GITHUB_RUN_ID"
+          git switch -c "$branch"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          cd "$SURVEY/results"
+          git add -f -- *.csv README.md coverage.json ERGO_Alpha.pdf ERGO_Alpha.png
+          git commit -m "Checked ERGO spectra, paired fits and coverage for run $GITHUB_RUN_ID"
+          git push origin "HEAD:refs/heads/$branch"
+          echo "[Open the tables and plots](https://github.com/$GITHUB_REPOSITORY/tree/$branch/$SURVEY/results)" >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,91 @@
+name: Join saved ERGO fits and traps without refitting
+on:
+  push:
+    branches: ['experiment/ergo-join-fits-*']
+permissions:
+  contents: read
+  actions: read
+env:
+  WW_SHA: 8a82ea0e8c9e46c3f347499b74e16080ef19e474
+  SURVEY: experiments/ww_ergo_spectra
+  MPLBACKEND: Agg
+  PYTHONUNBUFFERED: '1'
+  OPENBLAS_NUM_THREADS: '2'
+  MKL_NUM_THREADS: '2'
+  OMP_NUM_THREADS: '2'
+  REQUIRE_TRAPS: 'yes'
+jobs:
+  report:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Select the saved spectral run
+        run: |
+          id="${GITHUB_REF_NAME#experiment/ergo-join-fits-}"
+          [[ "$id" =~ ^[0-9]+$ ]]
+          echo "FIT_RUN=$id" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            experiments/ww_ergo_spectra
+            experiments/ww_ergo_traps
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Gather the 144 spectral groups
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.FIT_RUN }}
+          pattern: spectra-*
+          path: inputs/
+      - name: Fetch existing correlation-trap measurements when available
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50723563636
+          name: ERGO-trap-report
+          path: traps/
+      - name: Validate membership, hashes, eigenvalues and fit coverage
+        run: |
+          python -m pip install --no-cache-dir -r experiments/ww_ergo_traps/requirements.txt
+          python "$SURVEY/report.py" inputs traps report
+          test -s report/ERGO_Alpha.pdf
+          test -s report/ERGO_Alpha.png
+      - name: Save the report and coverage audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ERGO-spectral-report
+          path: report/
+          if-no-files-found: error
+          retention-days: 14
+          overwrite: true
+  archive:
+    needs: report
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/ww_ergo_spectra
+      - uses: actions/download-artifact@v4
+        with:
+          name: ERGO-spectral-report
+          path: experiments/ww_ergo_spectra/results
+      - name: Save tables and plots on a new results branch
+        run: |
+          branch="results/ergo-spectra-$GITHUB_RUN_ID"
+          git switch -c "$branch"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          cd "$SURVEY/results"
+          git add -f -- *.csv README.md coverage.json ERGO_Alpha.pdf ERGO_Alpha.png
+          git commit -m "Checked ERGO spectra, paired fits and coverage for run $GITHUB_RUN_ID"
+          git push origin "HEAD:refs/heads/$branch"
+          echo "[Open the tables and plots](https://github.com/$GITHUB_REPOSITORY/tree/$branch/$SURVEY/results)" >> "$GITHUB_STEP_SUMMARY"
