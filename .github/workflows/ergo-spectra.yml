@@ -1,0 +1,52 @@
+name: ERGO full spectral analysis with WeightWatcher 0.9.3
+on:
+  push:
+    branches: [experiment/ergo-ww-spectra-v1]
+    paths: ['.github/workflows/ergo-spectra.yml', 'experiments/ww_ergo_spectra/**']
+permissions:
+  contents: read
+  actions: read
+env:
+  WW_SHA: 8a82ea0e8c9e46c3f347499b74e16080ef19e474
+  SURVEY: experiments/ww_ergo_spectra
+  MPLBACKEND: Agg
+  PYTHONUNBUFFERED: '1'
+  OPENBLAS_NUM_THREADS: '2'
+  MKL_NUM_THREADS: '2'
+  OMP_NUM_THREADS: '2'
+jobs:
+  pilot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            experiments/ww_ergo_spectra
+            experiments/ww_ergo_traps
+            experiments/ww_ergo/raw
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: ${{ env.WW_SHA }}
+          sparse-checkout: weightwatcher
+          path: ww_source
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install --no-cache-dir -r experiments/ww_ergo_traps/requirements.txt
+          test "$(git -C ww_source rev-parse HEAD)" = "$WW_SHA"
+          echo "PYTHONPATH=$PWD/ww_source" >> "$GITHUB_ENV"
+      - name: Check inventory, archived K and Q, real expert projections and streamed solver
+        run: python "$SURVEY/pilot.py"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ERGO-spectral-controls
+          path: controls/
+          retention-days: 7
+          overwrite: true
