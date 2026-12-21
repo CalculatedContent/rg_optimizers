@@ -1,0 +1,88 @@
+name: Ergo inventory and additional projection checks
+on:
+  push:
+    branches: [experiment/ergo-native-audit-v1]
+    paths: ['experiments/ww_ergo_traps/**','.github/workflows/ergo-native-audit.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  WW_SHA: 8a82ea0e8c9e46c3f347499b74e16080ef19e474
+  MPLBACKEND: Agg
+  PYTHONUNBUFFERED: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  SURVEY: experiments/ww_ergo_traps
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/ww_ergo_traps
+          persist-credentials: false
+      - run: |
+          python -m pip install requests
+          python -u "$SURVEY/audit.py" inventory
+      - uses: actions/upload-artifact@v4
+        with:
+          name: inventory
+          path: out/
+  analyze:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        start: [0,16,32,48]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/ww_ergo_traps
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: ${{ env.WW_SHA }}
+          sparse-checkout: weightwatcher
+          path: ww_source
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install --no-cache-dir -r "$SURVEY/requirements.txt"
+          python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 'torch==2.16.0'
+          test "$(git -C ww_source rev-parse HEAD)" = "$WW_SHA"
+
+      - name: Check routers in original layout
+        env:
+          START: ${{ matrix.start }}
+        run: |
+          export PYTHONPATH="$PWD/ww_source"
+          mkdir -p out
+          python -m pip freeze > out/packages.txt
+          seq "$START" "$(( START+15 ))" | grep -vx 0 | xargs -P 4 -I IDX python -u "$SURVEY/audit.py" gate IDX
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: router-${{ matrix.start }}
+          path: out/
+      - name: Check the separate value projections
+        if: always()
+        env:
+          START: ${{ matrix.start }}
+        run: |
+          export PYTHONPATH="$PWD/ww_source"
+          mkdir -p value
+          cd value
+          seq "$START" "$(( START+15 ))" | xargs -P 4 -I IDX python -u "../$SURVEY/audit.py" V IDX
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v-${{ matrix.start }}
+          path: value/out/
