@@ -1,0 +1,65 @@
+name: WSP Go and Qwen paired spectra WW 0.9.4
+on:
+  push:
+    branches: ['experiment/wsp-go-qwen-ww094-20261221']
+    paths: ['.github/workflows/wsp-go-qwen-094.yml', 'experiments/wsp_ww094/*.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  OPENBLAS_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  NUMEXPR_NUM_THREADS: '1'
+  MPLBACKEND: Agg
+  PYTHONUNBUFFERED: '1'
+  HF_HUB_DISABLE_XET: '1'
+  HF_HUB_DOWNLOAD_TIMEOUT: '120'
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        part: [go0, go1, q0, q1, q2, q3, q4, q5]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/wsp_ww094
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: 8fcfe6d1b358b790921ea4e2d8050686bf1963d6
+          path: wwsrc
+          sparse-checkout: weightwatcher
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned CPU build
+        run: |
+          python -m pip install -q --retries 5 'torch==2.9.1+cpu' --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -q --retries 5 ./wwsrc 'numpy>=2.1,<2.4' 'scipy<1.18' 'pandas<3' 'powerlaw==2.0.0' 'huggingface_hub>=0.34,<1'
+      - uses: actions/checkout@v4
+        if: startsWith(matrix.part, 'go')
+        with:
+          repository: RikiyaT/lm_understand-logs
+          ref: 4d09ba6d6a7e891dd8063974dfe81b3d78e3494f
+          sparse-checkout: exp6_go_from_scratch/networks
+          path: mit
+          persist-credentials: false
+      - name: Analyze all matrices and repeat matched trap permutations
+        run: |
+          if [ -d mit ]; then ln -s mit/exp6_go_from_scratch/networks go; fi
+          python experiments/wsp_ww094/runner.py ${{ matrix.part }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wsp-ww094-${{ matrix.part }}
+          path: results/
+          if-no-files-found: error
+          retention-days: 14
+          overwrite: true
