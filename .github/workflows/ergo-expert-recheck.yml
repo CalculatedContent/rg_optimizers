@@ -1,7 +1,7 @@
 name: Ergo expert 096 and neighboring controls
 on:
   push:
-    branches: [experiment/ergo-expert-recheck-v1]
+    branches: [experiment/ergo-expert-recheck-v2]
     paths: ['experiments/ww_ergo_traps/**','.github/workflows/ergo-expert-recheck.yml']
   workflow_dispatch:
 permissions:
@@ -52,7 +52,7 @@ jobs:
           python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 'torch==2.16.0'
           test "$(git -C ww_source rev-parse HEAD)" = "$WW_SHA"
 
-      - name: Read original expert by shard-local WeightWatcher ID
+      - name: Read original expert as a one-expert packed tensor
         env:
           ROLE: ${{ matrix.role }}
           EXPERT: ${{ matrix.expert }}
