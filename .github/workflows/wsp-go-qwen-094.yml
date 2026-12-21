@@ -55,6 +55,15 @@ jobs:
         run: |
           if [ -d mit ]; then ln -s mit/exp6_go_from_scratch/networks go; fi
           python experiments/wsp_ww094/runner.py ${{ matrix.part }}
+      - name: Record environment and matrix coverage
+        if: always()
+        run: |
+          mkdir -p results
+          python -m pip freeze > results/${{ matrix.part }}-packages.txt
+          if [ -f results/${{ matrix.part }}.csv ]; then
+            wc -l results/*.csv
+            python -c "import pandas as pd; d=pd.read_csv('results/${{ matrix.part }}.csv'); print(d.groupby(['model','status']).size().to_string())"
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
