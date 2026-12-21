@@ -2,8 +2,10 @@ name: WSP Go and Qwen paired spectra WW 0.9.4
 on:
   push:
     branches: ['experiment/wsp-go-qwen-ww094-20261221']
-    paths: ['.github/workflows/wsp-go-qwen-094.yml', 'experiments/wsp_ww094/*.py']
   workflow_dispatch:
+concurrency:
+  group: wsp-ww094-20261221
+  cancel-in-progress: false
 permissions:
   contents: read
 env:
