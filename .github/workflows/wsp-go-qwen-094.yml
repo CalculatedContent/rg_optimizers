@@ -2,6 +2,7 @@ name: WSP Go and Qwen paired spectra WW 0.9.4
 on:
   push:
     branches: ['experiment/wsp-go-qwen-ww094-20261221']
+    paths: ['experiments/wsp_ww094/*.py']
   workflow_dispatch:
 concurrency:
   group: wsp-ww094-20261221
@@ -19,6 +20,7 @@ env:
   HF_HUB_DOWNLOAD_TIMEOUT: '120'
 jobs:
   scan:
+    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[wsp-admin]')
     runs-on: ubuntu-latest
     timeout-minutes: 55
     strategy:

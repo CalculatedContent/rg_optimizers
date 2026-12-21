@@ -1,0 +1,26 @@
+name: Keep the original WSP run and stop duplicate submissions
+on:
+  push:
+    branches: ['experiment/wsp-go-qwen-ww094-20261221']
+    paths: ['.github/workflows/wsp-retire-duplicates.yml']
+permissions:
+  actions: write
+jobs:
+  retire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check each duplicate against its recorded experiment commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          stop_duplicate() {
+            info=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$1")
+            echo "$info" | jq -e --arg sha "$2" --arg branch "$GITHUB_REF_NAME" '.head_sha==$sha and .head_branch==$branch and .path==".github/workflows/wsp-go-qwen-094.yml"' >/dev/null
+            if [ "$(echo "$info" | jq -r .status)" != completed ]; then
+              gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$1/cancel"
+            fi
+          }
+          stop_duplicate 50916508931 bb8010093ced6e9f7922295949c9f2ab61da310b
+          stop_duplicate 50916651654 7a46d61375fa71d04a219b016b703ee9d1c6adea
