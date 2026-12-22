@@ -1,0 +1,68 @@
+name: Shakespeare dense replay and calibration
+on:
+  push:
+    branches: [experiment/shakespeare-activation-compression-1340]
+    paths:
+      - .github/workflows/shakespeare-moments.yml
+      - experiments/shakespeare_activation/prepare.py
+permissions:
+  contents: read
+  actions: read
+env:
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  E: experiments/shakespeare_activation
+  PYTHONPATH: frozen/short_test_adamw_graft/experiments/2026-11-24_five_seeds/frozen_source/short_test
+jobs:
+  calibrate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [adamw,sgdm]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/shakespeare_activation
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: c98a8d5b6d5828da2b6c2fd2d98291dcc2997eb8
+          path: frozen
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/frozen_source/
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/data/
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.3.5 scipy==1.17.0
+      - run: python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
+      - uses: actions/checkout@v4
+        if: matrix.arm == 'adamw'
+        with:
+          ref: 5703e5f10c2551ee6164fad7498c0162216ddc1d
+          path: long
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /short_test_adamw_graft/experiments/2026-11-30_adamw_long100k/results/runs/native/seed_1340/checkpoint_100000.zip
+          persist-credentials: false
+      - if: matrix.arm == 'adamw'
+        run: test "$(git hash-object long/short_test_adamw_graft/experiments/2026-11-30_adamw_long100k/results/runs/native/seed_1340/checkpoint_100000.zip)" = 19fc3098ae4221d492380f943d837869a22a764d
+      - uses: actions/download-artifact@v4
+        if: matrix.arm == 'sgdm'
+        with:
+          name: sgdm-five
+          run-id: 48641625757
+          github-token: ${{ github.token }}
+          path: sgdm
+      - name: Replay validation loss and measure dense training activations
+        run: python -u "$E/prepare.py" ${{ matrix.arm }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prepared-${{ matrix.arm }}
+          path: prepared/
+          if-no-files-found: error
+          retention-days: 90
