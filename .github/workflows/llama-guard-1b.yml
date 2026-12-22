@@ -1,0 +1,49 @@
+name: Llama Guard 3 1B paired base analysis
+on:
+  push:
+    branches: [experiment/llama-guard-1b-20261221]
+    paths: ['.github/workflows/llama-guard-1b.yml','experiments/guard1b/download.py','experiments/guard1b/measure.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  MPLBACKEND: Agg
+  OMP_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  NUMEXPR_NUM_THREADS: '1'
+  PYTHONUNBUFFERED: '1'
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: experiments/guard1b
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/guard1b
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify and download both models and install pinned WW 0.9.4
+        run: |
+          mkdir -p results
+          python download.py &
+          fetch=$!
+          python -m pip install -q torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -q 'https://github.com/CalculatedContent/WeightWatcher/archive/8fcfe6d1b358b790921ea4e2d8050686bf1963d6.zip' 'numpy==2.2.6' 'pandas<3' 'powerlaw==1.5' 'safetensors>=0.5,<1' 'scikit-learn<1.8'
+          python -m pip freeze > results/env.txt
+          wait "$fetch"
+      - name: Fit 112 Guard minus Base matrices with MLE and Slope-MP
+        run: python measure.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: guard1b-ww
+          path: experiments/guard1b/results
+          if-no-files-found: warn
+          retention-days: 60
