@@ -12,47 +12,50 @@ env:
   MKL_NUM_THREADS: '1'
   EXP: experiments/variational_ecs_mlp
 jobs:
-  replay:
+  sweep:
     runs-on: ubuntu-latest
+    timeout-minutes: 22
     strategy:
       fail-fast: false
+      max-parallel: 12
       matrix:
         dataset: [MNIST, Fashion]
         seed: [33001, 33002]
-    timeout-minutes: 15
+        layer: [FC1, FC2, joint]
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: false
+          sparse-checkout: /experiments/variational_ecs_mlp/
           sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: 9b3b8f601de0ce40333bd1981657b4a85717ad3c
+          persist-credentials: false
+          path: ww_source
           sparse-checkout: |
-            /experiments/variational_ecs_mlp/
-            /experiments/adamw_modified/2026-11-15_fashion_mnist_mlp_experiment02/verification/Data_Provenance.json
-            /experiments/adamw_modified/2026-11-15_fashion_mnist_mlp_experiment02/recovery/split.npz
-            /experiments/adamw_modified/2026-11-16_mnist_adamw_augmented120/Data_Provenance.json
+            /weightwatcher/WW_sharp_mp.py
+            /weightwatcher/WW_fit_backends.py
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Restore the archived seed
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if [ "${{ matrix.dataset }}" = MNIST ]; then
-            run=43872338938
-            name=MNIST-AdamW-Augmented120-Seed
-          else
-            run=43864280628
-            name=Fashion-AdamW-Paired120-Seed
-          fi
-          gh run download "$run" -R "$GITHUB_REPOSITORY" -n "${name}${{ matrix.seed }}" -D download
-      - name: Check archived logits, predictions, model and split hashes
-        run: |
-          pip install numpy==2.3.5
-          pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
-          python -u "$EXP/prepare.py" ${{ matrix.dataset }} ${{ matrix.seed }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
           name: verified-${{ matrix.dataset }}-${{ matrix.seed }}
           path: verified
-          retention-days: 2
+          github-token: ${{ github.token }}
+          run-id: 50950578811
+      - name: Optimize and evaluate frozen MLP projectors
+        run: |
+          pip install numpy==2.3.5 scipy==1.17.0
+          mkdir -p "$EXP/wwpkg"
+          cp ww_source/weightwatcher/WW_{sharp_mp,fit_backends}.py "$EXP/wwpkg/"
+          python -u "$EXP/sweep.py" ${{ matrix.layer }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ecs-${{ matrix.dataset }}-${{ matrix.seed }}-${{ matrix.layer }}
+          path: results/
+          retention-days: 90
           if-no-files-found: error
