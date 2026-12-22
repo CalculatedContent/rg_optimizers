@@ -1,0 +1,29 @@
+name: Variational ECS on archived MLPs
+on:
+  push:
+    branches: [experiment/variational-ecs-mlp-20261221]
+    paths: ['.github/workflows/variational-ecs-mlp.yml', 'experiments/variational_ecs_mlp/**']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /.github/workflows/variational-ecs-mlp.yml
+          persist-credentials: false
+      - name: Locate archived SGDM inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git ls-tree -r --name-only HEAD | grep -Ei '(mnist|fashion|split.npz|idx[13]-ubyte|setol)' | grep -E '\.(gz|npz|zip|pt|pth|npy|yml|tar|bz2)$' | cut -c1-180 | head -95 || true
+          for run in 49064333418 43711325491; do
+            if [ $run = 49064333418 ]; then name=setol-seed-1-lr-0.16; else name=Fashion-Clean-Seed31001; fi
+            gh run download $run -R "$GITHUB_REPOSITORY" -n "$name" -D "$name"
+            find "$name" -type f | grep -E '.*(npz|sgdm.*/epoch_020.pt|sgdm.*/[^/]+pt|\.zip|\.tar.*)$' | head -45 || true
+            find "$name" -type f | head -6 || true
+          done
