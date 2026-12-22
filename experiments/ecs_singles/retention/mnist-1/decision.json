@@ -1,0 +1,97 @@
+{
+  "dataset": "mnist",
+  "seed": 1,
+  "dense": {
+    "errors": 117,
+    "changed": 0,
+    "ce": 0.07738243355375193
+  },
+  "choices": {
+    "original": {
+      "method": "original",
+      "rank1": 176,
+      "rank2": 120,
+      "fc1": "original_1_176_0.03",
+      "fc2": "original_2_120_0.03",
+      "params": 202186,
+      "bytes": 1618000,
+      "errors": 121,
+      "changed": 49,
+      "ce": 0.08680575482510494
+    },
+    "moment": {
+      "method": "moment",
+      "rank1": 96,
+      "rank2": 80,
+      "fc1": "moment_1_96_0",
+      "fc2": "moment_2_80_0",
+      "params": 128266,
+      "bytes": 1026640,
+      "errors": 117,
+      "changed": 21,
+      "ce": 0.07769686229499682
+    },
+    "updated": {
+      "method": "updated",
+      "rank1": 96,
+      "rank2": 80,
+      "fc1": "updated_1_96_0",
+      "fc2": "updated_2_80_0",
+      "params": 128266,
+      "bytes": 1026640,
+      "errors": 117,
+      "changed": 21,
+      "ce": 0.07769686229499682
+    },
+    "lowest_error": {
+      "method": "moment",
+      "rank1": 208,
+      "rank2": 144,
+      "fc1": "moment_1_208_0",
+      "fc2": "moment_2_144_0",
+      "params": 229130,
+      "bytes": 1833552,
+      "errors": 113,
+      "changed": 6,
+      "ce": 0.07721575060531416
+    },
+    "smallest": {
+      "method": "moment",
+      "rank1": 96,
+      "rank2": 80,
+      "fc1": "moment_1_96_0",
+      "fc2": "moment_2_80_0",
+      "params": 128266,
+      "bytes": 1026640,
+      "errors": 117,
+      "changed": 21,
+      "ce": 0.07769686229499682
+    },
+    "agreement": {
+      "method": "moment",
+      "rank1": 255,
+      "rank2": 254,
+      "fc1": "moment_1_255_0",
+      "fc2": "moment_2_254_0",
+      "params": 268789,
+      "bytes": 2150824,
+      "errors": 118,
+      "changed": 1,
+      "ce": 0.07738008379172463
+    },
+    "updated_tail": {
+      "method": "updated",
+      "rank1": 51,
+      "rank2": 9,
+      "fc1": "updated_1_51_0",
+      "fc2": "updated_2_9_80",
+      "params": 58048,
+      "bytes": 464896,
+      "errors": 259,
+      "changed": 211,
+      "ce": 0.18809687374966153
+    }
+  },
+  "dense_sha256": "3dedf1f981404a236f95c0caffcb675d04a665f9004762b6bd4dbabc30f2103b",
+  "packed_sha256": "a806b7cc8a83b390af488810861a99e642ccd361d5e8ec0041bfa9c8ef7a4031"
+}
