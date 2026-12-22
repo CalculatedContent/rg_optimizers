@@ -1,0 +1,92 @@
+name: Shakespeare guard WeightWatcher updates
+on:
+  push:
+    branches: [experiment/shakespeare-guard-scaling-20261222]
+    paths: ['.github/workflows/guard-deltas.yml','experiments/shakespeare_guard/delta_guard.py']
+  workflow_dispatch:
+    inputs:
+      trace_run:
+        description: Run with guard-states artifacts
+        default: '51200019390'
+        type: string
+        required: true
+permissions:
+  contents: read
+  actions: read
+env:
+  OMP_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  NUMEXPR_NUM_THREADS: '1'
+  MPLBACKEND: Agg
+  PYTHONUNBUFFERED: '1'
+jobs:
+  delta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [1340,1341,1342,1343,1344]
+    defaults:
+      run:
+        working-directory: experiments/shakespeare_guard
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/shakespeare_guard
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install pinned CPU PyTorch and WeightWatcher
+        run: |
+          python -m pip install -q torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -q 'https://github.com/CalculatedContent/WeightWatcher/archive/8fcfe6d1b358b790921ea4e2d8050686bf1963d6.zip' 'numpy==2.2.6' 'pandas<3' 'powerlaw==1.5' 'scikit-learn<1.8'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.trace_run || '51200019390' }}
+          pattern: guard-states-${{ matrix.seed }}-*
+          merge-multiple: true
+          path: experiments/shakespeare_guard/download
+      - name: Analyze differences from this seed's expanded, untuned checkpoint
+        run: python delta_guard.py ${{ matrix.seed }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: delta-fits-${{ matrix.seed }}
+          path: experiments/shakespeare_guard/updates/*.csv
+          retention-days: 90
+          if-no-files-found: error
+  combine:
+    runs-on: ubuntu-latest
+    needs: delta
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: delta-fits-*
+          path: results
+          merge-multiple: true
+      - name: Verify and join 100 nonzero checkpoints
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import collections,csv
+          paths=sorted(Path('results').glob('delta_*.csv'))
+          assert len(paths)==5
+          rows=[r for p in paths for r in csv.DictReader(p.open())]
+          c=collections.Counter((r['seed'],r['n'],r['protocol'],r['step']) for r in rows)
+          assert len(c)==100 and set(c.values())=={26}
+          assert not any(int(r['step'])==0 or r['kind']!='dW' for r in rows)
+          with open('Shakespeare_Guard_DeltaW.csv','w',newline='') as f:
+              w=csv.DictWriter(f,fieldnames=rows[0]);w.writeheader();w.writerows(rows)
+          print(len(rows),'updates,',sum(int(r['slope_ok']) for r in rows),'valid Slope-MP fits')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shakespeare-guard-updates
+          path: Shakespeare_Guard_DeltaW.csv
+          retention-days: 90
