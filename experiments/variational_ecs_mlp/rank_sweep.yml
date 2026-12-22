@@ -1,0 +1,61 @@
+name: Variational ECS on archived MLPs
+on:
+  push:
+    branches: [experiment/variational-ecs-mlp-20261221]
+    paths: ['.github/workflows/variational-ecs-mlp.yml', 'experiments/variational_ecs_mlp/**']
+permissions:
+  contents: read
+  actions: read
+env:
+  OMP_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  EXP: experiments/variational_ecs_mlp
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        dataset: [MNIST, Fashion]
+        seed: [33001, 33002]
+        layer: [FC1, FC2, joint]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: /experiments/variational_ecs_mlp/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: 9b3b8f601de0ce40333bd1981657b4a85717ad3c
+          persist-credentials: false
+          path: ww_source
+          sparse-checkout: |
+            /weightwatcher/WW_sharp_mp.py
+            /weightwatcher/WW_fit_backends.py
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-${{ matrix.dataset }}-${{ matrix.seed }}
+          path: verified
+          github-token: ${{ github.token }}
+          run-id: 50950578811
+      - name: Optimize and evaluate frozen MLP projectors
+        run: |
+          pip install numpy==2.3.5 scipy==1.17.0
+          mkdir -p "$EXP/wwpkg"
+          cp ww_source/weightwatcher/WW_{sharp_mp,fit_backends}.py "$EXP/wwpkg/"
+          python -u "$EXP/sweep.py" ${{ matrix.layer }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ecs-${{ matrix.dataset }}-${{ matrix.seed }}-${{ matrix.layer }}
+          path: results/
+          retention-days: 90
+          if-no-files-found: error

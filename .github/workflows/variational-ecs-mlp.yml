@@ -1,4 +1,4 @@
-name: Variational ECS on archived MLPs
+name: Variational ECS initialization control
 on:
   push:
     branches: [experiment/variational-ecs-mlp-20261221]
@@ -21,7 +21,7 @@ jobs:
       matrix:
         dataset: [MNIST, Fashion]
         seed: [33001, 33002]
-        layer: [FC1, FC2, joint]
+        layer: [FC1, FC2]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -52,10 +52,10 @@ jobs:
           pip install numpy==2.3.5 scipy==1.17.0
           mkdir -p "$EXP/wwpkg"
           cp ww_source/weightwatcher/WW_{sharp_mp,fit_backends}.py "$EXP/wwpkg/"
-          python -u "$EXP/sweep.py" ${{ matrix.layer }}
+          python -u "$EXP/control.py" ${{ matrix.layer }}
       - uses: actions/upload-artifact@v4
         with:
-          name: ecs-${{ matrix.dataset }}-${{ matrix.seed }}-${{ matrix.layer }}
+          name: init-${{ matrix.dataset }}-${{ matrix.seed }}-${{ matrix.layer }}
           path: results/
           retention-days: 90
           if-no-files-found: error
