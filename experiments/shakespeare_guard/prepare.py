@@ -5,7 +5,8 @@ import io
 import json
 import math
 from pathlib import Path
-import subprocess
+import requests
+import os
 import time
 import zipfile
 
@@ -48,15 +49,18 @@ def require(ok, msg):
 
 
 def github(path):
-    """Use Actions' read-only GH_TOKEN. No credentials in URLs or logs."""
+    """Read raw bytes without text conversion, stripping auth on redirected hosts."""
     for attempt in range(3):
         try:
-            return subprocess.check_output(
-                ["gh", "api", f"repos/{REPO}/{path}", "-H",
-                 "Accept: application/vnd.github.raw+json"], timeout=120)
-        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
-            if attempt == 2:
-                raise
+            headers={"Accept":"application/vnd.github.raw+json" if path.startswith("contents/") else "application/vnd.github+json"}
+            if os.getenv("GH_TOKEN"):
+                headers["Authorization"]="Bearer "+os.environ["GH_TOKEN"]
+            result=requests.get(f"https://api.github.com/repos/{REPO}/{path}",headers=headers,timeout=120)
+            if result.status_code!=200:
+                raise requests.RequestException(f"Archive status {result.status_code}")
+            return result.content
+        except requests.RequestException:
+            if attempt == 2: raise
             time.sleep(2 ** attempt)
 
 
@@ -69,7 +73,7 @@ def original_checkpoint(seed):
     remote = f"actions/artifacts/{artifact}/zip"
     try:
         archive = github(remote)
-    except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+    except requests.RequestException:
         # This permanent copy survives the Actions artifact retention window.
         remote = (f"{ROOT}/2026-11-30_adamw_long100k/results/runs/native/"
                   f"seed_{seed}/checkpoint_100000.zip")
