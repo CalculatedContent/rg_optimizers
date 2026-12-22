@@ -1,0 +1,84 @@
+name: Coupled Cluster Compression for Neural Networks
+on:
+  workflow_dispatch:
+    inputs:
+      training_run:
+        description: Training run ID (leave empty to retrain seed 1)
+        required: false
+        type: string
+  push:
+    branches: [experiment/ecs-singles-mnist-fashion]
+    paths:
+      - .github/workflows/ecs-singles.yml
+      - experiments/ecs_singles/*.py
+      - '!experiments/ecs_singles/train.py'
+permissions:
+  contents: read
+  actions: read
+env:
+  TRAIN_RUN: ${{ github.event_name == 'push' && '50976647869' || inputs.training_run }}
+jobs:
+  compress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        dataset: [mnist, fashion]
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/ecs_singles
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install numpy==2.3.5 scipy==1.17.0
+      - name: Get pinned WeightWatcher 0.9.4 Slope-MP source
+        uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: 8fcfe6d1b358b790921ea4e2d8050686bf1963d6
+          path: ww_source
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /weightwatcher/WW_sharp_mp.py
+            /weightwatcher/WW_fit_backends.py
+          persist-credentials: false
+      - name: Prepare the CPU estimator and verify rotation derivatives
+        run: |
+          mkdir -p experiments/ecs_singles/wwpkg
+          cp ww_source/weightwatcher/WW_{sharp_mp,fit_backends}.py experiments/ecs_singles/wwpkg/
+          python experiments/ecs_singles/check_singles.py
+      - name: Restore independent seed-1 checkpoint
+        if: env.TRAIN_RUN != ''
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ env.TRAIN_RUN }}
+          github-token: ${{ github.token }}
+          name: trained-${{ matrix.dataset }}-1
+          path: out/${{ matrix.dataset }}-1
+      - name: Train a fresh checkpoint when no run ID is supplied
+        if: env.TRAIN_RUN == ''
+        run: python -u experiments/ecs_singles/train.py ${{ matrix.dataset }} 1
+      - name: Fit Slope-MP, solve singles, select on validation and freeze
+        run: |
+          python -u experiments/ecs_singles/freeze.py out/${{ matrix.dataset }}-1
+          sha256sum out/${{ matrix.dataset }}-1/frozen.json
+      - name: Evaluate all fixed models on the official 10000 images
+        run: python -u experiments/ecs_singles/evaluate.py out/${{ matrix.dataset }}-1
+      - name: Render error and occupation plots
+        run: |
+          python -m pip install matplotlib==3.10.8
+          python experiments/ecs_singles/plot.py out/${{ matrix.dataset }}-1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ccc-${{ matrix.dataset }}-1
+          path: out/${{ matrix.dataset }}-1/
+          if-no-files-found: error
+          retention-days: 90
