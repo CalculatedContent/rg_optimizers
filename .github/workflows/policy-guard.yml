@@ -1,0 +1,67 @@
+name: Shakespeare six policy guard
+on:
+  push:
+    branches: [experiment/shakespeare-guard-policy-20261222]
+    paths: [".github/workflows/policy-guard.yml","experiments/shakespeare_guard/policy*.py"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  OMP_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  NUMEXPR_NUM_THREADS: '1'
+  MPLBACKEND: Agg
+  PYTHONUNBUFFERED: '1'
+  WW_CACHE_KDE: '1'
+  TRAIN_ID: '50996895833'
+  TRAIN_SHA: '97fdc71bf7122f5fa07ebdc7b0830b282cc6ecb3'
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [1340,1341,1342,1343,1344]
+    defaults:
+      run:
+        working-directory: experiments/shakespeare_guard
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/shakespeare_guard
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install CPU Torch and WeightWatcher source
+        run: |
+          python -m pip install -q torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -q 'https://github.com/CalculatedContent/WeightWatcher/archive/8fcfe6d1b358b790921ea4e2d8050686bf1963d6.zip' 'numpy==2.2.6' 'pandas<3' 'powerlaw==1.5' 'scikit-learn<1.8'
+          python -m pip freeze > env.txt
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.TRAIN_ID }}
+          name: shakespeare-trained-${{ matrix.seed }}
+          path: experiments/shakespeare_guard
+      - run: python policy_train.py ${{ matrix.seed }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: policy-results-${{ matrix.seed }}
+          path: |
+            experiments/shakespeare_guard/policy_results/
+            experiments/shakespeare_guard/env.txt
+          retention-days: 60
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: policy-states-${{ matrix.seed }}
+          path: experiments/shakespeare_guard/policy_states/
+          retention-days: 30
+          if-no-files-found: error
