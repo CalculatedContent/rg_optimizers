@@ -1,0 +1,11 @@
+# Qwen3.5-2B Base · one projection at a time
+
+This branch runs one independent old ERG truncated SVD intervention per logical matrix in the text transformer. All 228 interventions and both controls use the same 64 non-overlapping WikiText-2 raw test windows of 256 next-token predictions. Q, K and V in linear attention and the per-head query and gate in full attention have separate ranks and interventions. We leave the tied embeddings and output head, norms, convolutions, vision and MTP untouched. There is no training or fine-tuning.
+
+The model, tokenizer and test file are pinned by revision and SHA-256 in Q35.json and dataset.json. The workflow verifies the WeightWatcher source and recomputes the old 1/M rank on the FP64 Gram eigenvalues using both native old ERG routines. The rank table records a prior run and is checked against the new computation. All predictions and full-vocabulary losses use FP32 reconstructed projections. Matrix IDs index the CSV from zero, and block numbering starts at zero.
+
+The branch's GitHub Actions workflow runs 19 independent groups of 12 matrices balanced by position. Within a group each intervention branches from the original network at the selected block and runs through all remaining unchanged blocks. Original weights are restored and compared with the checkpoint after each group of interventions at a block. Shard 19 separately scores the dense and all-truncated controls.
+
+For local reproduction, install the CPU build of PyTorch 2.7.1 on Python 3.12, install requirements.txt and set SCRATCH and QDIR to scratch and model directories, and DATA to test.parquet in the working directory. Run python fetch.py, then python ablate.py for each integer 0 through 19 as its single argument. Run python collect.py with all part files under parts. The collector checks all labels, controls, arm IDs and finite scores before ranking by mean loss increase. Its outputs are complete/ranked.csv, complete/summary.json and complete/scores.npz with per-token results and paired comparisons.
+
+Data attribution goes to Merity, Xiong, Bradbury and Socher and contributing Wikipedia authors for WikiText-2 (CC BY-SA 3.0). See the pinned dataset revision for terms.
