@@ -1,0 +1,72 @@
+name: Shakespeare Guard transfer and trap checks
+on:
+  push:
+    branches: [experiment/shakespeare-guard-20261221]
+    paths: ['.github/workflows/checks-guard.yml','experiments/shakespeare_guard/check_transfer.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  OMP_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  NUMEXPR_NUM_THREADS: '1'
+  MPLBACKEND: Agg
+  PYTHONUNBUFFERED: '1'
+  WW_CACHE_KDE: '1'
+  TRAIN_ID: '50996895833'
+  TRAIN_SHA: '97fdc71bf7122f5fa07ebdc7b0830b282cc6ecb3'
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [1340,1341,1342,1343,1344]
+    defaults:
+      run:
+        working-directory: experiments/shakespeare_guard
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/shakespeare_guard
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install CPU Torch and WeightWatcher source
+        run: |
+          python -m pip install -q torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -q 'https://github.com/CalculatedContent/WeightWatcher/archive/8fcfe6d1b358b790921ea4e2d8050686bf1963d6.zip' 'numpy==2.2.6' 'pandas<3' 'powerlaw==1.5' 'scikit-learn<1.8'
+          python -m pip freeze > env.txt
+      - name: Check paired training artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SEED: ${{ matrix.seed }}
+        run: |
+          for i in $(seq 1 40); do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$TRAIN_ID/artifacts" --jq '.artifacts[].name' | grep -Fxq "shakespeare-trained-$SEED"; then exit 0; fi
+            if [[ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$TRAIN_ID" --jq .status)" == completed ]]; then break; fi
+            sleep 10
+          done
+          echo "Missing training artifact $SEED"
+          exit 1
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.TRAIN_ID }}
+          name: shakespeare-trained-${{ matrix.seed }}
+          path: experiments/shakespeare_guard
+      - name: Test unseen wording and repeat four trap permutations
+        run: |
+          python check_transfer.py ${{ matrix.seed }}
+          cp env.txt checks/${{ matrix.seed }}/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shakespeare-checks-${{ matrix.seed }}
+          path: experiments/shakespeare_guard/checks/
+          if-no-files-found: error
+          retention-days: 60
