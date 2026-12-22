@@ -1,0 +1,39 @@
+name: CCC training on MNIST and Fashion-MNIST
+on:
+  workflow_dispatch:
+  push:
+    branches: [experiment/ecs-singles-mnist-fashion]
+    paths:
+      - .github/workflows/ecs-singles-train.yml
+      - experiments/ecs_singles/train.py
+permissions:
+  contents: read
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        dataset: [mnist, fashion]
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/ecs_singles
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install numpy==2.3.5 scipy==1.17.0
+      - name: Train seed 1 on 50000 images
+        run: python -u experiments/ecs_singles/train.py ${{ matrix.dataset }} 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trained-${{ matrix.dataset }}-1
+          path: out/${{ matrix.dataset }}-1/
+          if-no-files-found: error
+          retention-days: 90
