@@ -1,0 +1,77 @@
+name: Shakespeare independent activation compression
+on:
+  push:
+    branches: [experiment/shakespeare-activation-compression-1340]
+    paths:
+      - .github/workflows/shakespeare-activation.yml
+      - experiments/shakespeare_activation/study.py
+      - experiments/shakespeare_activation/matrix.py
+      - experiments/shakespeare_activation/engine.py
+permissions:
+  contents: read
+  actions: read
+env:
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  E: experiments/shakespeare_activation
+  PYTHONPATH: frozen/short_test_adamw_graft/experiments/2026-11-24_five_seeds/frozen_source/short_test
+jobs:
+  compress:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [adamw,sgdm]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/shakespeare_activation
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: c98a8d5b6d5828da2b6c2fd2d98291dcc2997eb8
+          path: frozen
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/frozen_source/
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/data/
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.3.5 scipy==1.17.0
+      - run: python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: 8fcfe6d1b358b790921ea4e2d8050686bf1963d6
+          path: ww_source
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /weightwatcher/WW_sharp_mp.py
+            /weightwatcher/WW_fit_backends.py
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: prepared-${{ matrix.arm }}
+          github-token: ${{ github.token }}
+          run-id: 50983303947
+          path: prepared
+      - name: Sweep each projection independently on validation and freeze joint ranks
+        run: |
+          mkdir -p "$E/wwpkg"
+          cp ww_source/weightwatcher/WW_{sharp_mp,fit_backends}.py "$E/wwpkg/"
+          python -u "$E/study.py" freeze
+      - name: Replay frozen models on the full test split
+        run: python -u "$E/study.py" test
+      - name: Audit test scores and compute paired intervals
+        run: python "$E/audit.py" output
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compression-${{ matrix.arm }}
+          path: output/
+          if-no-files-found: error
+          retention-days: 90
