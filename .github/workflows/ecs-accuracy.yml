@@ -1,0 +1,55 @@
+name: CCC accuracy retention at reduced rank
+on:
+  push:
+    branches: [experiment/ecs-singles-mnist-fashion]
+    paths:
+      - .github/workflows/ecs-accuracy.yml
+      - 'experiments/ecs_singles/retention/*.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  retention:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        dataset: [mnist, fashion]
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      PYTHONPATH: experiments/ecs_singles
+      SRC: experiments/ecs_singles/retention
+      DIR: out/${{ matrix.dataset }}-1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/ecs_singles
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install numpy==2.3.5 scipy==1.17.0
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 50976647869
+          github-token: ${{ github.token }}
+          name: trained-${{ matrix.dataset }}-1
+          path: out/${{ matrix.dataset }}-1
+      - name: Check the rotation derivative and the compact factorization
+        run: python "$SRC/test.py"
+      - name: Select independent rotations and lock ranks with development data
+        run: |
+          python -u "$SRC/design.py" "$DIR"
+          sha256sum "$DIR/decision.json"
+      - name: Measure error counts and prediction agreement with locked choices
+        run: python -u "$SRC/examine.py" "$DIR"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: retention-${{ matrix.dataset }}-1
+          path: out/${{ matrix.dataset }}-1/
+          if-no-files-found: error
+          retention-days: 90
