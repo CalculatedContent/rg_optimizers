@@ -1,0 +1,124 @@
+name: Shakespeare guard accuracy and WeightWatcher alpha
+on:
+  push:
+    branches: [experiment/shakespeare-guard-scaling-20261222]
+    paths: [".github/workflows/guard-traces.yml","experiments/shakespeare_guard/trace_*.py"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  OMP_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  NUMEXPR_NUM_THREADS: '1'
+  MPLBACKEND: Agg
+  PYTHONUNBUFFERED: '1'
+  WW_CACHE_KDE: '1'
+  TRAIN_ID: '50996895833'
+  TRAIN_SHA: '97fdc71bf7122f5fa07ebdc7b0830b282cc6ecb3'
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        subset: [focus, small, medium, large]
+        seed: [1340,1341,1342,1343,1344]
+        include:
+          - subset: focus
+            sizes: '500'
+          - subset: small
+            sizes: '1000 2000'
+          - subset: medium
+            sizes: '4000'
+          - subset: large
+            sizes: '8000'
+    defaults:
+      run:
+        working-directory: experiments/shakespeare_guard
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/shakespeare_guard
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install CPU Torch and WeightWatcher source
+        run: |
+          python -m pip install -q torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -q 'https://github.com/CalculatedContent/WeightWatcher/archive/8fcfe6d1b358b790921ea4e2d8050686bf1963d6.zip' 'numpy==2.2.6' 'pandas<3' 'powerlaw==1.5' 'scikit-learn<1.8'
+          python -m pip freeze > env.txt
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.TRAIN_ID }}
+          name: shakespeare-trained-${{ matrix.seed }}
+          path: experiments/shakespeare_guard
+      - name: Capture training, validation, independent prompts and perplexity
+        run: python trace_guard.py ${{ matrix.seed }} ${{ matrix.sizes }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: guard-states-${{ matrix.seed }}-${{ matrix.subset }}
+          path: |
+            experiments/shakespeare_guard/trace_states/
+            experiments/shakespeare_guard/trace_results/
+            experiments/shakespeare_guard/env.txt
+          retention-days: 14
+          if-no-files-found: error
+      - name: Measure Slope-MP and MLE on all four blocks and both embeddings
+        run: python trace_alphas.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: guard-alpha-${{ matrix.seed }}-${{ matrix.subset }}
+          path: experiments/shakespeare_guard/trace_results/*.csv
+          retention-days: 60
+          if-no-files-found: error
+  combine:
+    needs: measure
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: guard-alpha-*
+          path: all
+          merge-multiple: true
+      - name: Verify checkpoint and matrix coverage
+        run: |
+          python - <<'PY'
+          import csv,collections,pathlib,math
+          root=pathlib.Path('all')
+          def read(k):
+              files=sorted(root.glob(k+'_*.csv'))
+              assert len(files)==20
+              rows=[r for f in files for r in csv.DictReader(f.open())]
+              with (root/(k+'.csv')).open('w',newline='') as stream:
+                  w=csv.DictWriter(stream,fieldnames=rows[0]);w.writeheader();w.writerows(rows)
+              return rows
+          acc=read('accuracy')
+          alpha=read('alpha')
+          key=lambda r:(r['seed'],r['n'],r['protocol'],r['step'],r['sha'])
+          counts=collections.Counter(map(key,alpha))
+          assert len(acc)==len(counts)==105 and len(alpha)==2730
+          assert set(counts)==set(map(key,acc)) and set(counts.values())=={26}
+          assert len(set((key(r),r['block'],r['role']) for r in alpha))==len(alpha)
+          for s in range(1340,1345):
+              u=[r for r in acc if int(r['seed'])==s]
+              assert len(u)==21
+              assert len([r for r in u if int(r['n'])==500 and r['protocol']=='fixed'])==13
+              assert {int(r['n']) for r in u}=={500,1000,2000,4000,8000}
+          print('Checkpoints',len(acc),'matrix fits',len(alpha),'successful Slope-MP',sum(int(r['slope_ok']) for r in alpha))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shakespeare-guard-accuracy-alpha
+          path: |
+            all/accuracy.csv
+            all/alpha.csv
+          retention-days: 90
