@@ -6,24 +6,53 @@ on:
 permissions:
   contents: read
   actions: read
+env:
+  OMP_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  EXP: experiments/variational_ecs_mlp
 jobs:
-  inspect:
+  replay:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        dataset: [MNIST, Fashion]
+        seed: [33001, 33002]
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout-cone-mode: false
-          sparse-checkout: /.github/workflows/variational-ecs-mlp.yml
           persist-credentials: false
-      - name: Locate archived SGDM inputs
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /experiments/variational_ecs_mlp/
+            /experiments/adamw_modified/2026-11-15_fashion_mnist_mlp_experiment02/verification/Data_Provenance.json
+            /experiments/adamw_modified/2026-11-15_fashion_mnist_mlp_experiment02/recovery/split.npz
+            /experiments/adamw_modified/2026-11-16_mnist_adamw_augmented120/Data_Provenance.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Restore the archived seed
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git ls-tree -r --name-only HEAD | grep -Ei '(mnist|fashion|split.npz|idx[13]-ubyte|setol)' | grep -E '\.(gz|npz|zip|pt|pth|npy|yml|tar|bz2)$' | cut -c1-180 | head -95 || true
-          for run in 49064333418 43711325491; do
-            if [ $run = 49064333418 ]; then name=setol-seed-1-lr-0.16; else name=Fashion-Clean-Seed31001; fi
-            gh run download $run -R "$GITHUB_REPOSITORY" -n "$name" -D "$name"
-            find "$name" -type f | grep -E '.*(npz|sgdm.*/epoch_020.pt|sgdm.*/[^/]+pt|\.zip|\.tar.*)$' | head -45 || true
-            find "$name" -type f | head -6 || true
-          done
+          if [ "${{ matrix.dataset }}" = MNIST ]; then
+            run=43872338938
+            name=MNIST-AdamW-Augmented120-Seed
+          else
+            run=43864280628
+            name=Fashion-AdamW-Paired120-Seed
+          fi
+          gh run download "$run" -R "$GITHUB_REPOSITORY" -n "${name}${{ matrix.seed }}" -D download
+      - name: Check archived logits, predictions, model and split hashes
+        run: |
+          pip install numpy==2.3.5
+          pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+          python -u "$EXP/prepare.py" ${{ matrix.dataset }} ${{ matrix.seed }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-${{ matrix.dataset }}-${{ matrix.seed }}
+          path: verified
+          retention-days: 2
+          if-no-files-found: error
