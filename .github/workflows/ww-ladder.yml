@@ -1,0 +1,149 @@
+name: WeightWatcher | DataDecide and Pythia | paired checkpoint sweep
+on:
+  push:
+    branches: [experiment/ww-ladder-20261223]
+    paths:
+      - '.github/workflows/ww-ladder.yml'
+      - 'experiments/ww_ladder/launch.txt'
+      - 'experiments/ww_ladder/replay.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+defaults:
+  run:
+    shell: bash
+    working-directory: experiments/ww_ladder
+env:
+  WW_REF: 8fcfe6d1b358b790921ea4e2d8050686bf1963d6
+  PYTHONPATH: ${{ github.workspace }}/vendor/ww
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  NUMEXPR_NUM_THREADS: '1'
+  MPLBACKEND: Agg
+  TOKENIZERS_PARALLELISM: 'false'
+  PYTHONUNBUFFERED: '1'
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: /experiments/ww_ladder/
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: experiments/ww_ladder/requirements.txt
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: ${{ env.WW_REF }}
+          path: vendor/ww
+          sparse-checkout: /weightwatcher/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - run: bash install.sh
+      - run: python -m unittest discover -s ladder -p 'test_*.py' -v
+      - id: plan
+        run: python -m ladder.plan
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ladder-plan
+          overwrite: true
+          path: |
+            experiments/ww_ladder/plan.json
+            experiments/ww_ladder/environment.txt
+            experiments/ww_ladder/ladder/checkpoints.json
+          retention-days: 90
+          if-no-files-found: error
+  analyze:
+    needs: verify
+    name: ${{ matrix.shard }}
+    strategy:
+      fail-fast: false
+      max-parallel: 14
+      matrix:
+        shard: ${{ fromJSON(needs.verify.outputs.shards) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    env:
+      SHARD: ${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: /experiments/ww_ladder/
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: experiments/ww_ladder/requirements.txt
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: ${{ env.WW_REF }}
+          path: vendor/ww
+          sparse-checkout: /weightwatcher/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - run: bash install.sh
+      - name: Score four probes and run both estimators on every matrix
+        run: python -m ladder.run "$SHARD" --parallel 3
+      - name: Save complete raw captures by checkpoint
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: raw-${{ matrix.shard }}
+          path: experiments/ww_ladder/out/${{ matrix.shard }}/raw/
+          compression-level: 0
+          overwrite: true
+          retention-days: 90
+          if-no-files-found: error
+      - name: Save paired tables and coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rows-${{ matrix.shard }}
+          path: experiments/ww_ladder/out/${{ matrix.shard }}/tables/
+          compression-level: 1
+          overwrite: true
+          retention-days: 90
+          if-no-files-found: error
+  audit:
+    if: ${{ always() && needs.verify.result == 'success' }}
+    needs: [verify, analyze]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: /experiments/ww_ladder/
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m ladder.plan
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: rows-*
+          path: experiments/ww_ladder/tables
+          merge-multiple: true
+      - if: always()
+        run: python -m ladder.merge plan.json tables merged
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ladder-summary
+          overwrite: true
+          path: experiments/ww_ladder/merged/
+          if-no-files-found: error
+          retention-days: 90
