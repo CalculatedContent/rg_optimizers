@@ -1,0 +1,47 @@
+name: Shakespeare 10.7M five checkpoints and QK alphas
+on:
+  push:
+    branches: ['experiment/shakespeare-10m-five-qk-20261222']
+    paths: ['experiments/shakespeare_10m_qk/**', '.github/workflows/shakespeare-10m-qk.yml']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '3'
+      MKL_NUM_THREADS: '3'
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/shakespeare_10m_qk
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: 9b3b8f601de0ce40333bd1981657b4a85717ad3c
+          path: ww-src
+          sparse-checkout: weightwatcher
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU dependencies
+        run: |
+          pip install -q --index-url https://download.pytorch.org/whl/cpu torch==2.7.1
+          pip install -q numpy==2.3.5 scipy==1.17.0 pandas==2.2.3 scikit-learn==1.8.0 matplotlib==3.10.8 powerlaw==1.5 ipython tqdm requests safetensors huggingface-hub
+          echo "PYTHONPATH=$GITHUB_WORKSPACE/ww-src" >> "$GITHUB_ENV"
+      - name: Score all five models and fit MLE and Slope-MP
+        run: |
+          python -u experiments/shakespeare_10m_qk/evaluate.py
+          pip freeze > out/environment.txt
+          echo '9b3b8f601de0ce40333bd1981657b4a85717ad3c' > out/weightwatcher-commit.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shakespeare-10m-five-qk
+          path: out/
+          if-no-files-found: error
