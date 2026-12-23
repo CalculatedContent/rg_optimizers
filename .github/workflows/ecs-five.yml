@@ -1,0 +1,106 @@
+name: ECS five transformers loss and perplexity
+on:
+  push:
+    branches: [experiment/ecs-five-transformers-dec22]
+    paths: ['experiments/ecs_five/**', '.github/workflows/ecs-five.yml']
+permissions:
+  contents: read
+env:
+  MKL_NUM_THREADS: '4'
+  OMP_NUM_THREADS: '4'
+  OPENBLAS_NUM_THREADS: '1'
+  TOKENIZERS_PARALLELISM: 'false'
+  PYTHONUNBUFFERED: '1'
+jobs:
+  eval:
+    name: ${{ matrix.model }} part ${{ matrix.i }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    strategy:
+      max-parallel: 20
+      fail-fast: false
+      matrix:
+        include:
+          - {model: gpt2, i: -1, n: 2}
+          - {model: smol, i: -1, n: 3}
+          - {model: llama, i: -1, n: 8}
+          - {model: tiny, i: -1, n: 8}
+          - {model: gemma, i: -1, n: 10}
+          - {model: gpt2, i: 0, n: 2}
+          - {model: smol, i: 0, n: 3}
+          - {model: llama, i: 0, n: 8}
+          - {model: tiny, i: 0, n: 8}
+          - {model: gemma, i: 0, n: 10}
+          - {model: gpt2, i: 1, n: 2}
+          - {model: smol, i: 1, n: 3}
+          - {model: llama, i: 1, n: 8}
+          - {model: tiny, i: 1, n: 8}
+          - {model: gemma, i: 1, n: 10}
+          - {model: smol, i: 2, n: 3}
+          - {model: llama, i: 2, n: 8}
+          - {model: tiny, i: 2, n: 8}
+          - {model: gemma, i: 2, n: 10}
+          - {model: llama, i: 3, n: 8}
+          - {model: tiny, i: 3, n: 8}
+          - {model: gemma, i: 3, n: 10}
+          - {model: llama, i: 4, n: 8}
+          - {model: tiny, i: 4, n: 8}
+          - {model: gemma, i: 4, n: 10}
+          - {model: llama, i: 5, n: 8}
+          - {model: tiny, i: 5, n: 8}
+          - {model: gemma, i: 5, n: 10}
+          - {model: llama, i: 6, n: 8}
+          - {model: tiny, i: 6, n: 8}
+          - {model: gemma, i: 6, n: 10}
+          - {model: llama, i: 7, n: 8}
+          - {model: tiny, i: 7, n: 8}
+          - {model: gemma, i: 7, n: 10}
+          - {model: gemma, i: 8, n: 10}
+          - {model: gemma, i: 9, n: 10}
+    defaults:
+      run:
+        working-directory: experiments/ecs_five
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/ecs_five
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          pip install --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.7.1
+          pip install --retries 5 -r requirements.txt
+      - run: python fetch.py ${{ matrix.model }}
+      - run: python sweep.py ${{ matrix.model }} ${{ matrix.i }} ${{ matrix.n }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ecs-${{ matrix.model }}-${{ matrix.i }}
+          path: experiments/ecs_five/out
+          overwrite: true
+          if-no-files-found: error
+  report:
+    if: always()
+    needs: eval
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/ecs_five
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ecs-*
+          merge-multiple: true
+          path: out
+      - run: python experiments/ecs_five/collect.py gpt2 smol tiny llama gemma | tee summary.txt
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: comparison
+          path: |
+            *.csv
+            summary.txt
+          overwrite: true
