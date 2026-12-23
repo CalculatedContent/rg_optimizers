@@ -5,6 +5,16 @@ spectral renormalization-group program. The repository keeps the unmodified
 reference baselines separate from every RG intervention so optimizer claims can
 be tested against strong, restartable, statistically controlled experiments.
 
+## Mean alpha versus test perplexity
+
+Each point represents one released final checkpoint. Both figures use the same tail-adjusted confidence weighting, **Σ(w α) / Σw**, with **w = k/N**. Here k counts fitted tail eigenvalues and N is the larger matrix dimension. Only valid fits enter each mean. K + Q pools the two projections across blocks. The whole-model mean counts each original weight matrix once, including embeddings and output heads, without adding split projections.
+
+![Slope-MP weighted alpha versus WikiText-2 test perplexity for DataDecide and Pythia](data/weightwatcher_ladders/2026-12-23/plots/slope_mp.png)
+
+![WWFit MLE weighted alpha versus WikiText-2 test perplexity for DataDecide and Pythia](data/weightwatcher_ladders/2026-12-23/plots/mle.png)
+
+[Plotted values and fit counts](data/weightwatcher_ladders/2026-12-23/plots/alpha_vs_perplexity.csv) · [Reproduce the plots](data/weightwatcher_ladders/2026-12-23/plots/plot_alpha.py) · [Checkpoint data](data/weightwatcher_ladders/2026-12-23/)
+
 ## December 2026 NanoGPT optimization runs
 
 We are tuning small-batch SGD with momentum on stock GPT-2 Small and FineWeb. The finalist runs for 10.255B tokens against the published AdamW target. Each campaign archives its validation curve and per-layer WeightWatcher measurements. [Run folder and launch instructions](baseline/experiments/stock_gpt2_sgdm_december_20261204/README.md) · [Results index](baseline/experiments/stock_gpt2_sgdm_december_20261204/results/README.md)
