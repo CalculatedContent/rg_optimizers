@@ -64,3 +64,13 @@ python -m ladder.run pythia-14m-final --dest out
 ```
 
 Unpack the rows artifacts into tables/<shard> and run `python -m ladder.merge plan.json tables merged`. The audit checks exact checkpoint identifiers, both estimators per expected matrix, every block and role, matching trap counts, and the perplexity totals. A missing shard, partial record or duplicate fails the audit. For a targeted replay, put a nonempty JSON array of failed shard names in experiments/ww_ladder/replay.json on the experiment branch. A replay subset has its own audit. Combine the successful tables with replacements and recheck against the full original plan before declaring completion.
+
+## Independent check of the raw archives
+
+The helper in [audit_raw.py](ladder/audit_raw.py) reads the unmodified pairs of ZIP files from GitHub Actions. For example, place raw-datadecide-10m-000.zip and rows-datadecide-10m-000.zip in a directory named downloads. Run the command below from the experiment folder. Use a fresh destination each time. To check more shards, append their names to the same command.
+
+```bash
+python -m ladder.audit_raw downloads checked datadecide-10m-000
+```
+
+This verifies the pinned inventory, archive digests, matrix counts, mode counts, equality between sorted eigenvalues and mode records, randomized trap eigenvalues, fitted-set sizes and U/V entropy means. It then runs the same table audit used by the workflow. Read checked/mode-audit.json for mode coverage and checked/merged/summary.json for the subset size, fit counts, ERG availability and gaps.
