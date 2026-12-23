@@ -1,0 +1,66 @@
+name: Five transformers ERG additivity R14
+on:
+  push:
+    branches: [experiment/erg-additivity-five-r14]
+    paths: ['experiments/erg_five_r14/**', '.github/workflows/erg-five-r14.yml']
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 345
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [gpt2, smol, tiny, llama, gemma]
+    env:
+      OMP_NUM_THREADS: '4'
+      MKL_NUM_THREADS: '4'
+      OPENBLAS_NUM_THREADS: '1'
+      HF_HUB_DISABLE_XET: '1'
+      HF_HUB_DOWNLOAD_TIMEOUT: '180'
+      PYTHONUNBUFFERED: '1'
+      MODEL: ${{ matrix.model }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            experiments/erg_five_r14
+            experiments/qwen35_old_erg_r13
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: 9b3b8f601de0ce40333bd1981657b4a85717ad3c
+          path: ww-src
+          sparse-checkout: weightwatcher
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU environment
+        run: |
+          pip install --index-url https://download.pytorch.org/whl/cpu torch==2.7.1
+          pip install -r experiments/qwen35_old_erg_r13/requirements.txt
+          echo "PYTHONPATH=$GITHUB_WORKSPACE/ww-src" >> "$GITHUB_ENV"
+          curl -fsSL --retry 5 https://huggingface.co/datasets/Salesforce/wikitext/resolve/b08601e04326c79dfdd32d625aee71d232d685c3/wikitext-2-raw-v1/test-00000-of-00001.parquet -o test.parquet
+      - name: Fetch pinned checkpoint
+        env:
+          HF_TOKEN: ${{ (matrix.model == 'llama' || matrix.model == 'gemma') && (secrets.HF_TOKEN || secrets.HUGGINGFACE_HUB_TOKEN) || '' }}
+        run: |
+          python - <<'PY'
+          from experiments.erg_five_r14.sweep import models
+          from huggingface_hub import hf_hub_download
+          import os
+          repo,rev,_=models[os.environ['MODEL']]
+          for f in ['config.json','tokenizer.json','model.safetensors']:
+              hf_hub_download(repo,filename=f,revision=rev,local_dir='weights')
+          PY
+      - name: Score dense, single matrices, all blocks, and entire model
+        run: python experiments/erg_five_r14/sweep.py "$MODEL" weights
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: erg-r14-${{ matrix.model }}
+          path: out/
+          retention-days: 30
