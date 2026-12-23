@@ -6,6 +6,10 @@ on:
 permissions:
   contents: read
 env:
+  WW_REF: 8fcfe6d1b358b790921ea4e2d8050686bf1963d6
+  HF_HUB_DISABLE_XET: '1'
+  HF_HUB_DOWNLOAD_TIMEOUT: '90'
+  HF_HUB_ETAG_TIMEOUT: '30'
   DEST: data/weightwatcher_ladders/2026-12-23/tinystories
   MPLBACKEND: Agg
   OPENBLAS_NUM_THREADS: '1'
@@ -37,7 +41,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: CalculatedContent/WeightWatcher
-          ref: 8fcfe6d1b358b790921ea4e2d8050686bf1963d6
+          ref: ${{ env.WW_REF }}
           path: vendor/ww
           sparse-checkout: weightwatcher
           persist-credentials: false
@@ -47,10 +51,10 @@ jobs:
           cache: pip
           cache-dependency-path: previous/experiments/ww_ladder/requirements.txt
       - run: |
-          (cd previous/experiments/ww_ladder && bash install.sh)
+          (cd previous/experiments/ww_ladder && PYTHONPATH="$GITHUB_WORKSPACE/vendor/ww" bash install.sh)
           pip install transformers==4.57.3
           cd "$DEST"
-          python run.py "$MODEL"
+          python -u run.py "$MODEL"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
