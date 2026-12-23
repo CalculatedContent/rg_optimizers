@@ -1,0 +1,44 @@
+name: Stop five ERG sweeps (one-time)
+on:
+  push:
+    branches: [experiment/stop-erg-five-r14-dec22]
+    paths: ['.github/workflows/stop-erg-five-r14-dec22.yml']
+permissions:
+  actions: write
+jobs:
+  cancel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Cancel only the authorized ERG experiment runs
+        shell: bash
+        run: |
+          set -euo pipefail
+          failed=0
+          for id in 51216619148 51216911676 51216709993; do
+            endpoint="repos/$GITHUB_REPOSITORY/actions/runs/$id"
+            status=$(gh api "$endpoint" --jq '.status')
+            echo "Run $id initial status: $status"
+            if [ "$status" != completed ]; then
+              if ! gh api --method POST "$endpoint/cancel"; then
+                status=$(gh api "$endpoint" --jq '.status')
+                if [ "$status" != completed ]; then
+                  echo "Cancellation failed for $id"
+                  failed=1
+                fi
+              fi
+            fi
+          done
+          for i in {1..12}; do
+            pending=0
+            for id in 51216619148 51216911676 51216709993; do
+              status=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" --jq '.status')
+              echo "Run $id: $status"
+              if [ "$status" != completed ]; then pending=1; fi
+            done
+            if [ "$pending" = 0 ]; then exit 0; fi
+            sleep 5
+          done
+          exit 1
