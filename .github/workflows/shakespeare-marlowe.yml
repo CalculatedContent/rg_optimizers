@@ -1,0 +1,85 @@
+name: Shakespeare to Marlowe single-pass adaptation
+on:
+  push:
+    branches: [experiment/shakespeare-marlowe-20261222]
+    paths:
+      - 'experiments/shakespeare_marlowe/**'
+      - '.github/workflows/shakespeare-marlowe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  OMP_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  NUMEXPR_NUM_THREADS: '1'
+  MPLBACKEND: Agg
+  WW_CACHE_KDE: '1'
+  PYTHONUNBUFFERED: '1'
+jobs:
+  adapt:
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [1340, 1341, 1342, 1343, 1344]
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: experiments/shakespeare_marlowe
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            experiments/shakespeare_marlowe
+            experiments/shakespeare_guard
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install CPU training and WeightWatcher
+        run: |
+          python -m pip install -q torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -q 'https://github.com/CalculatedContent/WeightWatcher/archive/8fcfe6d1b358b790921ea4e2d8050686bf1963d6.zip' 'numpy==2.2.6' 'pandas<3' 'powerlaw==1.5' 'scikit-learn<1.8'
+          cp ../shakespeare_guard/{model.py,pins.json,spectra.py,delta_guard.py} .
+          python -m pip freeze > env.txt
+      - name: Prepare distinct plays
+        run: python prepare.py
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50996895833
+          name: shakespeare-trained-${{ matrix.seed }}
+          path: experiments/shakespeare_marlowe
+      - name: Fine-tune the original SHA-verified Shakespeare state and lock by validation
+        run: |
+          python train_verse.py ${{ matrix.seed }}
+          cp manifest.json env.txt results/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: marlowe-model-${{ matrix.seed }}
+          path: |
+            experiments/shakespeare_marlowe/results/selected.pt
+            experiments/shakespeare_marlowe/results/*.csv
+            experiments/shakespeare_marlowe/results/*.json
+            experiments/shakespeare_marlowe/results/*.txt
+          if-no-files-found: error
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        with:
+          name: marlowe-trace-${{ matrix.seed }}
+          path: experiments/shakespeare_marlowe/results/trace.pt
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+      - name: Measure W, cumulative and individual updates at every checkpoint
+        run: python track.py results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: marlowe-spectra-${{ matrix.seed }}
+          path: experiments/shakespeare_marlowe/results/spectra.csv
+          if-no-files-found: error
+          retention-days: 90
