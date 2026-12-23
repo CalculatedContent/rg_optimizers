@@ -1,0 +1,54 @@
+name: GPT-2 R14 query and key exponents
+on:
+  push:
+    branches: ['experiment/gpt2-qk-alpha-r14-dec22']
+    paths: ['.github/workflows/gpt2-qk-alpha.yml']
+permissions:
+  contents: read
+jobs:
+  fit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: 9b3b8f601de0ce40333bd1981657b4a85717ad3c
+          path: ww-src
+          sparse-checkout: weightwatcher
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          pip install -q numpy scipy safetensors
+          curl -fsSL --retry 3 https://huggingface.co/openai-community/gpt2/resolve/607a30d783dfa663caf39e06633721c8d4cfcd7e/model.safetensors -o model.safetensors
+          echo '248dfc3911869ec493c76e65bf2fcf7f615828b0254c12b473182f0f81d3a707  model.safetensors' | sha256sum -c
+          mkdir fitlib
+          cp ww-src/weightwatcher/WW_{sharp_mp,fit_backends}.py fitlib/
+          python -u - <<'PY'
+          import numpy as np
+          from safetensors import safe_open
+          from fitlib.WW_sharp_mp import fit_sharp_mp, frobenius_erg
+          spectra = {}
+          with safe_open('model.safetensors', framework='np') as f:
+              for i in range(12):
+                  key, = [n for n in f.keys() if n.removeprefix("transformer.") == f"h.{i}.attn.c_attn.weight"]
+                  w = f.get_tensor(key).astype(np.float64)
+                  assert w.shape == (768,2304)
+                  for name, a in zip("QK",np.split(w,3,axis=1)):
+                      spectra[f"{name}{i}"] = np.linalg.eigvalsh(a.T @ a)[::-1].clip(min=0)
+          np.savez("spectra.npz",**spectra)
+          for key, lam in spectra.items():
+              rank = int(frobenius_erg(lam,768)['num_ERG_spikes_old'])
+              fit = fit_sharp_mp(lam,(768,768))
+              print("QKFIT",key,rank,float(fit['alpha']))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gpt2-qk-original-spectra
+          path: spectra.npz
