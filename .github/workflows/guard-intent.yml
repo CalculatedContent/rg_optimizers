@@ -55,7 +55,7 @@ jobs:
         if: always()
         with:
           name: guard-intent-${{ matrix.seed }}-${{ matrix.arm }}
-          path: experiments/shakespeare_guard/regularized/
+          path: experiments/shakespeare_guard/intent_results/
           retention-days: 90
           if-no-files-found: error
   assemble:
