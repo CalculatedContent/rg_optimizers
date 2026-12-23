@@ -1,0 +1,72 @@
+name: Verified Llama and Gemma ERG R14
+on:
+  push:
+    branches: [experiment/erg-additivity-five-r14]
+    paths: ['.github/workflows/erg-pair-r14.yml']
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 345
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [llama, gemma]
+    env:
+      OMP_NUM_THREADS: '4'
+      MKL_NUM_THREADS: '4'
+      OPENBLAS_NUM_THREADS: '1'
+      HF_HUB_DISABLE_XET: '1'
+      HF_HUB_DOWNLOAD_TIMEOUT: '180'
+      PYTHONUNBUFFERED: '1'
+      MODEL: ${{ matrix.model }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            experiments/erg_five_r14
+            experiments/qwen35_old_erg_r13
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: 9b3b8f601de0ce40333bd1981657b4a85717ad3c
+          path: ww-src
+          sparse-checkout: weightwatcher
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU environment
+        run: |
+          pip install --index-url https://download.pytorch.org/whl/cpu torch==2.7.1
+          pip install -r experiments/qwen35_old_erg_r13/requirements.txt
+          echo "PYTHONPATH=$GITHUB_WORKSPACE/ww-src" >> "$GITHUB_ENV"
+          curl -fsSL --retry 5 https://huggingface.co/datasets/Salesforce/wikitext/resolve/b08601e04326c79dfdd32d625aee71d232d685c3/wikitext-2-raw-v1/test-00000-of-00001.parquet -o test.parquet
+      - name: Fetch pinned checkpoint
+        run: |
+          python - <<'PY'
+          from experiments.erg_five_r14.sweep import models
+          from huggingface_hub import hf_hub_download
+          import os
+          import hashlib
+          repo,rev,digest={
+              'llama':('unsloth/Llama-3.2-1B-Instruct','5a8abab4a5d6f164389b1079fb721cfab8d7126c','1ff795ff6a07e6a68085d206fb84417da2f083f68391c2843cd2b8ac6df8538f'),
+              'gemma':('unsloth/gemma-3-1b-it','5b11413a10db4e486ef16a20101fd028f8f2499c','3d4ef8d71c14db7e448a09ebe891cfb6bf32c57a9b44499ae0d1c098e48516b6')
+          }[os.environ['MODEL']]
+          for f in ['config.json','tokenizer.json','model.safetensors']:
+              path=hf_hub_download(repo,filename=f,revision=rev,local_dir='weights')
+              with open(path,'rb') as stream:
+                  sha=hashlib.file_digest(stream,'sha256').hexdigest()
+              print(repo,rev,f,sha)
+              if f=='model.safetensors': assert sha==digest
+          PY
+      - name: Score dense, single matrices, all blocks, and entire model
+        run: python experiments/erg_five_r14/sweep.py "$MODEL" weights
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: erg-r14-${{ matrix.model }}
+          path: out/
+          retention-days: 30
