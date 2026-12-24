@@ -98,7 +98,7 @@ def load(r,base):
     if len(paths)>1:dl(sub+'model.safetensors.index.json')
     r['config_sha256']=digest(cfg);c=json.loads(cfg.read_text())
     kind=c['model_type'];r['architecture']=kind
-    assert kind in ['gpt2','gpt_neox','olmo2','bloom','llama','qwen3','qwen2','mistral','gemma','gemma2','opensci','nanochat_gpt','pico_decoder'],kind
+    assert kind in ['gpt2','gpt_neox','olmo2','bloom','llama','qwen3','qwen2','mistral','gemma','gemma2','opensci','nanochat_gpt','pico_decoder','anvaya'],kind
     src,ref=repo,sha
     ts=sub
     def has_t(sf,ns):return any(sf+a in ns for a in ('tokenizer.json','vocab.json','tokenizer.model'))
@@ -131,6 +131,10 @@ def load(r,base):
         r['bos']=str(i)
     with ThreadPoolExecutor(2) as t:
         r['weights_sha256']=','.join(t.map(lambda f:digest(dl(f)),paths))
+    if kind=='anvaya':
+        import anvaya
+        model,tok=anvaya.load(cfg.parent,tok)
+        return model,tok,anvaya.projections
     if kind=='pico_decoder':
         import beetle
         model,tok=beetle.load(cfg.parent,tok)
@@ -201,9 +205,16 @@ def one(r,tmp,pool):
     assert roles in [set(('K','Q','V','O','up','down')),set(('K','Q','V','O','up','gate','down'))]
     assert len(w)==len(roles)*B and {(i,role) for i,role,x in w}=={(i,role) for i in range(B) for role in roles}
     fits=[]
-    for j in range(0,len(w),3):
-        batch=[(i,role,x.double().cpu().numpy()) for i,role,x in w[j:j+3]]
-        fits.extend(y for group in pool.map(fit,batch) for y in group)
+    # Very wide layers can be over 500 MiB each in float64. Avoid IPC copies.
+    stride=1 if max(max(t.shape) for _,_,t in w)>=16000 else (2 if int(r['nominal_M'])>=2000 else 3)
+    for j in range(0,len(w),stride):
+        batch=[(i,role,x.double().cpu().numpy()) for i,role,x in w[j:j+stride]]
+        if stride==1:
+            from threadpoolctl import threadpool_limits
+            with threadpool_limits(limits=3, user_api='blas'):fits.extend(fit(batch[0]))
+        else:
+            fits.extend(y for group in pool.map(fit,batch) for y in group)
+        del batch
     assert len(fits)==2*len(w)
     return dict(**r,**e,fits=fits,blocks=B,ww=os.environ['WW_REF'])
 if __name__=='__main__':
