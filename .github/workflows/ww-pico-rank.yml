@@ -1,0 +1,26 @@
+name: Pico rank vs tail
+on:
+  push:
+    branches: [experiment/ww-pico-20261223]
+    paths: ['.github/workflows/ww-pico-rank.yml']
+permissions:
+  contents: write
+jobs:
+  plot:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: data/weightwatcher_ladders/pico
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -q numpy==2.3.5 pandas==2.2.3 scipy==1.17.0 matplotlib==3.10.8
+      - run: |
+          cd data/weightwatcher_ladders/pico/averages
+          MPLBACKEND=Agg python compare.py
+          git add -f Pico_rank_* Pico_KQ_weighting.csv
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Archive pooled KQ rank weighting comparisons and diagnostics"
+          git push origin HEAD:"$GITHUB_REF_NAME"
