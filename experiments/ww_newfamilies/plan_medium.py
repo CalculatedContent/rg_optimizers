@@ -1,0 +1,17 @@
+from plan import *
+add('GELU C4 Code','gelu1l','NeelNanda/GELU_1L512W_C4_Code',r'checkpoints/tokens_(\d+)\.pth',kind='raw',unit='tokens',size=53,bos=1)
+add('zh-Pythia','zh-pythia-70m','hai-hu/zh-pythia-70m',r'step(\d+)',size=70,group='Chinese transfer')
+add('BabyLM supplemental','blm-multi','koki324/babylm-multilingual-gpt2-baseline',r'checkpoints/checkpoint-(\d+)/model\.safetensors',kind='folder',context=512,size=98,group='small corpus supplement')
+add('B-GPT','bgpt-en-nl','catherinearnett/B-GPT_en_nl_simultaneous',r'(\d+)',context=128,bos=50000,size=124,group='bilingual')
+add('BabyLM supplemental','blm-slice','llm-slice/blm-gpt2s-90M-s42',r'chck_(\d+)(M)',unit='million tokens',context=512,size=124,group='small corpus supplement')
+add('Open-Sci','open-sci-130m','open-sci/open-sci-ref-v0.01-0.13b-c4-300B-4096-warmup25000-lr0.006-2',r'iter_(\d+)',size=130)
+add('NanoChat TPP','nanochat-135m','jkminder/d12_135m_seed4',r'TPP_(\d+)_preanneal',unit='tokens per parameter',size=135,bos=32759)
+add('Dolma dose','dolma-160m','294-288-pretrain-interaction/160M-exp',r'data-index-dose-sweep/runs/C10/step-(\d+)\.safetensors',kind='raw',size=160,group='Dolma 3 controlled insertions')
+add('Tucano','tucano-160m','TucanoBR/Tucano-160m',r'step(\d+)',size=160,bos=1,group='Portuguese transfer')
+add('zh-Pythia','zh-pythia-160m','hai-hu/zh-pythia-160m',r'step(\d+)',size=160,group='Chinese transfer')
+add('LMEnt','lment-170m','dhgottesman/LMEnt-170M-6E',r'step(\d+)/model\.safetensors',kind='folder',size=170,group='repeated corpus')
+add('zh-Pythia','zh-qwen2-50k','hai-hu/qwen2-style-50k',r'step(\d+)',size=246,group='Chinese transfer')
+add('MAP-Neo','map-neo-250m','m-a-p/neo_scalinglaw_250M',r'hf_ckpt/([\d.]+)(B)/model\.safetensors',kind='folder',unit='million tokens',token='m-a-p/neo_7b',size=250)
+for o in ['adamw','muon']:
+    add('Convergent optimizers','convergent-'+o,'deqing/convergent-llama-300M-'+o+'-original',r'tokens-([\d.]+)([MB])',unit='million tokens',size=300)
+save('medium')

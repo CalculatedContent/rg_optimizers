@@ -71,11 +71,18 @@ def load(r,base):
     if r['raw']:
         from extra import load as ext
         w=dl(r['raw']);r['weights_sha256']=digest(w)
-        model,tok=ext(repo,w,base)
+        proj=projections
+        if repo.startswith('NeelNanda/'):
+            import gelu
+            model,tok=gelu.load(repo,w,base)
+            r['tok_source']=gelu.TOKENIZER+'@'+gelu.TOKEN_REV
+            proj=gelu.projections
+        else:
+            model,tok=ext(repo,w,base)
         r['config_sha256']=hashlib.sha256(model.config.to_json_string().encode()).hexdigest()
         r['tokenizer_sha256']=hashlib.sha256(tok.backend_tokenizer.to_str().encode()).hexdigest()
         r['architecture']=model.config.model_type
-        return model,tok,projections
+        return model,tok,proj
     def files(source,ref):
         info=safe_get('https://huggingface.co/api/models/'+source+'/revision/'+ref).json()
         assert info['sha']==ref
@@ -88,7 +95,7 @@ def load(r,base):
     if len(paths)>1:dl(sub+'model.safetensors.index.json')
     r['config_sha256']=digest(cfg);c=json.loads(cfg.read_text())
     kind=c['model_type'];r['architecture']=kind
-    assert kind in ['gpt2','gpt_neox','olmo2','bloom','llama','qwen3','qwen2','mistral','gemma','gemma2','opensci'],kind
+    assert kind in ['gpt2','gpt_neox','olmo2','bloom','llama','qwen3','qwen2','mistral','gemma','gemma2','opensci','nanochat_gpt'],kind
     src,ref=repo,sha
     ts=sub
     def has_t(sf,ns):return any(sf+a in ns for a in ('tokenizer.json','vocab.json','tokenizer.model'))
@@ -115,9 +122,16 @@ def load(r,base):
         r['merges_sha256']=digest(m)
         tok=GPT2TokenizerFast(vocab_file=str(p),merges_file=str(m))
     r['tokenizer_sha256']=digest(p)
-    if r['bosspec']=='cls':assert tok.convert_tokens_to_ids('[CLS]')==int(r['bos'])
+    if r['bosspec']=='cls':
+        i=tok.convert_tokens_to_ids('[CLS]')
+        assert tok.convert_ids_to_tokens(i)=='[CLS]'
+        r['bos']=str(i)
     with ThreadPoolExecutor(2) as t:
         r['weights_sha256']=','.join(t.map(lambda f:digest(dl(f)),paths))
+    if kind=='nanochat_gpt':
+        import nanochat
+        model,tok=nanochat.load(cfg.parent,tok)
+        return model,tok,nanochat.projections
     if kind=='opensci':
         import opensci
         return opensci.load(cfg.parent).eval(),tok,opensci.projections

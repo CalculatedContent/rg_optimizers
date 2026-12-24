@@ -1,4 +1,4 @@
-name: WeightWatcher HF pretraining families small
+name: WeightWatcher HF pretraining families medium
 on:
   push:
     branches: [experiment/ww-ten-pretraining-families-1224]
@@ -23,7 +23,7 @@ env:
   PYTHONUNBUFFERED: '1'
 jobs:
   series_1:
-    name: dodeca-32m ${{ matrix.i }}
+    name: gelu1l ${{ matrix.i }}
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     strategy:
@@ -57,22 +57,22 @@ jobs:
           python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
           python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
           python -m pip freeze > environment.txt
-      - name: Measure dodeca-32m
+      - name: Measure gelu1l
         run: |
           mkdir -p out
           cp environment.txt out/
-          python measure.py small dodeca-32m ${{ matrix.i }}
+          python measure.py medium gelu1l ${{ matrix.i }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: dodeca-32m-${{ matrix.i }}
+          name: gelu1l-${{ matrix.i }}
           path: experiments/ww_newfamilies/out/
           if-no-files-found: error
           retention-days: 10
   series_2:
     needs: series_1
     if: ${{ !cancelled() }}
-    name: dodeca-67m ${{ matrix.i }}
+    name: zh-pythia-70m ${{ matrix.i }}
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     strategy:
@@ -106,22 +106,22 @@ jobs:
           python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
           python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
           python -m pip freeze > environment.txt
-      - name: Measure dodeca-67m
+      - name: Measure zh-pythia-70m
         run: |
           mkdir -p out
           cp environment.txt out/
-          python measure.py small dodeca-67m ${{ matrix.i }}
+          python measure.py medium zh-pythia-70m ${{ matrix.i }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: dodeca-67m-${{ matrix.i }}
+          name: zh-pythia-70m-${{ matrix.i }}
           path: experiments/ww_newfamilies/out/
           if-no-files-found: error
           retention-days: 10
   series_3:
     needs: series_2
     if: ${{ !cancelled() }}
-    name: stepcredit-70m ${{ matrix.i }}
+    name: blm-multi ${{ matrix.i }}
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     strategy:
@@ -155,22 +155,22 @@ jobs:
           python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
           python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
           python -m pip freeze > environment.txt
-      - name: Measure stepcredit-70m
+      - name: Measure blm-multi
         run: |
           mkdir -p out
           cp environment.txt out/
-          python measure.py small stepcredit-70m ${{ matrix.i }}
+          python measure.py medium blm-multi ${{ matrix.i }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: stepcredit-70m-${{ matrix.i }}
+          name: blm-multi-${{ matrix.i }}
           path: experiments/ww_newfamilies/out/
           if-no-files-found: error
           retention-days: 10
   series_4:
     needs: series_3
     if: ${{ !cancelled() }}
-    name: llammlein-120m ${{ matrix.i }}
+    name: bgpt-en-nl ${{ matrix.i }}
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     strategy:
@@ -204,22 +204,22 @@ jobs:
           python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
           python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
           python -m pip freeze > environment.txt
-      - name: Measure llammlein-120m
+      - name: Measure bgpt-en-nl
         run: |
           mkdir -p out
           cp environment.txt out/
-          python measure.py small llammlein-120m ${{ matrix.i }}
+          python measure.py medium bgpt-en-nl ${{ matrix.i }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: llammlein-120m-${{ matrix.i }}
+          name: bgpt-en-nl-${{ matrix.i }}
           path: experiments/ww_newfamilies/out/
           if-no-files-found: error
           retention-days: 10
   series_5:
     needs: series_4
     if: ${{ !cancelled() }}
-    name: seedling-124m ${{ matrix.i }}
+    name: blm-slice ${{ matrix.i }}
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     strategy:
@@ -253,22 +253,22 @@ jobs:
           python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
           python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
           python -m pip freeze > environment.txt
-      - name: Measure seedling-124m
+      - name: Measure blm-slice
         run: |
           mkdir -p out
           cp environment.txt out/
-          python measure.py small seedling-124m ${{ matrix.i }}
+          python measure.py medium blm-slice ${{ matrix.i }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: seedling-124m-${{ matrix.i }}
+          name: blm-slice-${{ matrix.i }}
           path: experiments/ww_newfamilies/out/
           if-no-files-found: error
           retention-days: 10
   series_6:
     needs: series_5
     if: ${{ !cancelled() }}
-    name: mission-control ${{ matrix.i }}
+    name: open-sci-130m ${{ matrix.i }}
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     strategy:
@@ -302,22 +302,22 @@ jobs:
           python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
           python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
           python -m pip freeze > environment.txt
-      - name: Measure mission-control
+      - name: Measure open-sci-130m
         run: |
           mkdir -p out
           cp environment.txt out/
-          python measure.py small mission-control ${{ matrix.i }}
+          python measure.py medium open-sci-130m ${{ matrix.i }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: mission-control-${{ matrix.i }}
+          name: open-sci-130m-${{ matrix.i }}
           path: experiments/ww_newfamilies/out/
           if-no-files-found: error
           retention-days: 10
   series_7:
     needs: series_6
     if: ${{ !cancelled() }}
-    name: ag-news ${{ matrix.i }}
+    name: nanochat-135m ${{ matrix.i }}
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     strategy:
@@ -351,22 +351,22 @@ jobs:
           python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
           python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
           python -m pip freeze > environment.txt
-      - name: Measure ag-news
+      - name: Measure nanochat-135m
         run: |
           mkdir -p out
           cp environment.txt out/
-          python measure.py small ag-news ${{ matrix.i }}
+          python measure.py medium nanochat-135m ${{ matrix.i }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ag-news-${{ matrix.i }}
+          name: nanochat-135m-${{ matrix.i }}
           path: experiments/ww_newfamilies/out/
           if-no-files-found: error
           retention-days: 10
   series_8:
     needs: series_7
     if: ${{ !cancelled() }}
-    name: fineweb-repro ${{ matrix.i }}
+    name: dolma-160m ${{ matrix.i }}
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     strategy:
@@ -400,20 +400,363 @@ jobs:
           python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
           python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
           python -m pip freeze > environment.txt
-      - name: Measure fineweb-repro
+      - name: Measure dolma-160m
         run: |
           mkdir -p out
           cp environment.txt out/
-          python measure.py small fineweb-repro ${{ matrix.i }}
+          python measure.py medium dolma-160m ${{ matrix.i }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: fineweb-repro-${{ matrix.i }}
+          name: dolma-160m-${{ matrix.i }}
+          path: experiments/ww_newfamilies/out/
+          if-no-files-found: error
+          retention-days: 10
+  series_9:
+    needs: series_8
+    if: ${{ !cancelled() }}
+    name: tucano-160m ${{ matrix.i }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        i: [0, 1, 2, 3, 4, 5, 6, 7]
+    defaults:
+      run:
+        working-directory: experiments/ww_newfamilies
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /experiments/ww_newfamilies/
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: experiments/ww_newfamilies/requirements.txt
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: ${{ env.WW_REF }}
+          path: vendor/ww
+          sparse-checkout: /weightwatcher/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Prepare WeightWatcher 0.9.4 and CPU torch
+        run: |
+          python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
+          python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
+          python -m pip freeze > environment.txt
+      - name: Measure tucano-160m
+        run: |
+          mkdir -p out
+          cp environment.txt out/
+          python measure.py medium tucano-160m ${{ matrix.i }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tucano-160m-${{ matrix.i }}
+          path: experiments/ww_newfamilies/out/
+          if-no-files-found: error
+          retention-days: 10
+  series_10:
+    needs: series_9
+    if: ${{ !cancelled() }}
+    name: zh-pythia-160m ${{ matrix.i }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        i: [0, 1, 2, 3, 4, 5, 6, 7]
+    defaults:
+      run:
+        working-directory: experiments/ww_newfamilies
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /experiments/ww_newfamilies/
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: experiments/ww_newfamilies/requirements.txt
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: ${{ env.WW_REF }}
+          path: vendor/ww
+          sparse-checkout: /weightwatcher/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Prepare WeightWatcher 0.9.4 and CPU torch
+        run: |
+          python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
+          python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
+          python -m pip freeze > environment.txt
+      - name: Measure zh-pythia-160m
+        run: |
+          mkdir -p out
+          cp environment.txt out/
+          python measure.py medium zh-pythia-160m ${{ matrix.i }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: zh-pythia-160m-${{ matrix.i }}
+          path: experiments/ww_newfamilies/out/
+          if-no-files-found: error
+          retention-days: 10
+  series_11:
+    needs: series_10
+    if: ${{ !cancelled() }}
+    name: lment-170m ${{ matrix.i }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        i: [0, 1, 2, 3, 4, 5, 6, 7]
+    defaults:
+      run:
+        working-directory: experiments/ww_newfamilies
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /experiments/ww_newfamilies/
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: experiments/ww_newfamilies/requirements.txt
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: ${{ env.WW_REF }}
+          path: vendor/ww
+          sparse-checkout: /weightwatcher/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Prepare WeightWatcher 0.9.4 and CPU torch
+        run: |
+          python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
+          python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
+          python -m pip freeze > environment.txt
+      - name: Measure lment-170m
+        run: |
+          mkdir -p out
+          cp environment.txt out/
+          python measure.py medium lment-170m ${{ matrix.i }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lment-170m-${{ matrix.i }}
+          path: experiments/ww_newfamilies/out/
+          if-no-files-found: error
+          retention-days: 10
+  series_12:
+    needs: series_11
+    if: ${{ !cancelled() }}
+    name: zh-qwen2-50k ${{ matrix.i }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        i: [0, 1, 2, 3, 4, 5, 6, 7]
+    defaults:
+      run:
+        working-directory: experiments/ww_newfamilies
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /experiments/ww_newfamilies/
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: experiments/ww_newfamilies/requirements.txt
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: ${{ env.WW_REF }}
+          path: vendor/ww
+          sparse-checkout: /weightwatcher/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Prepare WeightWatcher 0.9.4 and CPU torch
+        run: |
+          python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
+          python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
+          python -m pip freeze > environment.txt
+      - name: Measure zh-qwen2-50k
+        run: |
+          mkdir -p out
+          cp environment.txt out/
+          python measure.py medium zh-qwen2-50k ${{ matrix.i }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: zh-qwen2-50k-${{ matrix.i }}
+          path: experiments/ww_newfamilies/out/
+          if-no-files-found: error
+          retention-days: 10
+  series_13:
+    needs: series_12
+    if: ${{ !cancelled() }}
+    name: map-neo-250m ${{ matrix.i }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        i: [0, 1, 2, 3, 4, 5, 6, 7]
+    defaults:
+      run:
+        working-directory: experiments/ww_newfamilies
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /experiments/ww_newfamilies/
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: experiments/ww_newfamilies/requirements.txt
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: ${{ env.WW_REF }}
+          path: vendor/ww
+          sparse-checkout: /weightwatcher/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Prepare WeightWatcher 0.9.4 and CPU torch
+        run: |
+          python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
+          python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
+          python -m pip freeze > environment.txt
+      - name: Measure map-neo-250m
+        run: |
+          mkdir -p out
+          cp environment.txt out/
+          python measure.py medium map-neo-250m ${{ matrix.i }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: map-neo-250m-${{ matrix.i }}
+          path: experiments/ww_newfamilies/out/
+          if-no-files-found: error
+          retention-days: 10
+  series_14:
+    needs: series_13
+    if: ${{ !cancelled() }}
+    name: convergent-adamw ${{ matrix.i }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        i: [0, 1, 2, 3, 4, 5, 6, 7]
+    defaults:
+      run:
+        working-directory: experiments/ww_newfamilies
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /experiments/ww_newfamilies/
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: experiments/ww_newfamilies/requirements.txt
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: ${{ env.WW_REF }}
+          path: vendor/ww
+          sparse-checkout: /weightwatcher/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Prepare WeightWatcher 0.9.4 and CPU torch
+        run: |
+          python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
+          python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
+          python -m pip freeze > environment.txt
+      - name: Measure convergent-adamw
+        run: |
+          mkdir -p out
+          cp environment.txt out/
+          python measure.py medium convergent-adamw ${{ matrix.i }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: convergent-adamw-${{ matrix.i }}
+          path: experiments/ww_newfamilies/out/
+          if-no-files-found: error
+          retention-days: 10
+  series_15:
+    needs: series_14
+    if: ${{ !cancelled() }}
+    name: convergent-muon ${{ matrix.i }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        i: [0, 1, 2, 3, 4, 5, 6, 7]
+    defaults:
+      run:
+        working-directory: experiments/ww_newfamilies
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /experiments/ww_newfamilies/
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: experiments/ww_newfamilies/requirements.txt
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: ${{ env.WW_REF }}
+          path: vendor/ww
+          sparse-checkout: /weightwatcher/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Prepare WeightWatcher 0.9.4 and CPU torch
+        run: |
+          python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
+          python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
+          python -m pip freeze > environment.txt
+      - name: Measure convergent-muon
+        run: |
+          mkdir -p out
+          cp environment.txt out/
+          python measure.py medium convergent-muon ${{ matrix.i }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: convergent-muon-${{ matrix.i }}
           path: experiments/ww_newfamilies/out/
           if-no-files-found: error
           retention-days: 10
   collect:
-    needs: [series_1, series_2, series_3, series_4, series_5, series_6, series_7, series_8]
+    needs: [series_1, series_2, series_3, series_4, series_5, series_6, series_7, series_8, series_9, series_10, series_11, series_12, series_13, series_14, series_15]
     if: always()
     runs-on: ubuntu-24.04
     steps:
@@ -422,11 +765,11 @@ jobs:
           path: output
       - uses: actions/upload-artifact@v4
         with:
-          name: measured-small
+          name: measured-medium
           path: output/
           retention-days: 45
           if-no-files-found: error
       - name: Verify every planned measurement returned
         run: |
           find output -name '*.error.txt'
-          test "$(find output -name '*.json.gz' | wc -l)" -eq 64
+          test "$(find output -name '*.json.gz' | wc -l)" -eq 120
