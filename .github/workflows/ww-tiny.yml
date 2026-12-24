@@ -1,0 +1,85 @@
+name: NSTS and GoLLeM paired WeightWatcher
+on:
+  push:
+    branches: [experiment/ww-nsts-gollem-20261224]
+    paths: ['.github/workflows/ww-tiny.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+defaults:
+  run:
+    shell: bash
+    working-directory: experiments/ww_ladder
+env:
+  WW_REF: 8fcfe6d1b358b790921ea4e2d8050686bf1963d6
+  PYTHONPATH: ${{ github.workspace }}/vendor/ww
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  NUMEXPR_NUM_THREADS: '1'
+  MPLBACKEND: Agg
+  TOKENIZERS_PARALLELISM: 'false'
+  PYTHONUNBUFFERED: '1'
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      jobs: ${{ steps.plan.outputs.jobs }}
+    steps:
+      - id: plan
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        working-directory: .
+        run: |
+          python - <<'PY'
+          import os,json,requests
+          token=os.environ.get("HF_TOKEN")
+          a=[]
+          if token:
+              r=requests.head("https://huggingface.co/Dan44788/NSTS/resolve/e5814e7ff2642fc5487408df33cad2b0db49fd98/nsts_condA_1M/checkpoint-100/model.safetensors",headers={"Authorization":"Bearer "+token},timeout=30)
+              if r.status_code in (200,302,307): a=[(0,41,12),(41,124,10),(124,165,6),(165,247,4)]
+          print("NSTS authorized" if a else "::warning::NSTS gated, inventory only")
+          a+=[(247,252,1),(252,280,3),(280,365,2),(365,414,1)]
+          jobs=[dict(start=i,end=min(i+d,y)) for x,y,d in a for i in range(x,y,d)]
+          with open(os.environ["GITHUB_OUTPUT"],"a") as f: print('jobs='+json.dumps(jobs),file=f)
+          PY
+  paired:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.jobs) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: /experiments/ww_ladder/
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: experiments/ww_ladder/requirements.txt
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: ${{ env.WW_REF }}
+          path: vendor/ww
+          sparse-checkout: /weightwatcher/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - run: bash install.sh
+      - run: python tiny.py ${{ matrix.start }} ${{ matrix.end }}
+        env:
+          HF_TOKEN: ${{ matrix.start < 247 && secrets.HF_TOKEN || '' }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paired-${{ matrix.start }}-to-${{ matrix.end }}
+          path: experiments/ww_ladder/out/
+          retention-days: 30
+          if-no-files-found: error
