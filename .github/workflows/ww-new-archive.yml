@@ -1,0 +1,72 @@
+name: Verify and archive WeightWatcher pretraining records
+on:
+  push:
+    branches: [experiment/ww-ten-pretraining-families-1224]
+    paths: ['.github/workflows/ww-new-archive.yml','experiments/ww_newfamilies/runs.csv']
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: ww-new-series-one-model
+  queue: max
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: experiments/ww_newfamilies
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /experiments/ww_newfamilies/
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pandas==2.2.3 numpy==2.3.5 scipy==1.17.0 requests==2.32.5
+      - name: Download pinned GitHub run artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python fetch_results.py
+      - name: Check identities, recompute scores and report gaps
+        run: |
+          python audit.py downloaded bundle plan.csv --partial
+          python finalize.py
+          cat bundle/README.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: audited-pretraining-records
+          path: experiments/ww_newfamilies/bundle/
+          retention-days: 60
+          if-no-files-found: error
+  save:
+    needs: verify
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: experiment/ww-ten-pretraining-families-1224
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /experiments/ww_newfamilies/
+      - uses: actions/download-artifact@v4
+        with:
+          name: audited-pretraining-records
+          path: experiments/ww_newfamilies/bundle/
+      - name: Store only the verified reports and compressed measurement records on the experiment branch
+        working-directory: experiments/ww_newfamilies/bundle
+        run: |
+          sha256sum -c SHA256SUMS
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f -- inventory.csv checkpoints.csv matrix_fits.csv.gz means.csv.gz correlations.csv missing.csv failures.csv provenance.json measurements.zip SHA256SUMS README.md
+          if ! git diff --cached --quiet; then
+            git commit -m "Save WeightWatcher measurements, coverage and verified model scores from run $GITHUB_RUN_ID"
+            git push origin HEAD:refs/heads/experiment/ww-ten-pretraining-families-1224
+          fi
+          test "$(wc -l < missing.csv)" -eq 1
