@@ -1,4 +1,20 @@
 source,model,step,issue
+retry3/bloom-560m-0/bloom-560m_1000.error.txt,bloom-560m,1000,AssertionError
+retry3/bloom-560m-1/bloom-560m_10000.error.txt,bloom-560m,10000,AssertionError
+retry3/bloom-560m-2/bloom-560m_100000.error.txt,bloom-560m,100000,AssertionError
+retry3/bloom-560m-3/bloom-560m_200000.error.txt,bloom-560m,200000,AssertionError
+retry3/bloom-560m-4/bloom-560m_300000.error.txt,bloom-560m,300000,AssertionError
+retry3/bloom-560m-5/bloom-560m_400000.error.txt,bloom-560m,400000,AssertionError
+retry3/bloom-560m-6/bloom-560m_500000.error.txt,bloom-560m,500000,AssertionError
+retry3/bloom-560m-7/bloom-560m_600000.error.txt,bloom-560m,600000,AssertionError
+retry3/ttllama-160m-0/ttllama-160m_22000.error.txt,ttllama-160m,22000,"	size mismatch for weight: copying a param with shape torch.Size([32000, 768]) from checkpoint, the shape in current model is torch.Size([32000, 1024])."
+retry3/ttllama-160m-1/ttllama-160m_88000.error.txt,ttllama-160m,88000,"	size mismatch for weight: copying a param with shape torch.Size([32000, 768]) from checkpoint, the shape in current model is torch.Size([32000, 1024])."
+retry3/ttllama-160m-2/ttllama-160m_132000.error.txt,ttllama-160m,132000,"	size mismatch for weight: copying a param with shape torch.Size([32000, 768]) from checkpoint, the shape in current model is torch.Size([32000, 1024])."
+retry3/ttllama-160m-3/ttllama-160m_198000.error.txt,ttllama-160m,198000,"	size mismatch for weight: copying a param with shape torch.Size([32000, 768]) from checkpoint, the shape in current model is torch.Size([32000, 1024])."
+retry3/ttllama-160m-4/ttllama-160m_264000.error.txt,ttllama-160m,264000,"	size mismatch for weight: copying a param with shape torch.Size([32000, 768]) from checkpoint, the shape in current model is torch.Size([32000, 1024])."
+retry3/ttllama-160m-5/ttllama-160m_330000.error.txt,ttllama-160m,330000,"	size mismatch for weight: copying a param with shape torch.Size([32000, 768]) from checkpoint, the shape in current model is torch.Size([32000, 1024])."
+retry3/ttllama-160m-6/ttllama-160m_374000.error.txt,ttllama-160m,374000,"	size mismatch for weight: copying a param with shape torch.Size([32000, 768]) from checkpoint, the shape in current model is torch.Size([32000, 1024])."
+retry3/ttllama-160m-7/ttllama-160m_440000.error.txt,ttllama-160m,440000,"	size mismatch for weight: copying a param with shape torch.Size([32000, 768]) from checkpoint, the shape in current model is torch.Size([32000, 1024])."
 small/fineweb-repro-0/fineweb-repro_2000.error.txt,fineweb-repro,2000,ValueError: Unexpected nonzero output bias
 small/fineweb-repro-1/fineweb-repro_4000.error.txt,fineweb-repro,4000,ValueError: Unexpected nonzero output bias
 small/fineweb-repro-2/fineweb-repro_8000.error.txt,fineweb-repro,8000,ValueError: Unexpected nonzero output bias
