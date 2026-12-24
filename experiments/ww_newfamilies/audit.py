@@ -57,6 +57,8 @@ def digest(x, n=64):
 def verify(d, p):
     """Validate one plan match and return its ordered projection layout."""
     check(p is not None, "unplanned checkpoint")
+    if d['model'].startswith('convergent-'):
+        check(d.get('rope_theta')==500000, 'incorrect rotary base')
     for key, expected in p.items():
         if key == "bos" and p.get("bosspec") == "cls":
             check(str(d[key]).isdigit(), "unresolved CLS token")
@@ -148,6 +150,7 @@ def audit(raw, out, paths, partial=False):
     grouped = defaultdict(list)
     worker_errors = {}
     for path in sorted(raw.rglob("*.error.txt")):
+        if 'superseded' in path.relative_to(raw).parts:continue
         src = str(path.relative_to(raw))
         name, _, step = path.name.removesuffix(".error.txt").rpartition("_")
         issue = path.read_text(errors="replace").strip().splitlines()[-1:] or ["worker error"]
@@ -155,6 +158,7 @@ def audit(raw, out, paths, partial=False):
         if step.isdigit():
             worker_errors[name, int(step)] = issue[0][:600]
     for path in sorted(raw.rglob("*.json.gz")):
+        if 'superseded' in path.relative_to(raw).parts:continue
         src = str(path.relative_to(raw))
         meta = dict.fromkeys(FLAGS, False)
         meta.update(source=src, failure="")

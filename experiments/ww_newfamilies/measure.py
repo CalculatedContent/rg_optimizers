@@ -68,6 +68,9 @@ def load(r,base):
     def dl(name,source=repo,ref=sha):
         assert len(ref)==40 and not name.startswith('/') and '..' not in name
         return Path(hf_hub_download(source,name,revision=ref,local_dir=base/('weights' if (source,ref)==(repo,sha) else 'aux')))
+    if repo.startswith('YifeiZuo/'):
+        import parallax
+        return parallax.load(r,base)
     if r['raw']:
         from extra import load as ext
         w=dl(r['raw']);r['weights_sha256']=digest(w)
@@ -139,11 +142,20 @@ def load(r,base):
     if kind=='opensci':
         import opensci
         return opensci.load(cfg.parent).eval(),tok,opensci.projections
+    if kind=='llama' and c.get('rope_parameters'):
+        rp=c['rope_parameters']
+        assert rp.get('rope_type')=='default'
+        assert 'rope_theta' not in c or c['rope_theta']==rp['rope_theta']
+        c['rope_theta']=rp['rope_theta']
+        cfg.write_text(json.dumps(c))
     if kind=='bloom' and 'n_embed' in c:
         c['hidden_size']=c['n_embed']
         if 'num_attention_heads' in c:c['n_head']=c.pop('num_attention_heads')
         cfg.write_text(json.dumps(c))
     model,inf=AutoModelForCausalLM.from_pretrained(str(cfg.parent),local_files_only=True,trust_remote_code=False,weights_only=True,dtype=torch.float32,attn_implementation=('eager' if kind in ('gpt2','bloom') else 'sdpa'),output_loading_info=True)
+    if kind=='llama':
+        r['rope_theta']=model.config.rope_theta
+        assert r['rope_theta']==c.get('rope_theta',10000)
     for k in ('missing_keys','unexpected_keys','mismatched_keys','error_msgs'):
         assert not inf.get(k),(k,inf[k][:5])
     return model.eval(),tok,projections
