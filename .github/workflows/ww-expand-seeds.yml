@@ -1,0 +1,22 @@
+name: Index larger Pythia seed controls and the Tri series
+on:
+  push:
+    branches: [experiment/ww-ladder-expansion-20261224]
+    paths: ['.github/workflows/ww-expand-seeds.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/ww_expand
+          persist-credentials: false
+      - run: python -m pip install requests && python experiments/ww_expand/survey_c.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: seeds
+          path: catalog
+          if-no-files-found: error
