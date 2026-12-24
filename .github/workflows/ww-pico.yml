@@ -13,14 +13,26 @@ jobs:
       - run: |
           python -m pip -q install 'huggingface_hub<1'
           python - <<'PY'
-          from huggingface_hub import HfApi
+          from huggingface_hub import HfApi,hf_hub_download
+          import re,json,struct
           a=HfApi()
           for s in ['tiny','small','medium']:
               r='pico-lm/pico-decoder-'+s
-              refs=a.list_repo_refs(r)
-              print(r,[(x.name,x.target_commit[:7]) for x in refs.branches],len(refs.tags))
-              for b in refs.branches:
+              seen=set()
+              for b in a.list_repo_refs(r).branches:
                   c=a.list_repo_commits(r,revision=b.name)
-                  print(b.name,len(c),[(x.title[:80],x.commit_id[:8]) for x in c[:6]+c[-3:]])
-              print([(x.rfilename,x.size) for x in a.model_info(r,files_metadata=True).siblings][:30])
+                  h=[x for x in c if 'Saving HF Model' in x.title]
+                  print(s,b.name,len(h),len({x.commit_id for x in h}-seen),[x.title for x in h[-2:]])
+                  seen.update(x.commit_id for x in h)
+                  if not h or b.name.startswith('pr'): continue
+                  sha=h[-1].commit_id
+                  paths=[x for x in a.list_repo_files(r,revision=sha) if '/' not in x or 'safetensors' in x]
+                  print(paths[:12])
+                  for f in paths:
+                      if f.endswith('.safetensors'):
+                          with open(hf_hub_download(r,f,revision=sha),'rb') as m:
+                              d=json.loads(m.read(struct.unpack('<Q',m.read(8))[0]))
+                              print(len(d),[(k,v.get('shape')) for k,v in d.items()][:12])
+                          break
+              print(open(hf_hub_download(r,'config.json')).read(),open(hf_hub_download(r,'eval_results/step_0.json')).read())
           PY
