@@ -136,6 +136,11 @@ def load(repo, local_path_for_single_torch_file, folder):
     with no_init_weights():
         model = cls(cfg)
     expected = set(model.state_dict())
+    # Transformers 5 calls NeoX's output projection lm_head. In 4.57.3
+    # it is embed_out. Never overwrite, transpose or recreate the tensor.
+    if cls is GPTNeoXForCausalLM and (set(state)-expected=={'lm_head.weight'}
+            and expected-set(state)=={'embed_out.weight'}):
+        state['embed_out.weight']=state.pop('lm_head.weight')
     if set(state) != expected:
         raise ValueError(f'Parameter mismatch, unexpected {sorted(set(state)-expected)[:5]}, '
                          f'missing {sorted(expected-set(state))[:5]}')

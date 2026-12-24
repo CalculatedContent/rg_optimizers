@@ -1,4 +1,4 @@
-name: WeightWatcher HF pretraining families frontier
+name: WeightWatcher HF pretraining families retry1
 on:
   push:
     branches: [experiment/ww-ten-pretraining-families-1224]
@@ -23,7 +23,7 @@ env:
   PYTHONUNBUFFERED: '1'
 jobs:
   series_1:
-    name: smollm3-3b ${{ matrix.i }}
+    name: stepcredit-70m ${{ matrix.i }}
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     strategy:
@@ -57,118 +57,20 @@ jobs:
           python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
           python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
           python -m pip freeze > environment.txt
-      - name: Measure smollm3-3b
+      - name: Measure stepcredit-70m
         run: |
           mkdir -p out
           cp environment.txt out/
-          python measure.py frontier smollm3-3b ${{ matrix.i }}
+          python measure.py retry1 stepcredit-70m ${{ matrix.i }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: smollm3-3b-${{ matrix.i }}
-          path: experiments/ww_newfamilies/out/
-          if-no-files-found: error
-          retention-days: 10
-  series_2:
-    needs: series_1
-    if: ${{ !cancelled() }}
-    name: davinci-stage1 ${{ matrix.i }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 150
-    strategy:
-      fail-fast: false
-      matrix:
-        i: [0, 1, 2, 3, 4, 5, 6, 7]
-    defaults:
-      run:
-        working-directory: experiments/ww_newfamilies
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          sparse-checkout-cone-mode: false
-          sparse-checkout: /experiments/ww_newfamilies/
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-          cache: pip
-          cache-dependency-path: experiments/ww_newfamilies/requirements.txt
-      - uses: actions/checkout@v4
-        with:
-          repository: CalculatedContent/WeightWatcher
-          ref: ${{ env.WW_REF }}
-          path: vendor/ww
-          sparse-checkout: /weightwatcher/
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      - name: Prepare WeightWatcher 0.9.4 and CPU torch
-        run: |
-          python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
-          python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
-          python -m pip freeze > environment.txt
-      - name: Measure davinci-stage1
-        run: |
-          mkdir -p out
-          cp environment.txt out/
-          python measure.py frontier davinci-stage1 ${{ matrix.i }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: davinci-stage1-${{ matrix.i }}
-          path: experiments/ww_newfamilies/out/
-          if-no-files-found: error
-          retention-days: 10
-  series_3:
-    needs: series_2
-    if: ${{ !cancelled() }}
-    name: habsburg-3970m ${{ matrix.i }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 150
-    strategy:
-      fail-fast: false
-      matrix:
-        i: [0, 1, 2, 3, 4, 5]
-    defaults:
-      run:
-        working-directory: experiments/ww_newfamilies
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          sparse-checkout-cone-mode: false
-          sparse-checkout: /experiments/ww_newfamilies/
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-          cache: pip
-          cache-dependency-path: experiments/ww_newfamilies/requirements.txt
-      - uses: actions/checkout@v4
-        with:
-          repository: CalculatedContent/WeightWatcher
-          ref: ${{ env.WW_REF }}
-          path: vendor/ww
-          sparse-checkout: /weightwatcher/
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      - name: Prepare WeightWatcher 0.9.4 and CPU torch
-        run: |
-          python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
-          python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
-          python -m pip freeze > environment.txt
-      - name: Measure habsburg-3970m
-        run: |
-          mkdir -p out
-          cp environment.txt out/
-          python measure.py frontier habsburg-3970m ${{ matrix.i }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: habsburg-3970m-${{ matrix.i }}
+          name: stepcredit-70m-${{ matrix.i }}
           path: experiments/ww_newfamilies/out/
           if-no-files-found: error
           retention-days: 10
   collect:
-    needs: [series_1, series_2, series_3]
+    needs: [series_1]
     if: always()
     runs-on: ubuntu-24.04
     steps:
@@ -177,11 +79,11 @@ jobs:
           path: output
       - uses: actions/upload-artifact@v4
         with:
-          name: measured-frontier
+          name: measured-retry1
           path: output/
           retention-days: 45
           if-no-files-found: error
       - name: Verify every planned measurement returned
         run: |
           find output -name '*.error.txt'
-          test "$(find output -name '*.json.gz' | wc -l)" -eq 22
+          test "$(find output -name '*.json.gz' | wc -l)" -eq 8
