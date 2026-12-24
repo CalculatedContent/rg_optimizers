@@ -38,8 +38,8 @@ def plot(data,role,est,late=False):
             b=z[z.step==best.loc[best['size']==s,'step'].iloc[0]]
             ax.scatter(b.paloma,b.alpha,s=60,marker='D',color=c,edgecolor='white',lw=.9,zorder=5)
         ax.set_xscale('log')
-        ax.set_xlim((27,345) if late else (25,2500))
-        ticks=[30,50,100,200,300] if late else [30,100,300,1000,2000]
+        ax.set_xlim((27,600) if late else (25,2500))
+        ticks=[30,50,100,200,500] if late else [30,100,300,1000,2000]
         ax.xaxis.set_major_locator(FixedLocator(ticks))
         ax.xaxis.set_major_formatter(ScalarFormatter())
         ax.xaxis.set_minor_locator(NullLocator())
@@ -133,7 +133,7 @@ m=pd.DataFrame(records).merge(meta,on=['revision','block'],validate='many_to_one
 assert len(m)==382*12*16*2
 assert m.status.isin(['success','failed']).all(),m.status.value_counts()
 m.to_csv(out/'products_and_controls.csv.gz',index=False)
-m.groupby(['size','role','estimator']).alpha.agg(['size','count']).to_csv(out/'fit_coverage.csv')
+m.groupby(['size','role','estimator']).alpha.agg(attempted='size',valid='count').to_csv(out/'fit_coverage.csv')
 p=m[m.primary & (m.step>0)].copy()
 sums=p[p.role=='Sum'].copy()
 heads=p[p.role=='Head'].copy()
@@ -156,6 +156,7 @@ both=both.dropna(subset=['matched_q'])
 def geometry(g,fields):
     return g.groupby(fields).agg(n=('K','size'),median_gap=('K_minus_Q','median'),matched_gap=('K_minus_matched','median'),
           median_abs_change=('absolute_gap_change','median'),fraction_narrower=('absolute_gap_change',lambda x:(x<0).mean())).reset_index()
+geometry(both.merge(best,on=['size','step','paloma']),['size','estimator']).to_csv(out/'geometry_best.csv',index=False)
 geo=geometry(both,['size','estimator'])
 print(geo.to_string(index=False))
 geo.to_csv(out/'geometry.csv',index=False)
@@ -190,7 +191,7 @@ lines=['# Pico attention spectra and Paloma perplexity','',
 '[By block](estimators_by_block.csv) · [All pairs](estimator_pairs.csv.gz)','',
 '## Geometry control','',
 'For each of four KV groups, select query head 0, 1 or 2 within that group. Stacking corresponding selections produces three disjoint query matrices with the same dimensions as K. Compare K to the median of all three valid α estimates. Require both native fits and all three subfits. Gaps are K minus Q at the same block and checkpoint. Negative absolute change means the gap shrank. Subselection also changes correlations, so this cannot isolate shape causally.',
-'',*table(geo,list(geo.columns)),'','[By block](geometry_by_block.csv) · [Paired rows](geometry_pairs.csv.gz) · [Controlled Q](Matched_slope_mp.png)','',
+'',*table(geo,list(geo.columns)),'','[At the best checkpoint](geometry_best.csv) · [By block](geometry_by_block.csv) · [Paired rows](geometry_pairs.csv.gz) · [Controlled Q](Matched_slope_mp.png)','',
 '## Grouped-query products','',
 'The [implementation check](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51484805047) confirms three adjacent queries share one key. Using input-by-output weights, each static product is W_Q,h W_K,floor(h/3)ᵀ divided by √d for head width d. With PyTorch storage this is q.T @ k / √d. This is the position-neutral bilinear operator before softmax. It excludes token activations and relative rotary phases.',
 '',
