@@ -95,7 +95,7 @@ def load(r,base):
     if len(paths)>1:dl(sub+'model.safetensors.index.json')
     r['config_sha256']=digest(cfg);c=json.loads(cfg.read_text())
     kind=c['model_type'];r['architecture']=kind
-    assert kind in ['gpt2','gpt_neox','olmo2','bloom','llama','qwen3','qwen2','mistral','gemma','gemma2','opensci','nanochat_gpt'],kind
+    assert kind in ['gpt2','gpt_neox','olmo2','bloom','llama','qwen3','qwen2','mistral','gemma','gemma2','opensci','nanochat_gpt','pico_decoder'],kind
     src,ref=repo,sha
     ts=sub
     def has_t(sf,ns):return any(sf+a in ns for a in ('tokenizer.json','vocab.json','tokenizer.model'))
@@ -128,6 +128,10 @@ def load(r,base):
         r['bos']=str(i)
     with ThreadPoolExecutor(2) as t:
         r['weights_sha256']=','.join(t.map(lambda f:digest(dl(f)),paths))
+    if kind=='pico_decoder':
+        import beetle
+        model,tok=beetle.load(cfg.parent,tok)
+        return model,tok,beetle.projections
     if kind=='nanochat_gpt':
         import nanochat
         model,tok=nanochat.load(cfg.parent,tok)
@@ -136,7 +140,9 @@ def load(r,base):
         import opensci
         return opensci.load(cfg.parent).eval(),tok,opensci.projections
     if kind=='bloom' and 'n_embed' in c:
-        c['hidden_size']=c['n_embed'];cfg.write_text(json.dumps(c))
+        c['hidden_size']=c['n_embed']
+        if 'num_attention_heads' in c:c['n_head']=c.pop('num_attention_heads')
+        cfg.write_text(json.dumps(c))
     model,inf=AutoModelForCausalLM.from_pretrained(str(cfg.parent),local_files_only=True,trust_remote_code=False,weights_only=True,dtype=torch.float32,attn_implementation=('eager' if kind in ('gpt2','bloom') else 'sdpa'),output_loading_info=True)
     for k in ('missing_keys','unexpected_keys','mismatched_keys','error_msgs'):
         assert not inf.get(k),(k,inf[k][:5])
@@ -154,6 +160,18 @@ def evaluate(model,tok,r):
     nll=[]
     torch.set_num_threads(3)
     for a in x:
+        if r['architecture'] in ('bloom','llama','qwen3') and model.config.vocab_size>=120000:
+            # Use the full head, and split positions to keep the vocabulary buffer small.
+            hidden=model.base_model(input_ids=a[:-1].unsqueeze(0),use_cache=False).last_hidden_state[0]
+            assert len(hidden)==width
+            vals=[]
+            for i in range(0,width,64):
+                logits=model.lm_head(hidden[i:i+64]).float()
+                vals.append(float(torch.nn.functional.cross_entropy(logits,a[1+i:1+i+len(logits)],reduction='none').double().sum()))
+                del logits
+            nll.append(math.fsum(vals))
+            del hidden
+            continue
         pred=model(input_ids=a[:-1].unsqueeze(0),use_cache=False).logits[0].float()
         assert pred.size(0)==width
         nll.append(float(torch.nn.functional.cross_entropy(pred,a[1:],reduction='none').double().sum()))
