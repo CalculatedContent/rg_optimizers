@@ -32,3 +32,9 @@ python audit.py extracted reconstructed plan.csv --partial
 ```
 
 The manifest in the branch can include later batches than the latest saved snapshot. The linked run ID and immutable input commit in runs.csv define the exact worker and plan used by each batch.
+
+## Inventory notes
+
+The six batches together cover 483 distinct selections across 61 trajectories and 41 study labels. Of these, 27 trajectories in 20 study groups have evidence of a training run or budget of at least 10B tokens. Of those, 18 trajectories across 11 groups reach the 100B budget category. These bins describe the run or training budget, not the amount of new data in a selected interval. The bins are for filtering. They are not a cutoff for fitting or reporting results.
+
+The [series index](series.csv) links to each public model and notes the source of the token budget. Some projects publish only training steps. Repeated corpora, short studies, supplementary releases, late-only snapshots and reproductions stay visible. The [survey](screen.csv) records candidate repositories, including aliases and cases where metadata could not be resolved. A branch count or number of weight files alone does not establish a trajectory. The four MonoWeb series compare the English–German baseline, mixed, parallel and code-switching conditions. The later batches use full-vocabulary scoring with memory-limited position chunks and temporary FP32 casts for the largest checkpoints.
