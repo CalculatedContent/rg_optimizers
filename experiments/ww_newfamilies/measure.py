@@ -65,6 +65,15 @@ def digest(p):
 def load(r,base):
     from transformers import AutoModelForCausalLM,PreTrainedTokenizerFast, GPT2TokenizerFast
     repo,sha,sub=r['repo'],r['sha'],r['subdir']
+    bloom_weight_sha = None
+    if repo == 'bigscience/bloom-560m-intermediate':
+        # The plan records immutable annotated tag objects. Hub file metadata
+        # reports their peeled commits. This table also pins the LFS weight bytes.
+        pins = json.loads(Path(__file__).with_name('bloom_pins.json').read_text())
+        tag, commit, bloom_weight_sha = {step: (tag, commit, weight) for step, tag, commit, weight in pins}[str(r['step'])]
+        assert tag == sha
+        sha = commit
+        r['resolved_weight_commit'] = commit
     def dl(name,source=repo,ref=sha):
         assert len(ref)==40 and not name.startswith('/') and '..' not in name
         return Path(hf_hub_download(source,name,revision=ref,local_dir=base/('weights' if (source,ref)==(repo,sha) else 'aux')))
@@ -98,6 +107,20 @@ def load(r,base):
     if len(paths)>1:dl(sub+'model.safetensors.index.json')
     r['config_sha256']=digest(cfg);c=json.loads(cfg.read_text())
     kind=c['model_type'];r['architecture']=kind
+    if repo == 'nicholasKluge/TeenyTinyLlama-160m' and c.get('_name_or_path') == 'nicholasKluge/TeenyTinyLlama-460m':
+        # These intermediate tags pair 160M weights with the 460M config.
+        # The publisher's pinned 160M config supplies the actual dimensions.
+        assert r['main'] == 'da8648b20fa9ee37980fbfdd39bda8030834e58f'
+        correct = dl('config.json',source=repo,ref=r['main'])
+        author_config = json.loads(correct.read_text())
+        dimensions = ('hidden_size','intermediate_size','num_hidden_layers','num_attention_heads','num_key_value_heads')
+        assert tuple(author_config[k] for k in dimensions) == (768,3072,12,12,12)
+        assert {k:v for k,v in c.items() if k not in (*dimensions,'_name_or_path')} == {
+            k:v for k,v in author_config.items() if k not in (*dimensions,'_name_or_path')}
+        r['effective_config_source'] = repo + '@' + r['main']
+        r['effective_config_sha256'] = digest(correct)
+        cfg.write_bytes(correct.read_bytes())
+        c = author_config
     assert kind in ['gpt2','gpt_neox','olmo2','bloom','llama','qwen3','qwen2','mistral','gemma','gemma2','opensci','nanochat_gpt','pico_decoder','anvaya','smollm3','olmo3'],kind
     src,ref=repo,sha
     ts=sub
@@ -140,6 +163,8 @@ def load(r,base):
         r['bos']=str(i)
     with ThreadPoolExecutor(2) as t:
         r['weights_sha256']=','.join(t.map(lambda f:digest(dl(f)),paths))
+    if bloom_weight_sha is not None:
+        assert r['weights_sha256'] == bloom_weight_sha
     if kind=='anvaya':
         import anvaya
         model,tok=anvaya.load(cfg.parent,tok)
