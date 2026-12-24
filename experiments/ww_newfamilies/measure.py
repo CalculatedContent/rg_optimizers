@@ -98,7 +98,7 @@ def load(r,base):
     if len(paths)>1:dl(sub+'model.safetensors.index.json')
     r['config_sha256']=digest(cfg);c=json.loads(cfg.read_text())
     kind=c['model_type'];r['architecture']=kind
-    assert kind in ['gpt2','gpt_neox','olmo2','bloom','llama','qwen3','qwen2','mistral','gemma','gemma2','opensci','nanochat_gpt','pico_decoder','anvaya'],kind
+    assert kind in ['gpt2','gpt_neox','olmo2','bloom','llama','qwen3','qwen2','mistral','gemma','gemma2','opensci','nanochat_gpt','pico_decoder','anvaya','smollm3','olmo3'],kind
     src,ref=repo,sha
     ts=sub
     def has_t(sf,ns):return any(sf+a in ns for a in ('tokenizer.json','vocab.json','tokenizer.model'))
@@ -123,8 +123,17 @@ def load(r,base):
     else:
         p=dl(ts+'vocab.json',src,ref);m=dl(ts+'merges.txt',src,ref)
         r['merges_sha256']=digest(m)
-        tok=GPT2TokenizerFast(vocab_file=str(p),merges_file=str(m))
+        if kind=='qwen2':
+            from transformers import AutoTokenizer
+            for fn in ('tokenizer_config.json','special_tokens_map.json','added_tokens.json'):
+                if ts+fn in names:dl(ts+fn,src,ref)
+            tok=AutoTokenizer.from_pretrained(str(p.parent),local_files_only=True,trust_remote_code=False,use_fast=True)
+            assert type(tok).__name__=='Qwen2TokenizerFast'
+        else:
+            tok=GPT2TokenizerFast(vocab_file=str(p),merges_file=str(m))
     r['tokenizer_sha256']=digest(p)
+    if kind=='qwen2':
+        r['tokenizer_sha256']=hashlib.sha256(tok.backend_tokenizer.to_str().encode()).hexdigest()
     if r['bosspec']=='cls':
         i=tok.convert_tokens_to_ids('[CLS]')
         assert tok.convert_ids_to_tokens(i)=='[CLS]'
@@ -156,7 +165,7 @@ def load(r,base):
         c['hidden_size']=c['n_embed']
         if 'num_attention_heads' in c:c['n_head']=c.pop('num_attention_heads')
         cfg.write_text(json.dumps(c))
-    model,inf=AutoModelForCausalLM.from_pretrained(str(cfg.parent),local_files_only=True,trust_remote_code=False,weights_only=True,dtype=torch.float32,attn_implementation=('eager' if kind in ('gpt2','bloom') else 'sdpa'),output_loading_info=True)
+    model,inf=AutoModelForCausalLM.from_pretrained(str(cfg.parent),local_files_only=True,trust_remote_code=False,weights_only=True,dtype=('auto' if int(r['nominal_M'])>=3000 else torch.float32),attn_implementation=('eager' if kind in ('gpt2','bloom') else 'sdpa'),output_loading_info=True)
     if kind=='llama':
         r['rope_theta']=model.config.rope_theta
         assert r['rope_theta']==c.get('rope_theta',10000)
@@ -175,7 +184,11 @@ def evaluate(model,tok,r):
     if r['bos']!='':x[:,0]=int(r['bos'])
     nll=[]
     torch.set_num_threads(3)
-    for a in x:
+    big=int(r['nominal_M'])>=3000
+    if big:
+        import memory
+        nll=memory.evaluate(model,x)
+    for a in ([] if big else x):
         if r['architecture'] in ('bloom','llama','qwen3') and model.config.vocab_size>=120000:
             # Use the full head, and split positions to keep the vocabulary buffer small.
             hidden=model.base_model(input_ids=a[:-1].unsqueeze(0),use_cache=False).last_hidden_state[0]
@@ -206,7 +219,7 @@ def one(r,tmp,pool):
     assert len(w)==len(roles)*B and {(i,role) for i,role,x in w}=={(i,role) for i in range(B) for role in roles}
     fits=[]
     # Very wide layers can be over 500 MiB each in float64. Avoid IPC copies.
-    stride=1 if max(max(t.shape) for _,_,t in w)>=16000 else (2 if int(r['nominal_M'])>=2000 else 3)
+    stride=1 if int(r['nominal_M'])>=3000 or max(max(t.shape) for _,_,t in w)>=16000 else (2 if int(r['nominal_M'])>=2000 else 3)
     for j in range(0,len(w),stride):
         batch=[(i,role,x.double().cpu().numpy()) for i,role,x in w[j:j+stride]]
         if stride==1:

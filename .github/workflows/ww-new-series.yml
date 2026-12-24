@@ -1,4 +1,4 @@
-name: WeightWatcher HF pretraining families large
+name: WeightWatcher HF pretraining families frontier
 on:
   push:
     branches: [experiment/ww-ten-pretraining-families-1224]
@@ -23,7 +23,7 @@ env:
   PYTHONUNBUFFERED: '1'
 jobs:
   series_1:
-    name: anvaya-1b ${{ matrix.i }}
+    name: smollm3-3b ${{ matrix.i }}
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     strategy:
@@ -57,22 +57,22 @@ jobs:
           python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
           python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
           python -m pip freeze > environment.txt
-      - name: Measure anvaya-1b
+      - name: Measure smollm3-3b
         run: |
           mkdir -p out
           cp environment.txt out/
-          python measure.py large anvaya-1b ${{ matrix.i }}
+          python measure.py frontier smollm3-3b ${{ matrix.i }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: anvaya-1b-${{ matrix.i }}
+          name: smollm3-3b-${{ matrix.i }}
           path: experiments/ww_newfamilies/out/
           if-no-files-found: error
           retention-days: 10
   series_2:
     needs: series_1
     if: ${{ !cancelled() }}
-    name: tinyllama-1100m ${{ matrix.i }}
+    name: davinci-stage1 ${{ matrix.i }}
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     strategy:
@@ -106,561 +106,22 @@ jobs:
           python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
           python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
           python -m pip freeze > environment.txt
-      - name: Measure tinyllama-1100m
+      - name: Measure davinci-stage1
         run: |
           mkdir -p out
           cp environment.txt out/
-          python measure.py large tinyllama-1100m ${{ matrix.i }}
+          python measure.py frontier davinci-stage1 ${{ matrix.i }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: tinyllama-1100m-${{ matrix.i }}
+          name: davinci-stage1-${{ matrix.i }}
           path: experiments/ww_newfamilies/out/
           if-no-files-found: error
           retention-days: 10
   series_3:
     needs: series_2
     if: ${{ !cancelled() }}
-    name: monoweb-en-de-baseline ${{ matrix.i }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 150
-    strategy:
-      fail-fast: false
-      matrix:
-        i: [0, 1, 2, 3, 4, 5, 6, 7]
-    defaults:
-      run:
-        working-directory: experiments/ww_newfamilies
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          sparse-checkout-cone-mode: false
-          sparse-checkout: /experiments/ww_newfamilies/
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-          cache: pip
-          cache-dependency-path: experiments/ww_newfamilies/requirements.txt
-      - uses: actions/checkout@v4
-        with:
-          repository: CalculatedContent/WeightWatcher
-          ref: ${{ env.WW_REF }}
-          path: vendor/ww
-          sparse-checkout: /weightwatcher/
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      - name: Prepare WeightWatcher 0.9.4 and CPU torch
-        run: |
-          python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
-          python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
-          python -m pip freeze > environment.txt
-      - name: Measure monoweb-en-de-baseline
-        run: |
-          mkdir -p out
-          cp environment.txt out/
-          python measure.py large monoweb-en-de-baseline ${{ matrix.i }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: monoweb-en-de-baseline-${{ matrix.i }}
-          path: experiments/ww_newfamilies/out/
-          if-no-files-found: error
-          retention-days: 10
-  series_4:
-    needs: series_3
-    if: ${{ !cancelled() }}
-    name: monoweb-en-de-monoweb ${{ matrix.i }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 150
-    strategy:
-      fail-fast: false
-      matrix:
-        i: [0, 1, 2, 3, 4, 5, 6, 7]
-    defaults:
-      run:
-        working-directory: experiments/ww_newfamilies
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          sparse-checkout-cone-mode: false
-          sparse-checkout: /experiments/ww_newfamilies/
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-          cache: pip
-          cache-dependency-path: experiments/ww_newfamilies/requirements.txt
-      - uses: actions/checkout@v4
-        with:
-          repository: CalculatedContent/WeightWatcher
-          ref: ${{ env.WW_REF }}
-          path: vendor/ww
-          sparse-checkout: /weightwatcher/
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      - name: Prepare WeightWatcher 0.9.4 and CPU torch
-        run: |
-          python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
-          python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
-          python -m pip freeze > environment.txt
-      - name: Measure monoweb-en-de-monoweb
-        run: |
-          mkdir -p out
-          cp environment.txt out/
-          python measure.py large monoweb-en-de-monoweb ${{ matrix.i }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: monoweb-en-de-monoweb-${{ matrix.i }}
-          path: experiments/ww_newfamilies/out/
-          if-no-files-found: error
-          retention-days: 10
-  series_5:
-    needs: series_4
-    if: ${{ !cancelled() }}
-    name: monoweb-en-de-onlyparallel ${{ matrix.i }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 150
-    strategy:
-      fail-fast: false
-      matrix:
-        i: [0, 1, 2, 3, 4, 5, 6, 7]
-    defaults:
-      run:
-        working-directory: experiments/ww_newfamilies
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          sparse-checkout-cone-mode: false
-          sparse-checkout: /experiments/ww_newfamilies/
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-          cache: pip
-          cache-dependency-path: experiments/ww_newfamilies/requirements.txt
-      - uses: actions/checkout@v4
-        with:
-          repository: CalculatedContent/WeightWatcher
-          ref: ${{ env.WW_REF }}
-          path: vendor/ww
-          sparse-checkout: /weightwatcher/
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      - name: Prepare WeightWatcher 0.9.4 and CPU torch
-        run: |
-          python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
-          python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
-          python -m pip freeze > environment.txt
-      - name: Measure monoweb-en-de-onlyparallel
-        run: |
-          mkdir -p out
-          cp environment.txt out/
-          python measure.py large monoweb-en-de-onlyparallel ${{ matrix.i }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: monoweb-en-de-onlyparallel-${{ matrix.i }}
-          path: experiments/ww_newfamilies/out/
-          if-no-files-found: error
-          retention-days: 10
-  series_6:
-    needs: series_5
-    if: ${{ !cancelled() }}
-    name: monoweb-en-de-onlycodeswitch ${{ matrix.i }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 150
-    strategy:
-      fail-fast: false
-      matrix:
-        i: [0, 1, 2, 3, 4, 5, 6, 7]
-    defaults:
-      run:
-        working-directory: experiments/ww_newfamilies
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          sparse-checkout-cone-mode: false
-          sparse-checkout: /experiments/ww_newfamilies/
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-          cache: pip
-          cache-dependency-path: experiments/ww_newfamilies/requirements.txt
-      - uses: actions/checkout@v4
-        with:
-          repository: CalculatedContent/WeightWatcher
-          ref: ${{ env.WW_REF }}
-          path: vendor/ww
-          sparse-checkout: /weightwatcher/
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      - name: Prepare WeightWatcher 0.9.4 and CPU torch
-        run: |
-          python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
-          python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
-          python -m pip freeze > environment.txt
-      - name: Measure monoweb-en-de-onlycodeswitch
-        run: |
-          mkdir -p out
-          cp environment.txt out/
-          python measure.py large monoweb-en-de-onlycodeswitch ${{ matrix.i }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: monoweb-en-de-onlycodeswitch-${{ matrix.i }}
-          path: experiments/ww_newfamilies/out/
-          if-no-files-found: error
-          retention-days: 10
-  series_7:
-    needs: series_6
-    if: ${{ !cancelled() }}
-    name: alder-1600m ${{ matrix.i }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 150
-    strategy:
-      fail-fast: false
-      matrix:
-        i: [0, 1, 2, 3, 4, 5, 6, 7]
-    defaults:
-      run:
-        working-directory: experiments/ww_newfamilies
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          sparse-checkout-cone-mode: false
-          sparse-checkout: /experiments/ww_newfamilies/
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-          cache: pip
-          cache-dependency-path: experiments/ww_newfamilies/requirements.txt
-      - uses: actions/checkout@v4
-        with:
-          repository: CalculatedContent/WeightWatcher
-          ref: ${{ env.WW_REF }}
-          path: vendor/ww
-          sparse-checkout: /weightwatcher/
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      - name: Prepare WeightWatcher 0.9.4 and CPU torch
-        run: |
-          python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
-          python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
-          python -m pip freeze > environment.txt
-      - name: Measure alder-1600m
-        run: |
-          mkdir -p out
-          cp environment.txt out/
-          python measure.py large alder-1600m ${{ matrix.i }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: alder-1600m-${{ matrix.i }}
-          path: experiments/ww_newfamilies/out/
-          if-no-files-found: error
-          retention-days: 10
-  series_8:
-    needs: series_7
-    if: ${{ !cancelled() }}
-    name: copy-1670m ${{ matrix.i }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 150
-    strategy:
-      fail-fast: false
-      matrix:
-        i: [0, 1, 2, 3, 4, 5, 6, 7]
-    defaults:
-      run:
-        working-directory: experiments/ww_newfamilies
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          sparse-checkout-cone-mode: false
-          sparse-checkout: /experiments/ww_newfamilies/
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-          cache: pip
-          cache-dependency-path: experiments/ww_newfamilies/requirements.txt
-      - uses: actions/checkout@v4
-        with:
-          repository: CalculatedContent/WeightWatcher
-          ref: ${{ env.WW_REF }}
-          path: vendor/ww
-          sparse-checkout: /weightwatcher/
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      - name: Prepare WeightWatcher 0.9.4 and CPU torch
-        run: |
-          python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
-          python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
-          python -m pip freeze > environment.txt
-      - name: Measure copy-1670m
-        run: |
-          mkdir -p out
-          cp environment.txt out/
-          python measure.py large copy-1670m ${{ matrix.i }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: copy-1670m-${{ matrix.i }}
-          path: experiments/ww_newfamilies/out/
-          if-no-files-found: error
-          retention-days: 10
-  series_9:
-    needs: series_8
-    if: ${{ !cancelled() }}
-    name: dmas ${{ matrix.i }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 150
-    strategy:
-      fail-fast: false
-      matrix:
-        i: [0, 1, 2, 3, 4, 5, 6, 7]
-    defaults:
-      run:
-        working-directory: experiments/ww_newfamilies
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          sparse-checkout-cone-mode: false
-          sparse-checkout: /experiments/ww_newfamilies/
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-          cache: pip
-          cache-dependency-path: experiments/ww_newfamilies/requirements.txt
-      - uses: actions/checkout@v4
-        with:
-          repository: CalculatedContent/WeightWatcher
-          ref: ${{ env.WW_REF }}
-          path: vendor/ww
-          sparse-checkout: /weightwatcher/
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      - name: Prepare WeightWatcher 0.9.4 and CPU torch
-        run: |
-          python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
-          python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
-          python -m pip freeze > environment.txt
-      - name: Measure dmas
-        run: |
-          mkdir -p out
-          cp environment.txt out/
-          python measure.py large dmas ${{ matrix.i }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: dmas-${{ matrix.i }}
-          path: experiments/ww_newfamilies/out/
-          if-no-files-found: error
-          retention-days: 10
-  series_10:
-    needs: series_9
-    if: ${{ !cancelled() }}
-    name: fineweb-edu-1820m ${{ matrix.i }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 150
-    strategy:
-      fail-fast: false
-      matrix:
-        i: [0, 1, 2, 3, 4, 5, 6, 7]
-    defaults:
-      run:
-        working-directory: experiments/ww_newfamilies
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          sparse-checkout-cone-mode: false
-          sparse-checkout: /experiments/ww_newfamilies/
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-          cache: pip
-          cache-dependency-path: experiments/ww_newfamilies/requirements.txt
-      - uses: actions/checkout@v4
-        with:
-          repository: CalculatedContent/WeightWatcher
-          ref: ${{ env.WW_REF }}
-          path: vendor/ww
-          sparse-checkout: /weightwatcher/
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      - name: Prepare WeightWatcher 0.9.4 and CPU torch
-        run: |
-          python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
-          python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
-          python -m pip freeze > environment.txt
-      - name: Measure fineweb-edu-1820m
-        run: |
-          mkdir -p out
-          cp environment.txt out/
-          python measure.py large fineweb-edu-1820m ${{ matrix.i }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: fineweb-edu-1820m-${{ matrix.i }}
-          path: experiments/ww_newfamilies/out/
-          if-no-files-found: error
-          retention-days: 10
-  series_11:
-    needs: series_10
-    if: ${{ !cancelled() }}
-    name: hplt-nor-2000m ${{ matrix.i }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 150
-    strategy:
-      fail-fast: false
-      matrix:
-        i: [0, 1, 2, 3, 4, 5, 6, 7]
-    defaults:
-      run:
-        working-directory: experiments/ww_newfamilies
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          sparse-checkout-cone-mode: false
-          sparse-checkout: /experiments/ww_newfamilies/
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-          cache: pip
-          cache-dependency-path: experiments/ww_newfamilies/requirements.txt
-      - uses: actions/checkout@v4
-        with:
-          repository: CalculatedContent/WeightWatcher
-          ref: ${{ env.WW_REF }}
-          path: vendor/ww
-          sparse-checkout: /weightwatcher/
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      - name: Prepare WeightWatcher 0.9.4 and CPU torch
-        run: |
-          python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
-          python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
-          python -m pip freeze > environment.txt
-      - name: Measure hplt-nor-2000m
-        run: |
-          mkdir -p out
-          cp environment.txt out/
-          python measure.py large hplt-nor-2000m ${{ matrix.i }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: hplt-nor-2000m-${{ matrix.i }}
-          path: experiments/ww_newfamilies/out/
-          if-no-files-found: error
-          retention-days: 10
-  series_12:
-    needs: series_11
-    if: ${{ !cancelled() }}
-    name: hplt-nld-2000m ${{ matrix.i }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 150
-    strategy:
-      fail-fast: false
-      matrix:
-        i: [0, 1, 2, 3, 4, 5, 6, 7]
-    defaults:
-      run:
-        working-directory: experiments/ww_newfamilies
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          sparse-checkout-cone-mode: false
-          sparse-checkout: /experiments/ww_newfamilies/
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-          cache: pip
-          cache-dependency-path: experiments/ww_newfamilies/requirements.txt
-      - uses: actions/checkout@v4
-        with:
-          repository: CalculatedContent/WeightWatcher
-          ref: ${{ env.WW_REF }}
-          path: vendor/ww
-          sparse-checkout: /weightwatcher/
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      - name: Prepare WeightWatcher 0.9.4 and CPU torch
-        run: |
-          python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
-          python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
-          python -m pip freeze > environment.txt
-      - name: Measure hplt-nld-2000m
-        run: |
-          mkdir -p out
-          cp environment.txt out/
-          python measure.py large hplt-nld-2000m ${{ matrix.i }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: hplt-nld-2000m-${{ matrix.i }}
-          path: experiments/ww_newfamilies/out/
-          if-no-files-found: error
-          retention-days: 10
-  series_13:
-    needs: series_12
-    if: ${{ !cancelled() }}
-    name: grad-4096 ${{ matrix.i }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 150
-    strategy:
-      fail-fast: false
-      matrix:
-        i: [0, 1, 2, 3, 4, 5, 6, 7]
-    defaults:
-      run:
-        working-directory: experiments/ww_newfamilies
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          sparse-checkout-cone-mode: false
-          sparse-checkout: /experiments/ww_newfamilies/
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-          cache: pip
-          cache-dependency-path: experiments/ww_newfamilies/requirements.txt
-      - uses: actions/checkout@v4
-        with:
-          repository: CalculatedContent/WeightWatcher
-          ref: ${{ env.WW_REF }}
-          path: vendor/ww
-          sparse-checkout: /weightwatcher/
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      - name: Prepare WeightWatcher 0.9.4 and CPU torch
-        run: |
-          python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
-          python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
-          python -m pip freeze > environment.txt
-      - name: Measure grad-4096
-        run: |
-          mkdir -p out
-          cp environment.txt out/
-          python measure.py large grad-4096 ${{ matrix.i }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: grad-4096-${{ matrix.i }}
-          path: experiments/ww_newfamilies/out/
-          if-no-files-found: error
-          retention-days: 10
-  series_14:
-    needs: series_13
-    if: ${{ !cancelled() }}
-    name: puro-sma6 ${{ matrix.i }}
+    name: habsburg-3970m ${{ matrix.i }}
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     strategy:
@@ -694,20 +155,20 @@ jobs:
           python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
           python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
           python -m pip freeze > environment.txt
-      - name: Measure puro-sma6
+      - name: Measure habsburg-3970m
         run: |
           mkdir -p out
           cp environment.txt out/
-          python measure.py large puro-sma6 ${{ matrix.i }}
+          python measure.py frontier habsburg-3970m ${{ matrix.i }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: puro-sma6-${{ matrix.i }}
+          name: habsburg-3970m-${{ matrix.i }}
           path: experiments/ww_newfamilies/out/
           if-no-files-found: error
           retention-days: 10
   collect:
-    needs: [series_1, series_2, series_3, series_4, series_5, series_6, series_7, series_8, series_9, series_10, series_11, series_12, series_13, series_14]
+    needs: [series_1, series_2, series_3]
     if: always()
     runs-on: ubuntu-24.04
     steps:
@@ -716,11 +177,11 @@ jobs:
           path: output
       - uses: actions/upload-artifact@v4
         with:
-          name: measured-large
+          name: measured-frontier
           path: output/
           retention-days: 45
           if-no-files-found: error
       - name: Verify every planned measurement returned
         run: |
           find output -name '*.error.txt'
-          test "$(find output -name '*.json.gz' | wc -l)" -eq 110
+          test "$(find output -name '*.json.gz' | wc -l)" -eq 22

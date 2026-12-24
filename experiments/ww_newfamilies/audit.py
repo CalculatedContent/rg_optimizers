@@ -33,7 +33,7 @@ TARGETS = 16384
 EST = ("mle", "slope_mp")
 BASE = {"K", "Q", "V", "O", "up", "down"}
 PLAIN = {"gpt2", "gpt_neox", "bloom", "neelnanda_gelu", "nanochat_gpt", "anvaya"}
-GATED = {"llama", "olmo2", "qwen3", "qwen2", "mistral", "gemma", "gemma2", "opensci", "pico_decoder"}
+GATED = {"llama", "olmo2", "qwen3", "qwen2", "mistral", "gemma", "gemma2", "opensci", "pico_decoder", "smollm3", "olmo3"}
 FIT = ["block", "role", "estimator", "M", "N", "effective_rank", "fit_ok", "alpha", "k", "ks", "xmin"]
 FLAGS = ["source", "verified", "duplicate_file", "duplicate_weights", "config_changed",
          "inputs_changed", "shape_changed", "comparable", "failure"]
