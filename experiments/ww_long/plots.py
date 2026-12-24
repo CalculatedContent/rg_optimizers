@@ -37,6 +37,7 @@ for name, wt in [('reg','normal'), ('bold','bold')]:
 def pretty(name):
     if name.startswith('Gemstone-'):
         return name.replace('Gemstone-', 'Gemstone ').replace('_lr_ablation',' · half LR').replace('x','×')
+    if name.startswith('OpenELM-'):return name + ' · BOS'
     if name.startswith('ettin-decoder-'):
         return 'Ettin decoder ' + name.rsplit('-',1)[-1].upper() + ' · BOS'
     return (name.replace('hubble-1b-', 'Hubble 1B · ').replace('b_toks-standard-hf','B tokens')
@@ -208,7 +209,7 @@ class Book:
         self.line(34,y+6,W-34,y+6)
         self.text(34,y+27,'N counts the checkpoints sampled in each run. Fit rates cover all block projections and exclude the embedding and output tables.',11.3,MID)
         self.text(34,y+46,'A dash indicates fewer than five usable trained checkpoints or no variation. Checkpoints from the same run are dependent.',11.3,MID)
-        self.text(34,y+65,'16,384 WikiText-2 targets per checkpoint. Ettin uses [CLS]. Tokenizers differ, so compare perplexity within a run. MP means Slope-MP.',11.3,MID)
+        self.text(34,y+65,'16,384 WikiText-2 targets per checkpoint. BOS marks a start token. Tokenizers differ, so compare perplexity within a run. MP is Slope-MP.',11.3,MID)
         self.c.showPage()
 
     def header(self,name,i,all_page):

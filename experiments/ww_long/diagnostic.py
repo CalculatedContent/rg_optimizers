@@ -26,7 +26,7 @@ def bos(raw,root,ck,means,partial):
     rows=[]
     for p in Path(raw).rglob('*.json.gz'):
         with gzip.open(p) as f:v=json.load(f)
-        if not v['model'].startswith('ettin-'):continue
+        if not v['model'].startswith(('ettin-','OpenELM-')):continue
         loss=math.fsum(v['nll'])/16384
         assert math.isclose(loss,v['loss'],rel_tol=1e-13) and math.isclose(math.exp(loss),v['ppl'],rel_tol=1e-13)
         rows.append({k:v[k] for k in ['model','step','revision','weights_sha256','target_sha','loss','ppl']}|dict(nll=json.dumps(v['nll'])))
@@ -35,16 +35,16 @@ def bos(raw,root,ck,means,partial):
         return
     alt=pd.DataFrame(rows).drop_duplicates()
     key=['model','step','revision','target_sha','weights_sha256']
-    native=ck[ck.model.str.startswith('ettin-')]
-    assert native.context.eq('Ettin [CLS] (50281)').all()
+    native=ck[ck.model.str.startswith(('ettin-','OpenELM-'))]
+    assert native.context.isin(['Ettin [CLS] (50281)','OpenELM BOS (1)']).all()
     for col in ['target_sha','input_target_sha','labels_sha']:assert native.groupby('model')[col].nunique().eq(1).all()
     matched=native[key+['ppl','loss','input_target_sha','labels_sha']].merge(alt,on=key,suffixes=('_bos',''),validate='one_to_one')
     assert len(matched)==len(native)==len(alt)
     matched['pct_ppl']=100*(matched.ppl_bos/matched.ppl-1)
-    matched.to_csv(root/'ettin_context.csv',index=False)
+    matched.to_csv(root/'context_check.csv',index=False)
     cm=means.drop(columns='ppl').merge(matched[['model','step','revision','ppl']],on=['model','step','revision'],validate='many_to_one')
     bc=correlations(cm)
-    bc.to_csv(root/'ettin_no_bos_correlations.csv',index=False)
+    bc.to_csv(root/'no_bos_correlations.csv',index=False)
     print(matched.groupby('model').pct_ppl.agg(['count','min','median','max']))
 
 def main(raw,root,partial=False):
