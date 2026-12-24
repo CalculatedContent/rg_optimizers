@@ -1,0 +1,61 @@
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+import torch
+import pandas as pd
+import campaign as c
+import measure
+
+
+class Fixture(torch.nn.Module):
+    config = type("Config", (), {"vocab_size": 16, "num_hidden_layers": 1})()
+
+    def forward(self, input_ids, use_cache):
+        return type("Output", (), {"logits": torch.zeros(*input_ids.shape, 16)})()
+
+
+class Tokenizer:
+    def encode(self, text, **kwargs):
+        return [int(text)] * 33000
+
+
+def fake_load(r, tmp):
+    r.update(architecture="gpt2", weights_sha256=str(r["step"]), tokenizer_sha256="fixture")
+    torch.manual_seed(42)
+    w = torch.randn(96, 96)
+    w[:16] *= torch.arange(16, 0, -1).float().sqrt()[:, None]
+    return Fixture(), Tokenizer(), lambda model: [(0, role, w) for role in ("K","Q","V","O","up","down")]
+
+
+class Checks(unittest.TestCase):
+    def test_plan(self):
+        rows, conf = c.plan("example")
+        self.assertEqual(len(rows), 8)
+        with patch("campaign.csv.DictReader", return_value=rows[:5]):
+            c.plan("example")
+        with patch("campaign.csv.DictReader", return_value=rows[:4]):
+            with self.assertRaises(ValueError):
+                c.plan("example")
+        pair = [rows[0], dict(rows[1], model="larger", nominal_M="64")]
+        with patch("campaign.csv.DictReader", return_value=pair), patch("campaign.json.loads", return_value={"design":"ladder"}):
+            c.plan("example")
+
+    def test_collection(self):
+        rows, conf = c.plan("example")
+        conf["splits"] = dict(train="1", test="2", validation="3")
+        with tempfile.TemporaryDirectory() as d, patch("measure.load", fake_load), patch("campaign.split_text", lambda spec, folder: spec):
+            root = Path(d)
+            with patch("campaign.collect", side_effect=ValueError("bad checkpoint")):
+                c.worker(rows[0], conf, 0, root)
+            c.worker(rows[1], conf, 1, root)
+            result = c.summarize(rows[:3], root)
+            self.assertEqual(result.status.iloc[0], "failed")
+            self.assertEqual(result.status.iloc[2], "failed")
+            for s in c.SPLITS:
+                self.assertAlmostEqual(result[s + "_ppl"].iloc[1], 16, places=4)
+            df = pd.read_parquet(root / "metrics.parquet")
+            self.assertEqual(len(df), 12)
+            self.assertTrue({"alpha","num_traps","ERG_gap","D","xmin"} <= set(df))
+            for label in c.EST:
+                self.assertEqual(df.loc[df.ww_estimator == label, "num_traps"].count(), 6)
