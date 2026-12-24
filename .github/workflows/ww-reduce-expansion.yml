@@ -1,0 +1,66 @@
+name: Remove redundant arrays from expansion archives
+on:
+  push:
+    branches: [maintenance/ww-reduce-expansion-1224]
+    paths: ['.github/workflows/ww-reduce-expansion.yml']
+permissions:
+  contents: write
+jobs:
+  reduce:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 94bff43034ee5e23cd61b956a3592e2e70f42084
+          sparse-checkout: experiments/ww_expand/archive/expanded
+      - run: |
+          python - <<'PY'
+          from pathlib import Path
+          import gzip, zipfile, hashlib, json, math
+          def digest(p):
+              return hashlib.sha256(p.read_bytes()).hexdigest()
+          root=Path("experiments/ww_expand/archive/expanded")
+          for part in ("wide","larger"):
+              f=root/part/"source.json"
+              meta=json.loads(f.read_text())
+              count=0
+              cuts=0
+              before=after=0
+              for name, old in list(meta["raw_packs"].items()):
+                  p=f.parent/name
+                  assert digest(p)==old and p.parent==f.parent and p.name.startswith("raw-")
+                  before+=p.stat().st_size
+                  temp=p.with_suffix(".tmp")
+                  with zipfile.ZipFile(p) as z, zipfile.ZipFile(temp,"w") as out:
+                      for key in z.namelist():
+                          data=z.read(key)
+                          if key.endswith(".json.gz"):
+                              record=json.loads(gzip.decompress(data))
+                              count+=1
+                              for fit in record["fits"]:
+                                  if isinstance(fit.get("eigenvalues"),list):
+                                      assert all(isinstance(v,(float,int)) and math.isfinite(v) for v in fit["eigenvalues"])
+                                      del fit["eigenvalues"]
+                                      cuts+=1
+                              data=gzip.compress(json.dumps(record,allow_nan=False).encode(),mtime=0)
+                              assert json.loads(gzip.decompress(data))==record
+                          out.writestr(key,data)
+                  with zipfile.ZipFile(temp) as z:
+                      assert z.testzip() is None
+                  temp.replace(p)
+                  after+=p.stat().st_size
+                  meta["raw_packs"][name]=digest(p)
+              assert count==meta["completed"] and cuts and after<before
+              meta["removed_eigenvalue_arrays"]=cuts
+              meta["packed_bytes_before"]=before
+              meta["packed_bytes_after"]=after
+              meta["note"]="Only fits[].eigenvalues arrays removed. Original Actions artifact metadata retained. raw_packs hashes refer to the reduced archives."
+              f.write_text(json.dumps(meta,indent=2)+"\n")
+              print(part, count, cuts, before, after)
+          
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -u -- experiments/ww_expand/archive/expanded/
+          git commit -m "Remove only eigenvalue arrays from expansion archives and refresh pack hashes"
+          git push origin HEAD:refs/heads/experiment/ww-ladder-expansion-20261224
