@@ -54,12 +54,14 @@ def _gpt2(state, cfg):
     u = state.pop('unembed.W_U', e)
     if u.shape != e.shape or not torch.equal(e, u):
         raise ValueError('Expected the FineWeb release to tie input and output embeddings')
-    if 'unembed.b_U' in state and state.pop('unembed.b_U').count_nonzero().item():
-        raise ValueError('Unexpected nonzero output bias')
+    output_bias=state.pop('unembed.b_U',None)
     dest = {'transformer.wte.weight': e, 'lm_head.weight': e,
             'transformer.wpe.weight': state.pop('pos_embed.W_pos'),
             'transformer.ln_f.weight': state.pop('ln_final.w'),
             'transformer.ln_f.bias': state.pop('ln_final.b')}
+    if output_bias is not None:
+        if output_bias.shape!=(cfg.vocab_size,):raise ValueError('Unexpected vocabulary bias shape')
+        dest['lm_head.bias']=output_bias
     for i in range(cfg.n_layer):
         a, b = f'blocks.{i}.', f'transformer.h.{i}.'
         for number in (1, 2):
@@ -135,6 +137,10 @@ def load(repo, local_path_for_single_torch_file, folder):
             raise ValueError('Unexpected NeoX configuration')
     with no_init_weights():
         model = cls(cfg)
+    if repo==SUBMARAT and 'lm_head.bias' in state:
+        import torch
+        # The original forward adds b_U after unembedding. Keep it for every token.
+        model.lm_head.bias=torch.nn.Parameter(torch.empty_like(state['lm_head.bias']),requires_grad=False)
     expected = set(model.state_dict())
     # Transformers 5 calls NeoX's output projection lm_head. In 4.57.3
     # it is embed_out. Never overwrite, transpose or recreate the tensor.

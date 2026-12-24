@@ -1,4 +1,4 @@
-name: WeightWatcher HF pretraining families retry1
+name: WeightWatcher HF pretraining families retry2
 on:
   push:
     branches: [experiment/ww-ten-pretraining-families-1224]
@@ -23,7 +23,7 @@ env:
   PYTHONUNBUFFERED: '1'
 jobs:
   series_1:
-    name: stepcredit-70m ${{ matrix.i }}
+    name: fineweb-repro ${{ matrix.i }}
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     strategy:
@@ -57,15 +57,15 @@ jobs:
           python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
           python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
           python -m pip freeze > environment.txt
-      - name: Measure stepcredit-70m
+      - name: Measure fineweb-repro
         run: |
           mkdir -p out
           cp environment.txt out/
-          python measure.py retry1 stepcredit-70m ${{ matrix.i }}
+          python measure.py retry2 fineweb-repro ${{ matrix.i }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: stepcredit-70m-${{ matrix.i }}
+          name: fineweb-repro-${{ matrix.i }}
           path: experiments/ww_newfamilies/out/
           if-no-files-found: error
           retention-days: 10
@@ -79,7 +79,7 @@ jobs:
           path: output
       - uses: actions/upload-artifact@v4
         with:
-          name: measured-retry1
+          name: measured-retry2
           path: output/
           retention-days: 45
           if-no-files-found: error
