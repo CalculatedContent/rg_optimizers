@@ -1,0 +1,18 @@
+name: Stop redundant GoLLeM run 51533763937
+on:
+  push:
+    branches: [experiment/ww-nsts-gollem-20261224]
+    paths: ['.github/workflows/stop-duplicate-tiny.yml']
+permissions:
+  actions: write
+jobs:
+  stop:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          target=repos/CalculatedContent/rg_optimizers/actions/runs/51533763937
+          test "$(gh api "$target" --jq .head_sha)" = "1efbb95d726814f5a441e2bcb0044e7d628bae25"
+          gh api --method POST "$target/cancel"
