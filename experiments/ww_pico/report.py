@@ -117,5 +117,32 @@ lines.extend(['','## Reading the results','',
 '- [plan.json](plan.json) maps each checkpoint to its source. Identical files at the same step are recorded as aliases. The runners download only safetensors weights and metadata. Raw weights are temporary.',
 '',
 'WeightWatcher 0.9.4 at 8fcfe6d1b358b790921ea4e2d8050686bf1963d6 uses the paired protocol from the DataDecide and Pythia ladder. See [analysis code](../../../experiments/ww_pico).'])
+# Matched-step comparisons avoid giving Tiny an extra thousand steps.
+last=min(main.groupby('size').step.max())
+paired=main[main.step==last].pivot(index=['size','block'],columns=['estimator','role'],values='alpha_valid')
+paired.columns=['_'.join(x) for x in paired.columns]
+paired.to_csv(dest/'matched.csv')
+fig,axs=plt.subplots(2,3,figsize=(14,7.3),sharex=True,sharey='row')
+for i,(est,title) in enumerate([('slope_mp','Slope-MP'),('mle','WWFit / MLE')]):
+    for j,(size,label) in enumerate(sizes.items()):
+        ax=axs[i,j]
+        ax.axhline(2,color='#6c7280',ls='--',lw=1.1)
+        for role in 'KQ':
+            ax.plot(range(12),paired.loc[size][est+'_'+role].reindex(range(12)),marker='o',ms=4,lw=2,
+                    color=colors[role],label='Keys' if role=='K' else 'Queries')
+        if j==0:ax.set_ylabel(title+'   α')
+        if i==0:ax.set_title(size.title()+'   /   '+label,loc='left',weight='bold',fontsize=14)
+        if i==1:ax.set_xlabel('Block')
+        ax.set_xticks(range(12))
+        ax.spines[['top','right']].set_visible(False)
+        ax.grid(axis='y',alpha=.16)
+fig.subplots_adjust(top=.83,bottom=.12,left=.07,right=.98,hspace=.2,wspace=.11)
+fig.suptitle(f'Pico   /   Key and query α at step {last:,}',x=.07,ha='left',fontsize=19,weight='bold')
+fig.legend(*axs[0,0].get_legend_handles_labels(),frameon=False,loc='upper right',ncol=2,fontsize=13)
+fig.text(.07,.018,'All models at the same training step. Each point is one projection. Dashed lines mark α = 2. Invalid fits are omitted.')
+fig.savefig(dest/'matched.png',dpi=165)
+plt.close(fig)
+lines[3:3]=['![Matched endpoint](matched.png)','',f'[Per-block estimates](matched.csv) at the last shared step ({last:,}). Tiny has one additional checkpoint.','']
+print(paired.round(3).to_string())
 (dest/'README.md').write_text('\n'.join(lines)+'\n')
 print('\n'.join(lines[:24]))
