@@ -114,7 +114,7 @@ def one(r,tmp,pool):
     evaluation=score(model,tok)
     print('PPL',evaluation['ppl'],flush=True)
     alt=None
-    if r['model'].startswith('ettin-') or r['family'] in ('BabyLM GPT2','BabyLM Llama','BabyLM multilingual','CHILDES','Aquila','TinyStories Qwen3'):
+    if model.config.bos_token_id is not None and r['family'] in ('Ettin','BabyLM GPT2','BabyLM Llama','BabyLM multilingual','CHILDES','Aquila','TinyStories Qwen3','Tri'):
         alt=score(model,tok,bos=True)
         assert alt["labels_sha"]==evaluation["labels_sha"]
         print("BOS",r["model"],r["step"],alt["ppl"],flush=True)
