@@ -1,0 +1,90 @@
+name: WeightWatcher long pretraining gridfinal
+on:
+  push:
+    branches: [experiment/ww-ladder-expansion-20261224]
+    paths: ['.github/workflows/ww-expand-gridfinal.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: ww-expand-gridfinal
+  cancel-in-progress: false
+env:
+  WW_REF: 8fcfe6d1b358b790921ea4e2d8050686bf1963d6
+  PYTHONPATH: ${{ github.workspace }}/vendor/ww
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  NUMEXPR_NUM_THREADS: '1'
+  MPLBACKEND: Agg
+  HF_HUB_DISABLE_XET: '1'
+  HF_HUB_DOWNLOAD_TIMEOUT: '180'
+  TOKENIZERS_PARALLELISM: 'false'
+  PYTHONUNBUFFERED: '1'
+jobs:
+  pretraining:
+    name: gridfinal checkpoint worker ${{ matrix.i }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 105
+    strategy:
+      fail-fast: false
+      matrix:
+        i: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    defaults:
+      run:
+        working-directory: experiments/ww_expand
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /experiments/ww_expand/
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: experiments/ww_expand/requirements.txt
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: ${{ env.WW_REF }}
+          path: vendor/ww
+          sparse-checkout: /weightwatcher/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Prepare WeightWatcher 0.9.4 and CPU torch
+        run: |
+          python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
+          python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
+          python -m pip freeze > environment.txt
+      - name: Measure the pinned checkpoints without training
+        run: |
+          python batch.py gridfinal ${{ matrix.i }} 20
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gridfinal-${{ matrix.i }}
+          path: experiments/ww_expand/out
+          retention-days: 20
+          if-no-files-found: error
+          overwrite: true
+  collect:
+    needs: pretraining
+    runs-on: ubuntu-24.04
+    if: always()
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: output
+      - uses: actions/upload-artifact@v4
+        with:
+          name: collected-gridfinal
+          path: output
+          if-no-files-found: error
+          retention-days: 45
+          overwrite: true
+      - name: Coverage
+        run: |
+          find output -name '*.error.txt'
+          test -z "$(find output -name '*.error.txt' -print -quit)"
+          test "$(find output -name '*.json.gz'|wc -l)" -eq 56

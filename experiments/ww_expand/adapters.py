@@ -58,6 +58,25 @@ def load(r,folder):
     r['tokenizer_sha256']=digest(p)
     kind=r['config']['model_type']
     assert kind in ('gpt2','gpt_neox','mistral','llama','gemma','qwen3'),kind
+    if r['family']=='Tri':
+        from safetensors.torch import load_file
+        from transformers import LlamaForCausalLM,LlamaConfig
+        state=load_file(str(w),device='cpu')
+        ein,h=state['model.embed_tokens.weight'].shape
+        eout,h2=state['lm_head.weight'].shape
+        cfg=LlamaConfig.from_dict(r['config'])
+        assert h==h2==cfg.hidden_size and not cfg.tie_word_embeddings
+        assert ein in [128000,128128] and eout in [128000,128128]
+        r['native_vocab_rows']={'embedding':ein,'head':eout,'config':cfg.vocab_size}
+        cfg.vocab_size=ein
+        cfg._attn_implementation='sdpa'
+        model=LlamaForCausalLM(cfg)
+        if ein!=eout:model.lm_head=torch.nn.Linear(h,eout,bias=False)
+        model.load_state_dict(state,strict=True)
+        assert torch.equal(model.lm_head.weight,state['lm_head.weight'].float())
+        assert torch.equal(model.model.embed_tokens.weight,state['model.embed_tokens.weight'].float())
+        print('TRI NATIVE ROWS',r['native_vocab_rows'],flush=True)
+        return model.eval(),tok,split
     backend='eager' if kind=='gpt2' else 'sdpa'
     model,info=AutoModelForCausalLM.from_pretrained(str(tmp),local_files_only=True,trust_remote_code=False,weights_only=True,dtype=torch.float32,attn_implementation=backend,output_loading_info=True)
     for field in ['missing_keys','unexpected_keys','mismatched_keys','error_msgs']:
