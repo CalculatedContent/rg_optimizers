@@ -40,3 +40,77 @@ jobs:
           name: pico-plan
           path: experiments/ww_pico/plan.json
           overwrite: true
+  analyze:
+    needs: plan
+    name: ${{ matrix.shard }}
+    strategy:
+      fail-fast: false
+      max-parallel: 14
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    env:
+      SHARD: ${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: /experiments/ww_pico/
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: experiments/ww_pico/requirements.txt
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: ${{ env.WW_REF }}
+          path: vendor/ww
+          sparse-checkout: /weightwatcher/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - run: bash install.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: pico-plan
+          path: experiments/ww_pico
+      - run: python run.py "$SHARD"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: metrics-${{ matrix.shard }}
+          path: experiments/ww_pico/*.jsonl.gz
+          overwrite: true
+          if-no-files-found: error
+  report:
+    needs: analyze
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          sparse-checkout: |
+            experiments/ww_pico
+            data/weightwatcher_ladders/pico
+      - uses: actions/download-artifact@v4
+        with:
+          path: experiments/ww_pico/incoming
+          merge-multiple: true
+      - run: python -m pip install -q pandas==2.2.3 matplotlib==3.10.8 scipy==1.17.0
+      - run: python report.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pico-results
+          path: data/weightwatcher_ladders/pico
+          overwrite: true
+      - run: |
+          cd ../..
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f data/weightwatcher_ladders/pico
+          git commit -m "Archive Pico checkpoint metrics and layer trajectories" || git diff --cached --quiet
+          git push origin HEAD:"$GITHUB_REF_NAME"
