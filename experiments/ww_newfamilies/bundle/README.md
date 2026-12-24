@@ -1,6 +1,6 @@
 # Pretraining checkpoint results
 
-The audit verified **429 of 483 checkpoints**. Across 61 training runs, **54** have at least five comparable, distinct checkpoints. The inventory flags short controls and language-transfer runs. See [the protocol](../README.md) before interpreting trends.
+The audit verified **437 of 483 checkpoints**. Across 61 training runs, **55** have at least five comparable, distinct checkpoints. The inventory flags short controls and language-transfer runs. See [the protocol](../README.md) before interpreting trends.
 
 - [Coverage by run](inventory.csv) and [loss and perplexity by checkpoint](checkpoints.csv)
 - [K, Q, K+Q and whole-block means](means.csv.gz) and [per-matrix estimates](matrix_fits.csv.gz)
