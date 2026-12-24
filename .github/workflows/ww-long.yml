@@ -1,0 +1,219 @@
+name: WeightWatcher long pretraining small
+on:
+  push:
+    branches: [experiment/ww-long-ladders-20261223]
+    paths: ['.github/workflows/ww-long.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: long-pretraining-one-model
+  cancel-in-progress: false
+env:
+  WW_REF: 8fcfe6d1b358b790921ea4e2d8050686bf1963d6
+  PYTHONPATH: ${{ github.workspace }}/vendor/ww
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  NUMEXPR_NUM_THREADS: '1'
+  MPLBACKEND: Agg
+  HF_HUB_DISABLE_XET: '1'
+  HF_HUB_DOWNLOAD_TIMEOUT: '180'
+  TOKENIZERS_PARALLELISM: 'false'
+  PYTHONUNBUFFERED: '1'
+jobs:
+  pretraining:
+    name: small checkpoint worker ${{ matrix.i }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        i: [0, 1, 2, 3, 4, 5, 6, 7]
+    defaults:
+      run:
+        working-directory: experiments/ww_long
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /experiments/ww_long/
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: experiments/ww_long/requirements.txt
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: ${{ env.WW_REF }}
+          path: vendor/ww
+          sparse-checkout: /weightwatcher/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Prepare WeightWatcher 0.9.4 and CPU torch
+        run: |
+          python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
+          python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
+          python -m pip freeze > environment.txt
+      - name: Measure ettin-decoder-17m
+        run: |
+          mkdir -p out/ettin-decoder-17m
+          cp environment.txt out/ettin-decoder-17m/
+          python measure.py ettin-decoder-17m ${{ matrix.i }} 8 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ettin-decoder-17m-${{ matrix.i }}
+          path: experiments/ww_long/out/ettin-decoder-17m/
+          retention-days: 10
+          if-no-files-found: error
+          overwrite: true
+      - name: Wait for every worker to finish ettin-decoder-17m
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python barrier.py ettin-decoder-17m 8
+      - name: Measure ettin-decoder-32m
+        run: |
+          mkdir -p out/ettin-decoder-32m
+          cp environment.txt out/ettin-decoder-32m/
+          python measure.py ettin-decoder-32m ${{ matrix.i }} 8 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ettin-decoder-32m-${{ matrix.i }}
+          path: experiments/ww_long/out/ettin-decoder-32m/
+          retention-days: 10
+          if-no-files-found: error
+          overwrite: true
+      - name: Wait for every worker to finish ettin-decoder-32m
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python barrier.py ettin-decoder-32m 8
+      - name: Measure Gemstone-256x23
+        run: |
+          mkdir -p out/Gemstone-256x23
+          cp environment.txt out/Gemstone-256x23/
+          python measure.py Gemstone-256x23 ${{ matrix.i }} 8 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Gemstone-256x23-${{ matrix.i }}
+          path: experiments/ww_long/out/Gemstone-256x23/
+          retention-days: 10
+          if-no-files-found: error
+          overwrite: true
+      - name: Wait for every worker to finish Gemstone-256x23
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python barrier.py Gemstone-256x23 8
+      - name: Measure Gemstone-256x23_lr_ablation
+        run: |
+          mkdir -p out/Gemstone-256x23_lr_ablation
+          cp environment.txt out/Gemstone-256x23_lr_ablation/
+          python measure.py Gemstone-256x23_lr_ablation ${{ matrix.i }} 8 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Gemstone-256x23_lr_ablation-${{ matrix.i }}
+          path: experiments/ww_long/out/Gemstone-256x23_lr_ablation/
+          retention-days: 10
+          if-no-files-found: error
+          overwrite: true
+      - name: Wait for every worker to finish Gemstone-256x23_lr_ablation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python barrier.py Gemstone-256x23_lr_ablation 8
+      - name: Measure Gemstone-256x27
+        run: |
+          mkdir -p out/Gemstone-256x27
+          cp environment.txt out/Gemstone-256x27/
+          python measure.py Gemstone-256x27 ${{ matrix.i }} 8 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Gemstone-256x27-${{ matrix.i }}
+          path: experiments/ww_long/out/Gemstone-256x27/
+          retention-days: 10
+          if-no-files-found: error
+          overwrite: true
+      - name: Wait for every worker to finish Gemstone-256x27
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python barrier.py Gemstone-256x27 8
+      - name: Measure Gemstone-256x27_lr_ablation
+        run: |
+          mkdir -p out/Gemstone-256x27_lr_ablation
+          cp environment.txt out/Gemstone-256x27_lr_ablation/
+          python measure.py Gemstone-256x27_lr_ablation ${{ matrix.i }} 8 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Gemstone-256x27_lr_ablation-${{ matrix.i }}
+          path: experiments/ww_long/out/Gemstone-256x27_lr_ablation/
+          retention-days: 10
+          if-no-files-found: error
+          overwrite: true
+      - name: Wait for every worker to finish Gemstone-256x27_lr_ablation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python barrier.py Gemstone-256x27_lr_ablation 8
+      - name: Measure Gemstone-384x13
+        run: |
+          mkdir -p out/Gemstone-384x13
+          cp environment.txt out/Gemstone-384x13/
+          python measure.py Gemstone-384x13 ${{ matrix.i }} 8 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Gemstone-384x13-${{ matrix.i }}
+          path: experiments/ww_long/out/Gemstone-384x13/
+          retention-days: 10
+          if-no-files-found: error
+          overwrite: true
+      - name: Wait for every worker to finish Gemstone-384x13
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python barrier.py Gemstone-384x13 8
+      - name: Measure Gemstone-384x13_lr_ablation
+        run: |
+          mkdir -p out/Gemstone-384x13_lr_ablation
+          cp environment.txt out/Gemstone-384x13_lr_ablation/
+          python measure.py Gemstone-384x13_lr_ablation ${{ matrix.i }} 8 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Gemstone-384x13_lr_ablation-${{ matrix.i }}
+          path: experiments/ww_long/out/Gemstone-384x13_lr_ablation/
+          retention-days: 10
+          if-no-files-found: error
+          overwrite: true
+      - name: Wait for every worker to finish Gemstone-384x13_lr_ablation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python barrier.py Gemstone-384x13_lr_ablation 8
+      - name: Measure ettin-decoder-68m
+        run: |
+          mkdir -p out/ettin-decoder-68m
+          cp environment.txt out/ettin-decoder-68m/
+          python measure.py ettin-decoder-68m ${{ matrix.i }} 8 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ettin-decoder-68m-${{ matrix.i }}
+          path: experiments/ww_long/out/ettin-decoder-68m/
+          retention-days: 10
+          if-no-files-found: error
+          overwrite: true
+  collate:
+    runs-on: ubuntu-24.04
+    needs: pretraining
+    if: always()
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: output
+      - uses: actions/upload-artifact@v4
+        with:
+          name: collected-small
+          path: output/
+          retention-days: 30
+          if-no-files-found: error
+          overwrite: true
+      - name: Report any incomplete evaluations
+        run: |
+          find output -name '*.error.txt'
+          test -z "$(find output -name '*.error.txt' -print -quit)"
+          test "$(find output -name 'done-*' | wc -l)" -eq 72
