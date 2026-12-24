@@ -81,26 +81,31 @@ def standard(model):
 @torch.inference_mode()
 def score(model,tok,bos=False):
     ids=np.array(tok.encode(corpus(),add_special_tokens=False),dtype='<i8')
-    starts=np.linspace(0,len(ids)-1025,16,dtype=int)
-    assert np.diff(starts).min()>1024
-    xx=np.stack([ids[i:i+1025] for i in starts]);x=torch.from_numpy(xx.copy())
+    width=min(1024,model.config.max_position_embeddings)
+    assert width>=64 and ids.min()>=0 and ids.max()<model.config.vocab_size
+    starts=np.linspace(0,len(ids)-width-1,16,dtype=int)
+    assert np.diff(starts).min()>width
+    xx=np.stack([ids[i:i+width+1] for i in starts]);x=torch.from_numpy(xx.copy())
     if bos:
-        assert tok.bos_token_id in (1,50281)
-        x[:,0]=tok.bos_token_id
+        assert model.config.bos_token_id is not None
+        x[:,0]=int(model.config.bos_token_id)
     nll=[]
     torch.set_num_threads(3)
     for a in x:
         pred=model(input_ids=a[:-1].unsqueeze(0),use_cache=False).logits[0].float()
-        assert pred.size(0)==1024
+        assert pred.size(0)==width
         nll.append(float(torch.nn.functional.cross_entropy(pred,a[1:],reduction='none').double().sum()))
     torch.set_num_threads(1)
-    loss=math.fsum(nll)/16384
+    loss=math.fsum(nll)/(16*width)
     assert math.isfinite(loss)
-    return dict(loss=loss,ppl=math.exp(loss),nll=nll,targets=16384,target_sha=hashlib.sha256(xx.tobytes()).hexdigest(),
+    return dict(loss=loss,ppl=math.exp(loss),nll=nll,targets=16*width,width=width,starts=starts.tolist(),target_sha=hashlib.sha256(xx.tobytes()).hexdigest(),
                 input_target_sha=hashlib.sha256(x.numpy().tobytes()).hexdigest(),
                 labels_sha=hashlib.sha256(xx[:,1:].tobytes()).hexdigest())
 def one(r,tmp,pool):
-    if r['model'].startswith('OpenELM'):
+    if r.get('weights'):
+        import adapters
+        model,tok,proj=adapters.load(r,tmp)
+    elif r['model'].startswith('OpenELM'):
         import openelm
         model,tok=openelm.load(r,tmp);proj=openelm.projections
     else:
@@ -109,13 +114,16 @@ def one(r,tmp,pool):
     evaluation=score(model,tok)
     print('PPL',evaluation['ppl'],flush=True)
     alt=None
-    if r['model'].startswith('ettin-'):
+    if r['model'].startswith('ettin-') or r['family'] in ('BabyLM GPT2','BabyLM Llama','BabyLM multilingual','CHILDES','Aquila','TinyStories Qwen3'):
         alt=score(model,tok,bos=True)
         assert alt["labels_sha"]==evaluation["labels_sha"]
         print("BOS",r["model"],r["step"],alt["ppl"],flush=True)
     inputs=list(proj(model))
-    B=len(inputs)//7
-    assert B>0 and len(inputs)==7*B and {(i,role) for i,role,w in inputs}=={(i,role) for i in range(B) for role in ['K','Q','V','O','up','gate','down']}
+    B=model.config.num_hidden_layers
+    if model.config.model_type in ('gpt2','gpt_neox'):
+        assert B>0 and len(inputs)==6*B and {(i,role) for i,role,w in inputs}=={(i,role) for i in range(B) for role in ['K','Q','V','O','up','down']}
+    else:
+        assert B>0 and len(inputs)==7*B and {(i,role) for i,role,w in inputs}=={(i,role) for i in range(B) for role in ['K','Q','V','O','up','gate','down']}
     # Bound the number of copies queued for the SVD workers.
     fits=[]
     for index in range(0,len(inputs),6):
