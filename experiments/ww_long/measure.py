@@ -76,11 +76,14 @@ def standard(model):
         for role,m in zip(['K','Q','V','O','up','gate','down'],[a.k_proj,a.q_proj,a.v_proj,a.o_proj,f.up_proj,f.gate_proj,f.down_proj]):
             yield i,role,m.weight.detach()
 @torch.inference_mode()
-def score(model,tok):
+def score(model,tok,bos=False):
     ids=np.array(tok.encode(corpus(),add_special_tokens=False),dtype='<i8')
     starts=np.linspace(0,len(ids)-1025,16,dtype=int)
     assert np.diff(starts).min()>1024
     xx=np.stack([ids[i:i+1025] for i in starts]);x=torch.from_numpy(xx.copy())
+    if bos:
+        assert tok.bos_token_id==50281
+        x[:,0]=tok.bos_token_id
     nll=[]
     torch.set_num_threads(3)
     for a in x:
@@ -90,7 +93,9 @@ def score(model,tok):
     torch.set_num_threads(1)
     loss=math.fsum(nll)/16384
     assert math.isfinite(loss)
-    return dict(loss=loss,ppl=math.exp(loss),nll=nll,targets=16384,target_sha=hashlib.sha256(xx.tobytes()).hexdigest())
+    return dict(loss=loss,ppl=math.exp(loss),nll=nll,targets=16384,target_sha=hashlib.sha256(xx.tobytes()).hexdigest(),
+                input_target_sha=hashlib.sha256(x.numpy().tobytes()).hexdigest(),
+                labels_sha=hashlib.sha256(xx[:,1:].tobytes()).hexdigest())
 def one(r,tmp,pool):
     if r['model'].startswith('OpenELM'):
         import openelm
@@ -100,6 +105,12 @@ def one(r,tmp,pool):
     print('EVAL',r['model'],r['step'],type(model).__name__,flush=True)
     evaluation=score(model,tok)
     print('PPL',evaluation['ppl'],flush=True)
+    if r["model"].startswith("ettin-"):
+        alt=score(model,tok,bos=True)
+        assert alt["labels_sha"]==evaluation["labels_sha"]
+        with gzip.open(Path("out")/r['model']/(str(r['step'])+'.bos.gz'),'wt') as f:
+            json.dump(r|alt,f,allow_nan=False)
+        print("BOS",r["model"],r["step"],alt["ppl"],flush=True)
     inputs=list(proj(model))
     B=len(inputs)//7
     assert B>0 and len(inputs)==7*B and {(i,role) for i,role,w in inputs}=={(i,role) for i in range(B) for role in ['K','Q','V','O','up','gate','down']}

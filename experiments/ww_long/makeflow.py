@@ -1,6 +1,6 @@
 import sys
 names=['ettin-decoder-17m','ettin-decoder-32m','Gemstone-256x23','Gemstone-256x23_lr_ablation','Gemstone-256x27','Gemstone-256x27_lr_ablation','Gemstone-384x13','Gemstone-384x13_lr_ablation','ettin-decoder-68m','Gemstone-256x71','Gemstone-256x71_lr_ablation','Gemstone-512x12','Gemstone-512x12_lr_ablation','SmolLM2-135M','ettin-decoder-150m','OpenELM-270M','SmolLM2-360M','ettin-decoder-400m','OpenELM-450M','ettin-decoder-1b','hubble-1b-100b_toks-standard-hf','hubble-1b-500b_toks-standard-hf','OLMo-1B','OLMo-2-0425-1B']
-def flow(tag,models,workers=8,extra=''):
+def flow(tag,models,workers=8,extra='',bos=False):
     text="""name: WeightWatcher long pretraining ~TAG
 on:
   push:
@@ -101,5 +101,8 @@ jobs:
           test -z "$(find output -name '*.error.txt' -print -quit)"
           test "$(find output -name 'done-*' | wc -l)" -eq ~TOTAL
 """
+    if bos:text=text.replace('python measure.py','python add_bos.py')
     open('run.yml','w').write(text.replace('~WORKERS',str(list(range(workers)))).replace('~TAG',tag).replace('~N',str(workers)).replace('~TOTAL',str(len(models)*workers)).replace('~EXTRA',extra).replace('  \n','\n'))
-if __name__=='__main__':flow(sys.argv[1],names[int(sys.argv[2]):int(sys.argv[3])])
+if __name__=='__main__':
+    if sys.argv[1]=='bos':flow('bos',[names[i] for i in (0,1,8,14)],16,bos=True)
+    else:flow(sys.argv[1],names[int(sys.argv[2]):int(sys.argv[3])],int(sys.argv[4]) if len(sys.argv)>4 else 8)

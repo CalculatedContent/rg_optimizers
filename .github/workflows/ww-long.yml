@@ -1,4 +1,4 @@
-name: WeightWatcher long pretraining medium
+name: WeightWatcher long pretraining bos
 on:
   push:
     branches: [experiment/ww-long-ladders-20261223]
@@ -23,13 +23,13 @@ env:
   PYTHONUNBUFFERED: '1'
 jobs:
   pretraining:
-    name: medium checkpoint worker ${{ matrix.i }}
+    name: bos checkpoint worker ${{ matrix.i }}
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
-        i: [0, 1, 2, 3, 4, 5, 6, 7]
+        i: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
     defaults:
       run:
         working-directory: experiments/ww_long
@@ -57,91 +57,59 @@ jobs:
           python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
           python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
           python -m pip freeze > environment.txt
-      - name: Measure Gemstone-256x71
+      - name: Measure ettin-decoder-17m
         run: |
-          mkdir -p out/Gemstone-256x71
-          cp environment.txt out/Gemstone-256x71/
-          python measure.py Gemstone-256x71 ${{ matrix.i }} 8 
+          mkdir -p out/ettin-decoder-17m
+          cp environment.txt out/ettin-decoder-17m/
+          python add_bos.py ettin-decoder-17m ${{ matrix.i }} 16 
       - uses: actions/upload-artifact@v4
         with:
-          name: Gemstone-256x71-${{ matrix.i }}
-          path: experiments/ww_long/out/Gemstone-256x71/
+          name: ettin-decoder-17m-${{ matrix.i }}
+          path: experiments/ww_long/out/ettin-decoder-17m/
           retention-days: 10
           if-no-files-found: error
           overwrite: true
-      - name: Wait for every worker to finish Gemstone-256x71
+      - name: Wait for every worker to finish ettin-decoder-17m
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python barrier.py Gemstone-256x71 8
-      - name: Measure Gemstone-256x71_lr_ablation
+        run: python barrier.py ettin-decoder-17m 16
+      - name: Measure ettin-decoder-32m
         run: |
-          mkdir -p out/Gemstone-256x71_lr_ablation
-          cp environment.txt out/Gemstone-256x71_lr_ablation/
-          python measure.py Gemstone-256x71_lr_ablation ${{ matrix.i }} 8 
+          mkdir -p out/ettin-decoder-32m
+          cp environment.txt out/ettin-decoder-32m/
+          python add_bos.py ettin-decoder-32m ${{ matrix.i }} 16 
       - uses: actions/upload-artifact@v4
         with:
-          name: Gemstone-256x71_lr_ablation-${{ matrix.i }}
-          path: experiments/ww_long/out/Gemstone-256x71_lr_ablation/
+          name: ettin-decoder-32m-${{ matrix.i }}
+          path: experiments/ww_long/out/ettin-decoder-32m/
           retention-days: 10
           if-no-files-found: error
           overwrite: true
-      - name: Wait for every worker to finish Gemstone-256x71_lr_ablation
+      - name: Wait for every worker to finish ettin-decoder-32m
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python barrier.py Gemstone-256x71_lr_ablation 8
-      - name: Measure Gemstone-512x12
+        run: python barrier.py ettin-decoder-32m 16
+      - name: Measure ettin-decoder-68m
         run: |
-          mkdir -p out/Gemstone-512x12
-          cp environment.txt out/Gemstone-512x12/
-          python measure.py Gemstone-512x12 ${{ matrix.i }} 8 
+          mkdir -p out/ettin-decoder-68m
+          cp environment.txt out/ettin-decoder-68m/
+          python add_bos.py ettin-decoder-68m ${{ matrix.i }} 16 
       - uses: actions/upload-artifact@v4
         with:
-          name: Gemstone-512x12-${{ matrix.i }}
-          path: experiments/ww_long/out/Gemstone-512x12/
+          name: ettin-decoder-68m-${{ matrix.i }}
+          path: experiments/ww_long/out/ettin-decoder-68m/
           retention-days: 10
           if-no-files-found: error
           overwrite: true
-      - name: Wait for every worker to finish Gemstone-512x12
+      - name: Wait for every worker to finish ettin-decoder-68m
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python barrier.py Gemstone-512x12 8
-      - name: Measure Gemstone-512x12_lr_ablation
-        run: |
-          mkdir -p out/Gemstone-512x12_lr_ablation
-          cp environment.txt out/Gemstone-512x12_lr_ablation/
-          python measure.py Gemstone-512x12_lr_ablation ${{ matrix.i }} 8 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Gemstone-512x12_lr_ablation-${{ matrix.i }}
-          path: experiments/ww_long/out/Gemstone-512x12_lr_ablation/
-          retention-days: 10
-          if-no-files-found: error
-          overwrite: true
-      - name: Wait for every worker to finish Gemstone-512x12_lr_ablation
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python barrier.py Gemstone-512x12_lr_ablation 8
-      - name: Measure SmolLM2-135M
-        run: |
-          mkdir -p out/SmolLM2-135M
-          cp environment.txt out/SmolLM2-135M/
-          python measure.py SmolLM2-135M ${{ matrix.i }} 8 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: SmolLM2-135M-${{ matrix.i }}
-          path: experiments/ww_long/out/SmolLM2-135M/
-          retention-days: 10
-          if-no-files-found: error
-          overwrite: true
-      - name: Wait for every worker to finish SmolLM2-135M
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python barrier.py SmolLM2-135M 8
+        run: python barrier.py ettin-decoder-68m 16
       - name: Measure ettin-decoder-150m
         run: |
           mkdir -p out/ettin-decoder-150m
           cp environment.txt out/ettin-decoder-150m/
-          python measure.py ettin-decoder-150m ${{ matrix.i }} 8 
+          python add_bos.py ettin-decoder-150m ${{ matrix.i }} 16 
       - uses: actions/upload-artifact@v4
         with:
           name: ettin-decoder-150m-${{ matrix.i }}
@@ -159,7 +127,7 @@ jobs:
           path: output
       - uses: actions/upload-artifact@v4
         with:
-          name: collected-medium
+          name: collected-bos
           path: output/
           retention-days: 30
           if-no-files-found: error
@@ -168,4 +136,4 @@ jobs:
         run: |
           find output -name '*.error.txt'
           test -z "$(find output -name '*.error.txt' -print -quit)"
-          test "$(find output -name 'done-*' | wc -l)" -eq 48
+          test "$(find output -name 'done-*' | wc -l)" -eq 64
