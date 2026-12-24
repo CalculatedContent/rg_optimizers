@@ -1,8 +1,8 @@
-name: HF pretraining family inventory D
+name: HF pretraining family inventory E
 on:
   push:
     branches: [experiment/ww-ten-pretraining-families-1224]
-    paths: ['experiments/ww_newfamilies/discover_d.py','.github/workflows/ww-pretraining-discovery.yml']
+    paths: ['experiments/ww_newfamilies/discover_e.py','.github/workflows/ww-pretraining-discovery.yml']
 permissions:
   contents: read
 jobs:
@@ -15,10 +15,10 @@ jobs:
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: /experiments/ww_newfamilies/
-      - run: python -m pip install requests && python discover_d.py
+      - run: python -m pip install requests && python discover_e.py
         working-directory: experiments/ww_newfamilies
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ww-expansion-d
+          name: ww-expansion-e
           path: experiments/ww_newfamilies/index/
