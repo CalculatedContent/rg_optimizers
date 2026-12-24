@@ -1,0 +1,22 @@
+name: Pin the remaining seven seed series at 410M
+on:
+  push:
+    branches: [experiment/ww-ladder-expansion-20261224]
+    paths: ['.github/workflows/ww-expand-grid.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/ww_expand
+          persist-credentials: false
+      - run: python -m pip install requests && python experiments/ww_expand/survey_d.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: grid
+          path: catalog
+          if-no-files-found: error
