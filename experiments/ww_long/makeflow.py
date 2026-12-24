@@ -105,4 +105,5 @@ jobs:
     open('run.yml','w').write(text.replace('~WORKERS',str(list(range(workers)))).replace('~TAG',tag).replace('~N',str(workers)).replace('~TOTAL',str(len(models)*workers)).replace('~EXTRA',extra).replace('  \n','\n'))
 if __name__=='__main__':
     if sys.argv[1]=='bos':flow('bos',[names[i] for i in (0,1,8,14)],16,bos=True)
+    elif sys.argv[1]=="apple":flow("apple",[names[15],names[18]],11,bos=True)
     else:flow(sys.argv[1],names[int(sys.argv[2]):int(sys.argv[3])],int(sys.argv[4]) if len(sys.argv)>4 else 8)

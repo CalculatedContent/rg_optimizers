@@ -82,7 +82,7 @@ def score(model,tok,bos=False):
     assert np.diff(starts).min()>1024
     xx=np.stack([ids[i:i+1025] for i in starts]);x=torch.from_numpy(xx.copy())
     if bos:
-        assert tok.bos_token_id==50281
+        assert tok.bos_token_id in (1,50281)
         x[:,0]=tok.bos_token_id
     nll=[]
     torch.set_num_threads(3)
