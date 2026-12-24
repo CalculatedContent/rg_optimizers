@@ -24,26 +24,27 @@ def paired(root,c,m):
 
 def bos(raw,root,ck,means,partial):
     rows=[]
-    for p in Path(raw).rglob('*.bos.gz'):
+    for p in Path(raw).rglob('*.json.gz'):
         with gzip.open(p) as f:v=json.load(f)
-        assert v['model'].startswith('ettin-') and v['targets']==16384 and len(v['nll'])==16
+        if not v['model'].startswith('ettin-'):continue
         loss=math.fsum(v['nll'])/16384
         assert math.isclose(loss,v['loss'],rel_tol=1e-13) and math.isclose(math.exp(loss),v['ppl'],rel_tol=1e-13)
-        assert v['input_target_sha']!=v['target_sha']
-        v['nll']=json.dumps(v['nll']);rows.append(v)
+        rows.append({k:v[k] for k in ['model','step','revision','weights_sha256','target_sha','loss','ppl']}|dict(nll=json.dumps(v['nll'])))
     if not rows:
         assert partial
         return
-    alt=pd.DataFrame(rows)
-    for col in ['target_sha','input_target_sha','labels_sha']:assert alt.groupby('model')[col].nunique().eq(1).all()
+    alt=pd.DataFrame(rows).drop_duplicates()
     key=['model','step','revision','target_sha','weights_sha256']
-    matched=ck[key+['ppl']].merge(alt,on=key,suffixes=('_raw',''),validate='one_to_one')
-    assert partial or len(matched)==len(ck[ck.model.str.startswith('ettin-')])==len(alt)
-    matched['pct_ppl']=100*(matched.ppl/matched.ppl_raw-1)
-    matched.to_csv(root/'ettin_bos.csv',index=False)
+    native=ck[ck.model.str.startswith('ettin-')]
+    assert native.context.eq('Ettin [CLS] (50281)').all()
+    for col in ['target_sha','input_target_sha','labels_sha']:assert native.groupby('model')[col].nunique().eq(1).all()
+    matched=native[key+['ppl','loss','input_target_sha','labels_sha']].merge(alt,on=key,suffixes=('_bos',''),validate='one_to_one')
+    assert len(matched)==len(native)==len(alt)
+    matched['pct_ppl']=100*(matched.ppl_bos/matched.ppl-1)
+    matched.to_csv(root/'ettin_context.csv',index=False)
     cm=means.drop(columns='ppl').merge(matched[['model','step','revision','ppl']],on=['model','step','revision'],validate='many_to_one')
     bc=correlations(cm)
-    bc.to_csv(root/'ettin_bos_correlations.csv',index=False)
+    bc.to_csv(root/'ettin_no_bos_correlations.csv',index=False)
     print(matched.groupby('model').pct_ppl.agg(['count','min','median','max']))
 
 def main(raw,root,partial=False):

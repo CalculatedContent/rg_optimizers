@@ -30,7 +30,7 @@ def verify(d,p):
         else: assert x['alpha'] is None
     return depth
 
-def assemble(folder,out,partial):
+def assemble(folder,out,partial,raw_ettin=False):
     out=Path(out);out.mkdir(parents=True,exist_ok=True)
     planned={(r['model'],int(r['step'])):r for r in csv.DictReader(open('plan.csv'))}
     ds={}
@@ -41,6 +41,24 @@ def assemble(folder,out,partial):
         d['blocks']=verify(d,planned[key])
         if key in ds:assert d==ds[key],('conflicting files',key)
         ds[key]=d
+    paired={}
+    for f in Path(folder).rglob('*.bos.gz'):
+        with gzip.open(f) as h:v=json.load(h)
+        key=v['model'],v['step']
+        assert key in planned and v['model'].startswith('ettin-')
+        if key in paired: assert v==paired[key]
+        paired[key]=v
+    for key,d in ds.items():
+        d['context']='preceding text token'
+        d['input_target_sha']=d['target_sha']
+        if key[0].startswith('ettin-') and not raw_ettin:
+            v=paired[key]
+            assert all(v[k]==d[k] for k in ('weights_sha256','target_sha','targets','revision','step','model'))
+            assert v['input_target_sha']!=d['target_sha']
+            assert d.get('labels_sha',v['labels_sha'])==v['labels_sha']
+            d.update(v)
+            d['context']='Ettin [CLS] (50281)'
+            verify(d,planned[key])
     missing=set(planned)-set(ds)
     print('Verified',len(ds),'of',len(planned),'checkpoints')
     if missing and not partial:raise RuntimeError(str(sorted(missing)[:8]))
@@ -94,4 +112,5 @@ if __name__=='__main__':
     p=argparse.ArgumentParser()
     p.add_argument('folder');p.add_argument('out')
     p.add_argument('--partial',action='store_true')
+    p.add_argument('--raw-ettin',action='store_true')
     assemble(**vars(p.parse_args()))
