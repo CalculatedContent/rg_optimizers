@@ -1,0 +1,26 @@
+name: Pico checkpoint spectra
+on:
+  push:
+    branches: [experiment/ww-pico-20261223]
+    paths: ['.github/workflows/ww-pico.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          python -m pip -q install 'huggingface_hub<1'
+          python - <<'PY'
+          from huggingface_hub import HfApi
+          a=HfApi()
+          for s in ['tiny','small','medium']:
+              r='pico-lm/pico-decoder-'+s
+              refs=a.list_repo_refs(r)
+              print(r,[(x.name,x.target_commit[:7]) for x in refs.branches],len(refs.tags))
+              for b in refs.branches:
+                  c=a.list_repo_commits(r,revision=b.name)
+                  print(b.name,len(c),[(x.title[:80],x.commit_id[:8]) for x in c[:6]+c[-3:]])
+              print([(x.rfilename,x.size) for x in a.model_info(r,files_metadata=True).siblings][:30])
+          PY
