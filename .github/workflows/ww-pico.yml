@@ -6,33 +6,37 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+defaults:
+  run:
+    shell: bash
+    working-directory: experiments/ww_pico
+env:
+  WW_REF: 8fcfe6d1b358b790921ea4e2d8050686bf1963d6
+  PYTHONPATH: ${{ github.workspace }}/vendor/ww
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  NUMEXPR_NUM_THREADS: '1'
+  MPLBACKEND: Agg
+  TOKENIZERS_PARALLELISM: 'false'
+  PYTHONUNBUFFERED: '1'
+  HF_HUB_DISABLE_XET: '1'
+  HF_HUB_DOWNLOAD_TIMEOUT: '120'
 jobs:
-  inspect:
+  plan:
     runs-on: ubuntu-24.04
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
     steps:
-      - run: |
-          python -m pip -q install 'huggingface_hub<1'
-          python - <<'PY'
-          from huggingface_hub import HfApi,hf_hub_download
-          import re,json,struct
-          a=HfApi()
-          for s in ['tiny','small','medium']:
-              r='pico-lm/pico-decoder-'+s
-              seen=set()
-              for b in a.list_repo_refs(r).branches:
-                  c=a.list_repo_commits(r,revision=b.name)
-                  h=[x for x in c if 'Saving HF Model' in x.title]
-                  print(s,b.name,len(h),len({x.commit_id for x in h}-seen),[x.title for x in h[-2:]])
-                  seen.update(x.commit_id for x in h)
-                  if not h or b.name.startswith('pr'): continue
-                  sha=h[-1].commit_id
-                  paths=[x for x in a.list_repo_files(r,revision=sha) if '/' not in x or 'safetensors' in x]
-                  print(paths[:12])
-                  for f in paths:
-                      if f.endswith('.safetensors'):
-                          with open(hf_hub_download(r,f,revision=sha),'rb') as m:
-                              d=json.loads(m.read(struct.unpack('<Q',m.read(8))[0]))
-                              print(len(d),[(k,v.get('shape')) for k,v in d.items()][:12])
-                          break
-              print(open(hf_hub_download(r,'config.json')).read(),open(hf_hub_download(r,'eval_results/step_0.json')).read())
-          PY
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/ww_pico
+          persist-credentials: false
+      - run: python -m pip -q install huggingface_hub==0.36.0
+      - id: plan
+        run: python plan.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pico-plan
+          path: experiments/ww_pico/plan.json
+          overwrite: true
