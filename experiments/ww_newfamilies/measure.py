@@ -74,6 +74,13 @@ def load(r,base):
         assert tag == sha
         sha = commit
         r['resolved_weight_commit'] = commit
+    anvaya_weight_shas = None
+    if repo == 'Vijayendra/Anvaya-1B':
+        pins = json.loads(Path(__file__).with_name('anvaya_pins.json').read_text())
+        tag, commit, anvaya_weight_shas = {step: (tag, commit, weights) for step, tag, commit, weights in pins}[str(r['step'])]
+        assert tag == sha
+        sha = commit
+        r['resolved_weight_commit'] = commit
     def dl(name,source=repo,ref=sha):
         assert len(ref)==40 and not name.startswith('/') and '..' not in name
         return Path(hf_hub_download(source,name,revision=ref,local_dir=base/('weights' if (source,ref)==(repo,sha) else 'aux')))
@@ -165,6 +172,14 @@ def load(r,base):
         r['weights_sha256']=','.join(t.map(lambda f:digest(dl(f)),paths))
     if bloom_weight_sha is not None:
         assert r['weights_sha256'] == bloom_weight_sha
+    if anvaya_weight_shas is not None:
+        assert r['weights_sha256'].split(',') == anvaya_weight_shas
+    if repo == 'TinyLlama/tinyLlama-intermediate-checkpoints-after-1T-token':
+        from tinyllama_weights import load_model
+        assert kind == 'llama' and paths == ['pytorch_model.bin']
+        model = load_model(cfg.parent/'pytorch_model.bin',cfg)
+        r['rope_theta']=model.config.rope_theta
+        return model,tok,projections
     if kind=='anvaya':
         import anvaya
         model,tok=anvaya.load(cfg.parent,tok)

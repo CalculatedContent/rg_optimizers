@@ -1,4 +1,4 @@
-name: WeightWatcher HF pretraining families retry4
+name: WeightWatcher HF pretraining families retry5
 on:
   push:
     branches: [experiment/ww-ten-pretraining-families-1224]
@@ -23,7 +23,7 @@ env:
   PYTHONUNBUFFERED: '1'
 jobs:
   series_1:
-    name: bloom-560m ${{ matrix.i }}
+    name: anvaya-1b ${{ matrix.i }}
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     strategy:
@@ -57,22 +57,22 @@ jobs:
           python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
           python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
           python -m pip freeze > environment.txt
-      - name: Measure bloom-560m
+      - name: Measure anvaya-1b
         run: |
           mkdir -p out
           cp environment.txt out/
-          python measure.py retry4 bloom-560m ${{ matrix.i }}
+          python measure.py retry5 anvaya-1b ${{ matrix.i }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: bloom-560m-${{ matrix.i }}
+          name: anvaya-1b-${{ matrix.i }}
           path: experiments/ww_newfamilies/out/
           if-no-files-found: error
           retention-days: 10
   series_2:
     needs: series_1
     if: ${{ !cancelled() }}
-    name: ttllama-160m ${{ matrix.i }}
+    name: tinyllama-1100m ${{ matrix.i }}
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     strategy:
@@ -106,15 +106,15 @@ jobs:
           python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
           python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
           python -m pip freeze > environment.txt
-      - name: Measure ttllama-160m
+      - name: Measure tinyllama-1100m
         run: |
           mkdir -p out
           cp environment.txt out/
-          python measure.py retry4 ttllama-160m ${{ matrix.i }}
+          python measure.py retry5 tinyllama-1100m ${{ matrix.i }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ttllama-160m-${{ matrix.i }}
+          name: tinyllama-1100m-${{ matrix.i }}
           path: experiments/ww_newfamilies/out/
           if-no-files-found: error
           retention-days: 10
@@ -128,7 +128,7 @@ jobs:
           path: output
       - uses: actions/upload-artifact@v4
         with:
-          name: measured-retry4
+          name: measured-retry5
           path: output/
           retention-days: 45
           if-no-files-found: error
