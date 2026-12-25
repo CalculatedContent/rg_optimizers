@@ -1,0 +1,28 @@
+name: Hugging Face upload smoke test
+on:
+  push:
+    branches: [experiment/hf-upload-smoke-1225]
+    paths: ['.github/workflows/hf-upload-smoke.yml']
+permissions:
+  contents: read
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install huggingface_hub
+      - name: Upload harmless test file
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          python - <<'PY'
+          import os
+          from huggingface_hub import HfApi
+          api = HfApi(token=os.environ['HF_TOKEN'])
+          repo = 'charlesmartin14/weightwatcher-pretraining-ladders'
+          api.upload_file(path_or_fileobj=b'WeightWatcher archive connectivity test. No research data.\n', path_in_repo='tests/github-actions-smoke.txt', repo_id=repo, repo_type='dataset', commit_message='Verify GitHub Actions archive access')
+          print('Upload succeeded')
+          PY
