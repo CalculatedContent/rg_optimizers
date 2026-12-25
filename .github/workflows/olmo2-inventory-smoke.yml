@@ -1,0 +1,31 @@
+name: OLMo 2 inventory smoke test
+on:
+  push:
+    branches: [experiment/ww-ladders-1224-all]
+    paths: ['.github/workflows/olmo2-inventory-smoke.yml']
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install huggingface_hub
+      - env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          python - <<'PY'
+          import json, os
+          from huggingface_hub import HfApi
+          read = HfApi(token=False)
+          write = HfApi(token=os.environ['HF_TOKEN'])
+          out = {}
+          for repo in ['allenai/OLMo-2-0425-1B','allenai/OLMo-2-1124-7B']:
+              refs = read.list_repo_refs(repo)
+              out[repo] = {kind:[{'name':r.name,'ref':r.ref,'sha':r.target_commit} for r in getattr(refs,kind)] for kind in ['branches','tags','converts']}
+              print(repo, json.dumps(out[repo])[:12000])
+          write.upload_file(path_or_fileobj=json.dumps(out,indent=2).encode(),path_in_repo='OLMo2/raw_refs_smoke.json',repo_id='charlesmartin14/weightwatcher-pretraining-ladders',repo_type='dataset')
+          PY
