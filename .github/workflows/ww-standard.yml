@@ -1,4 +1,4 @@
-name: WW ladders · neox_mid
+name: WW ladders · zh_wide
 on:
   push:
     branches: [experiment/ww-ladders-1224-all]
@@ -29,7 +29,7 @@ env:
   HF_HUB_DOWNLOAD_TIMEOUT: '180'
   TOKENIZERS_PARALLELISM: 'false'
   PYTHONUNBUFFERED: '1'
-  PLAN: ${{ inputs.plan || 'neox_mid' }}
+  PLAN: ${{ inputs.plan || 'zh_wide' }}
 jobs:
   validate:
     runs-on: ubuntu-24.04
