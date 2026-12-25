@@ -56,7 +56,7 @@ python coverage_report.py --raw raw --out report --restart restarts.csv
 
 - The collection Actions artifact contains summary.csv, the full Zstandard-compressed metrics.parquet, checkpoint subfolders, plan files, package versions and SHA256SUMS. Retention is requested for 90 days, subject to repository policy.
 - Each manual run creates a results/ww-standard-RUNID-ATTEMPT branch under results/RUNID-ATTEMPT in this folder. It contains the summary, plans and artifact checksums. records.jsonl and the full metrics.csv are each included when at most 10 MiB. This is a configurable project budget in archive.py. The checksums describe the original artifact.
-- Larger outputs require separate preservation before expiration. No Hugging Face or S3 output is configured.
+- Permanent archive: https://huggingface.co/datasets/charlesmartin14/weightwatcher-pretraining-ladders . GitHub Actions uploads each shard under `ww_standard/PLAN/RUNID-ATTEMPT/shards/SHARD/` and the complete collection under `ww_standard/PLAN/RUNID-ATTEMPT/collection/`. Preserve all individual matrix rows, failed fits, checkpoint metadata, scores and checksums. GitHub artifacts and results branches remain fallback copies. The public archive uses the restricted `HF_TOKEN` repository secret, never logged or committed. Upload failures must remain visible. Existing runs need separate backfill; workflow changes apply to new runs.
 
 ## Local verification
 
