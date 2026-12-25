@@ -1,14 +1,17 @@
-name: WeightWatcher checkpoint collection
+name: WW ladders · pilot
 on:
   push:
-    branches: [experiment/ww-standard-collection]
-    paths: ['experiments/ww_standard/**', '.github/workflows/ww-standard.yml']
+    branches: [experiment/ww-ladders-1224-all]
+    paths: ['.github/workflows/ww-standard.yml']
   workflow_dispatch:
     inputs:
       plan:
         description: Basename of a checked-in CSV and JSON plan
         required: true
         type: string
+concurrency:
+  group: ww-ladders-1224-serial
+  queue: max
 permissions:
   contents: read
 defaults:
@@ -26,7 +29,7 @@ env:
   HF_HUB_DOWNLOAD_TIMEOUT: '180'
   TOKENIZERS_PARALLELISM: 'false'
   PYTHONUNBUFFERED: '1'
-  PLAN: ${{ inputs.plan || 'example' }}
+  PLAN: ${{ inputs.plan || 'pilot' }}
 jobs:
   validate:
     runs-on: ubuntu-24.04
@@ -64,12 +67,11 @@ jobs:
       - run: python -m unittest -v
   collect:
     needs: validate
-    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 330
     strategy:
       fail-fast: false
-      max-parallel: 6
+      max-parallel: 1
       matrix:
         shard: ${{ fromJSON(needs.validate.outputs.shards) }}
     steps:
@@ -106,10 +108,10 @@ jobs:
           name: checkpoint-${{ matrix.shard }}
           path: experiments/ww_standard/out/
           overwrite: true
-          retention-days: 14
+          retention-days: 3
   report:
     needs: [validate, collect]
-    if: always() && needs.validate.result == 'success' && github.event_name == 'workflow_dispatch'
+    if: always() && needs.validate.result == 'success'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -162,6 +164,9 @@ jobs:
           python archive.py out "results/$key"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -f out/metrics.parquet ] && [ "$(stat -c%s out/metrics.parquet)" -le 30000000 ]; then
+            cp out/metrics.parquet "results/$key/"
+          fi
           git add -f -- "results/$key"
           git commit -m "Archive collection $key for $PLAN"
           git push origin "HEAD:refs/heads/results/ww-standard-$key"
