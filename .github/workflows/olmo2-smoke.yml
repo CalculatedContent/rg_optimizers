@@ -1,0 +1,86 @@
+name: OLMo 2 end-to-end smoke
+on:
+  push:
+    branches: [experiment/olmo2-smoke-1225]
+    paths: ['.github/workflows/olmo2-smoke.yml']
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: experiments/ww_standard
+    env:
+      PYTHONPATH: ${{ github.workspace }}/vendor/ww
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+      HF_HUB_DISABLE_XET: '1'
+      HF_HUB_DOWNLOAD_TIMEOUT: '180'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: 8fcfe6d1b358b790921ea4e2d8050686bf1963d6
+          path: vendor/ww
+          persist-credentials: false
+      - run: |
+          pip install --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
+          pip install -r requirements.txt
+      - name: Resolve actual pretraining checkpoint and run standard collector
+        run: |
+          mkdir -p out
+          python - <<'PY'
+          import csv,json,re
+          from pathlib import Path
+          from huggingface_hub import HfApi
+          from campaign import worker
+          api=HfApi()
+          repo='allenai/OLMo-2-0425-1B'
+          main=api.model_info(repo).sha
+          refs=api.list_repo_refs(repo).branches
+          candidates=[(int(m.group(1)),r) for r in refs if (m:=re.match(r'^step(\d+)(?:-|$)',r.name))]
+          assert len(candidates)>=5, 'Insufficient training checkpoint branches'
+          candidates.sort(key=lambda x:x[0])
+          step,ref=candidates[len(candidates)//2]
+          sha=api.model_info(repo,revision=ref.name).sha
+          row=dict(family='OLMo2',model='olmo2-1b',nominal_M='1000',group='pretraining',repo=repo,main=main,sha=sha,step=step,tag=ref.name,unit='step',available=str(len(candidates)),subdir='',raw='',revision=sha,token_repo='',token_sha='',token_dir='',bos='',bosspec='',context='1024')
+          conf=json.loads(Path('example.json').read_text())
+          Path('out/inventory.json').write_text(json.dumps([dict(step=s,tag=r.name,sha=r.target_commit) for s,r in candidates],indent=2))
+          Path('out/plan.json').write_text(json.dumps(conf,indent=2))
+          worker(row,conf,0,Path('out'))
+          rec=json.loads(Path('out/0/record.json').read_text())
+          assert rec['preflight']=='passed',rec
+          import pandas as pd
+          df=pd.read_parquet('out/0/metrics.parquet')
+          assert set(df.ww_estimator)=={'MLE','Slope-MP'}
+          assert {'K','Q'}.issubset(set(df.ww_role))
+          for est in ['MLE','Slope-MP']:
+              assert (df.loc[df.ww_estimator==est,'alpha']>1).any(),est
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: olmo2-smoke
+          path: experiments/ww_standard/out/
+      - name: Archive and verify remote files
+        if: always() && !cancelled()
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          python - <<'PY'
+          import os
+          from huggingface_hub import HfApi
+          api=HfApi(token=os.environ['HF_TOKEN'])
+          repo='charlesmartin14/weightwatcher-pretraining-ladders'
+          prefix='tests/olmo2-smoke/'+os.environ['GITHUB_RUN_ID']+'-'+os.environ['GITHUB_RUN_ATTEMPT']
+          api.upload_folder(repo_id=repo,repo_type='dataset',folder_path='out',path_in_repo=prefix)
+          assert api.file_exists(repo,filename=prefix+'/0/record.json',repo_type='dataset')
+          assert api.file_exists(repo,filename=prefix+'/0/metrics.parquet',repo_type='dataset')
+          PY
