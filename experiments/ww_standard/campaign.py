@@ -8,6 +8,7 @@ import os
 import random
 import re
 import tempfile
+from functools import lru_cache
 from collections import Counter
 from pathlib import Path
 
@@ -65,6 +66,13 @@ def split_text(spec, folder):
     return p.read_text(encoding="utf-8")
 
 
+@lru_cache(maxsize=6)
+def cached_text(frozen):
+    # Cache texts once per shard. Do not download the training file per step.
+    with tempfile.TemporaryDirectory() as d:
+        return split_text(json.loads(frozen),Path(d))
+
+
 def error(ex):
     return f"{type(ex).__name__}: {ex}"[:600]
 
@@ -113,7 +121,7 @@ def collect(r, conf, out, tmp):
                 issues.append(split + " source missing")
             continue
         try:
-            text = split_text(spec, tmp / split)
+            text = cached_text(json.dumps(spec,sort_keys=True))
             result = evaluate(model, tok, r, text)
             if any(s["labels_sha"] == result["labels_sha"] for s in scores.values()):
                 raise ValueError("Identical target tokens across splits")
@@ -231,7 +239,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     rows, conf = plan(args.name)
     # Keep Actions fan-out bounded for long campaigns.
-    shards = min(len(rows), 128)
+    shards = min(len(rows), int(conf.get("shards",128)), 128)
     if args.action == "matrix":
         print(json.dumps(list(range(shards))))
     elif args.action == "worker":
