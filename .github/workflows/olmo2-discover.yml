@@ -1,0 +1,67 @@
+name: Discover OLMo 2 checkpoints
+on:
+  push:
+    branches: [experiment/ww-ladders-1224-all]
+    paths: ['.github/workflows/olmo2-discover.yml']
+permissions:
+  contents: write
+  actions: write
+jobs:
+  discover:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install huggingface_hub
+      - name: Resolve and archive checkpoint inventory
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          python - <<'PY'
+          import csv, json, re, os
+          from pathlib import Path
+          from huggingface_hub import HfApi
+          api = HfApi(token=os.environ['HF_TOKEN'])
+          root = Path('experiments/ww_standard')
+          template = json.loads((root/'example.json').read_text())
+          header = next(csv.reader((root/'example.csv').open()))
+          inventory = {}
+          for size, repo in [(1000,'allenai/OLMo-2-0425-1B'),(7000,'allenai/OLMo-2-1124-7B')]:
+              refs = api.list_repo_refs(repo)
+              main = api.model_info(repo).sha
+              entries = {}
+              for ref in refs.branches + refs.tags:
+                  m = re.fullmatch(r'step(\d+)(?:-tokens\d+B)?',ref.name)
+                  if m:
+                      entries[int(m.group(1))] = (ref.name,ref.target_commit)
+              inventory[repo] = dict(sorted(entries.items()))
+              if len(entries)<20:
+                  raise RuntimeError(f'{repo}: only {len(entries)} recognized checkpoints')
+              steps = sorted(entries)
+              selected = [steps[round(i*(len(steps)-1)/19)] for i in range(20)]
+              plan = f'olmo2_{size}m'
+              with (root/f'{plan}.csv').open('w') as f:
+                  w=csv.DictWriter(f,fieldnames=header); w.writeheader()
+                  for step in selected:
+                      tag,sha=entries[step]
+                      w.writerow(dict(family='OLMo2',model=plan,nominal_M=size,group='pretraining',repo=repo,main=main,sha=sha,step=step,tag=tag,unit='step',available=len(entries),revision=sha,context=1024))
+              config=dict(template,recipe='OLMo 2 pinned base pretraining checkpoints; fixed WikiText-2 test and validation probes; original training sample unavailable.')
+              (root/f'{plan}.json').write_text(json.dumps(config,indent=2))
+          payload=json.dumps(inventory,indent=2).encode()
+          api.upload_file(path_or_fileobj=payload,path_in_repo='OLMo2/checkpoint_inventory.json',repo_id='charlesmartin14/weightwatcher-pretraining-ladders',repo_type='dataset')
+          PY
+      - name: Commit verified plans
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add experiments/ww_standard/olmo2_*.csv experiments/ww_standard/olmo2_*.json
+          git commit -m 'Pin OLMo 2 checkpoint plans' || true
+          git push origin HEAD:experiment/ww-ladders-1224-all
+      - name: Dispatch standard protocol
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run ww-standard.yml --ref experiment/ww-ladders-1224-all -f plan=olmo2_1000m
+          gh workflow run ww-standard.yml --ref experiment/ww-ladders-1224-all -f plan=olmo2_7000m
