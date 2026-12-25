@@ -129,6 +129,23 @@ jobs:
           path: experiments/ww_standard/out/
           overwrite: true
           retention-days: 35
+      - name: Preserve shards/${{ matrix.shard }} on Hugging Face
+        if: always() && !cancelled()
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          ARCHIVE_SUFFIX: shards/${{ matrix.shard }}
+        run: |
+          python -m pip install huggingface_hub
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          from huggingface_hub import HfApi
+          if not Path('out').is_dir():
+              raise RuntimeError('No output directory to archive')
+          prefix = 'ww_standard/{}/{}-{}/{}'.format(os.environ['PLAN'], os.environ['GITHUB_RUN_ID'], os.environ['GITHUB_RUN_ATTEMPT'], os.environ['ARCHIVE_SUFFIX'])
+          HfApi(token=os.environ['HF_TOKEN']).upload_folder(repo_id='charlesmartin14/weightwatcher-pretraining-ladders', repo_type='dataset', folder_path='out', path_in_repo=prefix)
+          PY
+
   report:
     needs: [validate, collect]
     if: always() && needs.validate.result == 'success' && needs.validate.outputs.plan != ''
@@ -163,6 +180,23 @@ jobs:
           path: experiments/ww_standard/out/
           retention-days: 90
           if-no-files-found: error
+
+      - name: Preserve collection on Hugging Face
+        if: always() && !cancelled()
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          ARCHIVE_SUFFIX: collection
+        run: |
+          python -m pip install huggingface_hub
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          from huggingface_hub import HfApi
+          if not Path('out').is_dir():
+              raise RuntimeError('No output directory to archive')
+          prefix = 'ww_standard/{}/{}-{}/{}'.format(os.environ['PLAN'], os.environ['GITHUB_RUN_ID'], os.environ['GITHUB_RUN_ATTEMPT'], os.environ['ARCHIVE_SUFFIX'])
+          HfApi(token=os.environ['HF_TOKEN']).upload_folder(repo_id='charlesmartin14/weightwatcher-pretraining-ladders', repo_type='dataset', folder_path='out', path_in_repo=prefix)
+          PY
 
   archive:
     needs: [validate, report]
