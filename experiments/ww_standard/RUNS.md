@@ -1,8 +1,49 @@
-# WeightWatcher pretraining ladders · December 24, 2026
+# WeightWatcher pretraining ladders
 
-The 12 runs below cover 6,639 pinned entries from 217 Hugging Face repositories. There are 6,511 training snapshots across 71 trajectories and 128 controls from 11 additional series. Counts describe the submitted plans. Only measured rows with verified identities and inputs support comparisons.
+[Verified coverage](STATUS.md) · [Training runs and models](models.csv) · [Results folders](folders.csv) · [Checkpoints](checkpoints.csv) · [Problems and fit diagnostics](exceptions.csv)
 
-One workflow runs at a time. Each uses one collection job at a time. The 24 pilot entries are excluded from the remaining Stage-BabyLM plan. The [first pilot](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51691255704) stopped during collection. Its replacement below uses bounded train sampling and validates the weight digest.
+## Perplexity-first restart
+
+The sweep covers 6,639 unique entries in 217 repositories. At the restart, 177 entries already had test perplexity and both estimators. Their results remain in the original folders. The replacements cover the other 6,462 entries once each, including 66 that only need a score to pair with saved spectra. The plans retain the original weight revisions, evaluation splits and context lengths.
+
+Each checkpoint must pass the [16,384-target test](README.md#required-test-perplexity) before matrix analysis. A failed preflight records a reason and skips spectral work. The queue runs one collection at a time. The [restart manifest](restarts.csv) lists all replacement IDs, source commits and checkpoint counts.
+
+| Plan | Entries | Score only | Actions run | Source commit |
+|---|---:|---:|---|---|
+| [Unfinished controls](control_resume.csv) | 47 | 46 | [51726722823](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51726722823) | [c46ae31b](https://github.com/CalculatedContent/rg_optimizers/commit/c46ae31b6249553dd7ad6424d7b47efde26a4a30) |
+| [Dynamic ALiBi scores](alibi_resume.csv) | 20 | 20 | [51726772304](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51726772304) | [7ec24e72](https://github.com/CalculatedContent/rg_optimizers/commit/7ec24e727751ebf1f8abce60de769b49de0f7a38) |
+| [Stage-BabyLM unfinished steps](stage_resume.csv) | 1,290 | 0 | [51726792591](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51726792591) | [068c5602](https://github.com/CalculatedContent/rg_optimizers/commit/068c5602d4511423641749faedb6c72e3a3eb7e8) |
+| [Chinese Pythia 14M and 70M](zh_small.csv) | 454 | 0 | [51726824684](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51726824684) | [e6885f13](https://github.com/CalculatedContent/rg_optimizers/commit/e6885f1313a32ad0b6041d45b385017b884a3ce7) |
+| [NeoX ordering 14M to 70M](neox_small.csv) | 2,605 | 0 | [51726844502](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51726844502) | [7da01239](https://github.com/CalculatedContent/rg_optimizers/commit/7da012393ce1f062d494fc928cf7fdc2eda006ab) |
+| [Chinese Pythia 160M](zh_mid.csv) | 227 | 0 | [51726863315](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51726863315) | [ed3fba0a](https://github.com/CalculatedContent/rg_optimizers/commit/ed3fba0a57fe0fdf83ab3bf37c2cd12f59dc6ecf) |
+| [NeoX ordering 160M](neox_mid.csv) | 612 | 0 | [51726881569](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51726881569) | [030d7f3f](https://github.com/CalculatedContent/rg_optimizers/commit/030d7f3f5517e8ea1f755fed89359742d1cd4e5c) |
+| [Chinese Pythia 410M](zh_wide.csv) | 227 | 0 | [51726902796](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51726902796) | [2672aa87](https://github.com/CalculatedContent/rg_optimizers/commit/2672aa879934c0e18680db3658c355ec342a57ad) |
+| [NeoX ordering 410M](neox_wide.csv) | 527 | 0 | [51726922752](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51726922752) | [04e6dcb3](https://github.com/CalculatedContent/rg_optimizers/commit/04e6dcb339ace2a153843d36635a9fd8f734a709) |
+| [Chinese Pythia 1.4B](zh_large.csv) | 227 | 0 | [51726943394](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51726943394) | [6416baab](https://github.com/CalculatedContent/rg_optimizers/commit/6416baabb76a24935c99d559fcdde02ffd77ef02) |
+| [NeoX ordering 1B](neox_large.csv) | 226 | 0 | [51726962234](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51726962234) | [50cce3af](https://github.com/CalculatedContent/rg_optimizers/commit/50cce3af98aedf30508ee79c2c825621998588ee) |
+
+## What was saved before the restart
+
+The [cancellation job](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51726279744) stopped the eight pending runs and the remaining Stage-BabyLM collection. It has been removed. Its IDs were restricted to the nine original runs below.
+
+| Original folder | Returned | With test and spectra | Disposition |
+|---|---:|---:|---|
+| [Pilot](https://github.com/CalculatedContent/rg_optimizers/tree/results/ww-standard-51691851592-1/experiments/ww_standard/results/51691851592-1) | 24 | 21 | Recovered after the archive push failed |
+| [Controls](https://github.com/CalculatedContent/rg_optimizers/tree/results/ww-standard-51691933246-1/experiments/ww_standard/results/51691933246-1) | 128 | 81 | 46 spectral records retained for scoring, one load failure |
+| [Dynamic ALiBi](https://github.com/CalculatedContent/rg_optimizers/tree/results/ww-standard-51691954392-1/experiments/ww_standard/results/51691954392-1) | 20 | 0 | Retained 20 spectral records for scoring |
+| [Stage-BabyLM partial](https://github.com/CalculatedContent/rg_optimizers/tree/results/ww-standard-51692000769-1/experiments/ww_standard/results/51692000769-1) | 76 | 75 | Both uploaded shards preserved, including 20 records from the interrupted worker |
+
+The 1,290 Stage-BabyLM restart entries include 1,286 previously unreturned steps and four checkpoints with incompatible layouts. The eight cancelled Chinese Pythia and NeoX runs had no worker output. Their replacements use the same plans.
+
+## Scoring details
+
+- The [BBO-Pile pins](bbo_resume.csv) identify the original weights, tokenizer and training configurations. The publisher’s [conversion code](https://github.com/syne-tune/bbo-pile/blob/bb673a90b64024222cbd7895844cc3a313e39e20/training/huggingface_conversion.py#L69) and training configurations specify rotary base 1,000,000. The loader records the supplied setting and the effective configuration. The tokenizer maps 1,817 of 16,384 WikiText-2 test targets to the unknown token. Keep this out-of-domain test separate from language models.
+- The [Dynamic ALiBi adapter](dynamic_alibi.py) follows the [publisher’s evaluation path](https://github.com/Lanni-ni/forgetting-transformer/blob/9849a9fb449d4bb278b2d3ff601c59d05435d935/eval_blimp_fast.py#L104-L107). It uses a scale of 1 because the training counter was absent from the checkpoint. The original spectral records have a packed gate and up projection. The coverage report retains those flags.
+- Older summaries sometimes mark a record failed because training data were missing. The coverage tables use actual test NLLs and per-matrix records. A fit flag never selects which scores to keep.
+
+## Original submissions
+
+The [original run ledger](runs.csv) remains intact. The first four rows below have saved results. The last eight rows are historical IDs for cancelled submissions.
 
 | Plan | Entries | Actions run | Source commit |
 |---|---:|---|---|
@@ -19,12 +60,4 @@ One workflow runs at a time. Each uses one collection job at a time. The 24 pilo
 | [Chinese Pythia 1.4B](./zh_large.csv) | 227 | [51692460947](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51692460947) | [46bb001e](https://github.com/CalculatedContent/rg_optimizers/commit/46bb001eb25c78fcfa44ed9a7cd17a476a0cd6a4) |
 | [NeoX ordering 1B](./neox_large.csv) | 226 | [51692483878](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51692483878) | [e1ecc781](https://github.com/CalculatedContent/rg_optimizers/commit/e1ecc781059a0d575fc0b6b5c4ab5111ba5ac847) |
 
-## Reading the results
-
-- The collector runs WeightWatcher 0.9.4 at [8fcfe6d1](https://github.com/CalculatedContent/WeightWatcher/commit/8fcfe6d1b358b790921ea4e2d8050686bf1963d6) on attention and feed-forward projections. It separates Q and K and records MLE, Slope-MP, ERG gaps, trap counts, Gram effective rank and fit errors.
-- Each available WikiText-2 split uses 16,384 target tokens per checkpoint. Compare checkpoints within a trajectory after verifying the target and tokenizer hashes. These probes measure transfer. Only Stage-BabyLM has a sample from the publisher’s training distribution. Exact exposure to that sample is unknown.
-- Native NeoX snapshots can use a pinned same-size tokenizer and model configuration from the publisher when the local native recipe matches. The checkpoint weights always come from the planned revision. Custom layouts without a verified forward pass can yield spectra only.
-- Inspect the reason and individual score fields in summary.csv. Missing training data alone flags the whole checkpoint even when its test scores and projection rows were collected. Keep errors and missing records visible. Check duplicate weights and input hashes across the two Stage-BabyLM plans before combining them.
-- Each completed report produces an Actions artifact named `collection-<run_id>-<attempt>` with per-window NLLs in record.json, projection tables, environment files, plans, summary and SHA256SUMS. The archive job writes bounded exports to `results/ww-standard-<run_id>-<attempt>` under `results/<run_id>-<attempt>/`. Large files can be artifact-only. Download the full archive before expiry.
-
-Nine Cultural TinyStories repositories require manual approval and are outside the public inventory.
+The 6,511 training snapshots span 71 trajectories. The other 128 entries are endpoint controls. Nine gated Cultural TinyStories repositories were outside this inventory.

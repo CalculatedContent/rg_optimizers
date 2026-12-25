@@ -1,0 +1,42 @@
+name: WW ladder coverage
+on:
+  push:
+    branches: [experiment/ww-ladders-1224-all]
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: ${{ github.event.head_commit.message == 'Refresh WW coverage at queue end' && 'ww-ladders-1224-serial' || format('ww-coverage-{0}', github.run_id) }}
+  queue: max
+jobs:
+  coverage:
+    if: github.event.head_commit.message == 'Refresh WW coverage' || github.event.head_commit.message == 'Refresh WW coverage at queue end'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: experiment/ww-ladders-1224-all
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /experiments/ww_standard/
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pyarrow==22.0.0
+      - name: Verify archive hashes, test perplexity and paired matrix rows
+        working-directory: experiments/ww_standard
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python refresh_coverage.py
+          cat STATUS.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Save only the five coverage files
+        working-directory: experiments/ww_standard
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f -- STATUS.md checkpoints.csv models.csv exceptions.csv folders.csv
+          if ! git diff --cached --quiet; then
+            git commit -m 'Update verified WW checkpoint coverage and exceptions'
+            git push origin HEAD:refs/heads/experiment/ww-ladders-1224-all
+          fi

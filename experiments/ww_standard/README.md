@@ -1,5 +1,7 @@
 # Standard GPT checkpoint collection
 
+[Latest verified coverage](STATUS.md) · [Restart and original run IDs](RUNS.md) · [Models and training runs](models.csv) · [Folders](folders.csv) · [Exceptions](exceptions.csv)
+
 Use one [Actions workflow](../../.github/workflows/ww-standard.yml) and one [collector](campaign.py) for every experiment. Change the plan files only. Record the same code commit for a comparison. This stage collects measurements and flags failures. Averaging, exclusions, correlations and plots belong to later analysis.
 
 ## What counts as one experiment?
@@ -9,6 +11,7 @@ Use one [Actions workflow](../../.github/workflows/ww-standard.yml) and one [col
 | training | More tokens or steps at fixed size | At least five distinct checkpoints per run. Give each seed and recipe a separate model ID. |
 | ladder | Increasing parameter count in one model family | One checkpoint per model at comparable training stages. Multiple sizes required. |
 | combined | Training runs within a size ladder | Retain size and training progress separately. A size can have just one checkpoint. Apply the five-checkpoint criterion when analyzing a trajectory. |
+| panel | Endpoint controls from several families | A single fixed release per model. Compare only compatible groups. |
 
 Keep datasets and training recipes as similar as possible. Record differences in the JSON recipe. Do not pool unrelated runs to reach five. Equal perplexities are allowed. The current scope is autoregressive GPT-style models. Diffusion and world models need separate evaluation definitions.
 
@@ -32,6 +35,22 @@ Each worker loads the pinned weights and evaluates 16,384 next-token targets per
 Split packed attention according to architecture. Collect Q, K, V, attention output, feed-forward up/down and gate where present. Embeddings, vocabulary heads and norms are outside the block projection set. Run WeightWatcher 0.9.4 at 8fcfe6d1b358b790921ea4e2d8050686bf1963d6 with accurate SVD, ERG and traps for both WWFit MLE and Slope-MP. Keep every returned column, including failed-fit diagnostics. Use ww_block, ww_role and ww_estimator to identify rows. The temporary one-layer wrapper gives local layer IDs. Trap counts are paired measurements of the same projection. Gram effective rank is exp of the entropy of normalized squared singular values. No eigenvalue arrays, weights or plots are archived.
 
 Checkpoint, split and fit errors are recorded and collection continues. The summary flags incomplete outputs, repeated weight digests, evaluation drift and missing workers. Review ww_error and individual split results during analysis. A failed flag does not discard valid rows. A green workflow means the pipeline executed, not that every measurement succeeded. Invalid plans and infrastructure or storage errors can fail jobs.
+
+## Resuming an interrupted sweep
+
+The [restart manifest](restarts.csv) covers 6,462 unique unfinished entries. It preserves 177 already paired results. No checkpoint identity occurs twice in the restart plans. Each identity consists of a repository, immutable model commit and step or epoch. The [checkpoint table](checkpoints.csv) gives the original plan, replacement run, selected record, score and diagnostic counts.
+
+If earlier spectra exist without a test score, the plan identifies the original `run-attempt/index` in `reuse_from` and supplies the original weight digest in `expected_lfs`. The worker verifies the downloaded weights, runs the same perplexity check and retains the original spectra. A successful score-only record has zero new matrix rows. The coverage script checks both digests and the original checkpoint identity before combining results. All other unfinished entries follow the full perplexity-first workflow. Skips and partial records remain visible.
+
+## Refreshing the repository report
+
+The [coverage workflow](../../.github/workflows/ww-coverage.yml) reads the two manifests and downloads completed collection artifacts. It checks the commit, archive SHA-256, file manifest, per-window loss, input identity and paired estimator rows. It updates only `STATUS.md`, `models.csv`, `folders.csv`, `checkpoints.csv` and `exceptions.csv` on the experiment branch. A report is a snapshot of returned artifacts. An unfinished job can have worker output that has yet to appear in the report.
+
+On this experiment branch the exact push commit message `Refresh WW coverage` requests a snapshot. Use `Refresh WW coverage at queue end` to place the report behind the existing serial collections. These requests start no model evaluations. To reproduce the tables from verified, extracted archives, use a separate subdirectory named `RUNID-ATTEMPT` under `raw/` for each run. From this folder run
+
+```bash
+python coverage_report.py --raw raw --out report --restart restarts.csv
+```
 
 ## Files and retention
 

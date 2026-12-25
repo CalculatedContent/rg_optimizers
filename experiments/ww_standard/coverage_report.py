@@ -166,6 +166,8 @@ def main(a):
     original = read_csv(a.plans/"runs.csv")
     newer = read_csv(a.restart) if a.restart else []
     all_rows, history, restart = {}, defaultdict(list), {}
+    states_path = a.raw / "run_states.json"
+    states = json.loads(states_path.read_text()) if states_path.exists() else {}
     inputs, folders = {}, []
     for seq, src in enumerate(original + newer):
         new = seq >= len(original)
@@ -180,6 +182,8 @@ def main(a):
         if new:
             if indexed.keys() - all_rows.keys():
                 raise ValueError(f"New checkpoint in restart {name}")
+            if indexed.keys() & restart.keys():
+                raise ValueError(f"Duplicate restart for {name}")
             restart.update({k:src for k in indexed})
         else:
             if indexed.keys() & all_rows.keys():
@@ -196,7 +200,8 @@ def main(a):
                 combined = attach_spectra(r, prior)
                 prior.append(combined)
                 recs.append(combined)
-        status = src.get("status") or ("submitted" if run else "planned")
+        state = states.get(run, {})
+        status = state.get("state") or src.get("status") or ("submitted" if run else "planned")
         if len(recs)==len(rows):
             status = "all records"
         elif recs:
@@ -204,11 +209,12 @@ def main(a):
         elif not new and all(k in restart for k in indexed):
             status = "superseded"
         elif not new:
-            status = src.get("status") or "no records"
-        location=f"{ROOT}/results/{folder}/" if folder and recs else ""
+            status = state.get("state") or src.get("status") or "no records"
+        location=f"{ROOT}/results/{folder}/" if folder and recs and state.get("saved",True) else ""
         result_url=f"{GH}/tree/results/ww-standard-{folder}/{location}" if location else ""
         folders.append(dict(batch=name,phase="restart" if new else "original",run_id=run,
-                            folder=folder, status=status, planned=len(rows), **coverage(recs),
+                            folder=folder, status=status, action_state=state.get("state",""),
+                            artifact_sha256=state.get("digest",""), planned=len(rows), **coverage(recs),
                             reused_pairs=sum(r["reused"] for r in recs),
                             new_matrix_rows=sum(r["rows"] for r in recs if not r["reused"]),
                             actions_url=f"{GH}/actions/runs/{run}" if run else "",
@@ -241,6 +247,21 @@ def main(a):
                     no_record=sum(k not in chosen for k in keys),
                     restart_planned=sum(not restart[k]["run_id"] for k in pending),
                     restart_submitted=sum(bool(restart[k]["run_id"]) for k in pending))
+    checkpoints=[]
+    for k,c in all_rows.items():
+        r=chosen.get(k)
+        src=restart.get(k,{})
+        coverage_state = ("no_record" if not r else "paired" if r["rows"] and r["ppl"]
+                          else "matrices_only" if r["rows"] else "test_only" if r["ppl"] else "no_measurements")
+        checkpoints.append(dict(family=c["family"],model=c["model"],nominal_M=c["nominal_M"],
+                unit=c["unit"],step=k[2],repo=k[0],sha=k[1],original_batch=c["batch"],
+                coverage=coverage_state,selected_record=f"{r['folder']}/{r['index']}" if r else "",
+                matrix_source=r["reuse"] if r and r["reused"] else "",
+                test_ppl=r["ppl"] if r else None, matrix_rows=r["rows"] if r else 0,
+                flagged_rows=sum(r["flags"].values()) if r else 0,
+                reason=r["reason"] if r else "",restart_batch=src.get("batch",""),
+                restart_run=src.get("run_id","")))
+    write_csv(a.out/"checkpoints.csv",checkpoints)
     models=[]
     for (fam,model),keys in sorted(groups.items()):
         c=all_rows[keys[0]]
@@ -266,7 +287,8 @@ def main(a):
            *(["", "**Incomplete measurements**", "", reasons] if reasons else []),
            "", f"Across {total['matrix_rows']:,} matrix and estimator rows, {total['flagged_rows']:,} diagnostics were flagged in {total['checkpoints_with_flags']:,} checkpoints. "
            "Flags remain visible even when both measurements exist.",
-           "", "[Models and training runs](models.csv) · [Plans, folders and Actions runs](folders.csv) · [Exceptions and matrix flags](exceptions.csv)",
+           "", "[Models and training runs](models.csv) · [Plans, folders and Actions runs](folders.csv) · [All checkpoints](checkpoints.csv) · [Exceptions and matrix flags](exceptions.csv)",
+           "", "BBO-Pile scores measure transfer from optimization sequences to English text. Keep them separate from language-model runs. Dynamic ALiBi uses the publisher’s evaluation scale of 1. Its original spectra retain the packed gate and up projection.",
            "", "## Coverage by family", "",
            "| Family | Planned | Both | Matrices only | PPL only | Neither | No record | Flagged rows |",
            "|---|---:|---:|---:|---:|---:|---:|---:|"]
