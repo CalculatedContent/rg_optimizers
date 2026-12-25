@@ -1,6 +1,6 @@
 # WeightWatcher checkpoint coverage
 
-Snapshot 2026-12-24 20:48 PST. Each checkpoint is counted once by repository, commit and step or epoch.
+Snapshot 2026-12-24 20:49 PST. Each checkpoint is counted once by repository, commit and step or epoch.
 
 **177 of 6,639** entries have a verified test perplexity and matching MLE and Slope-MP rows. 66 have matrices without a test score, 5 returned neither and 6,391 have no saved record yet.
 
