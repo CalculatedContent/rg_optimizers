@@ -87,6 +87,22 @@ def load(r,base):
     if len(paths)>1:dl(sub+'model.safetensors.index.json')
     r['config_sha256']=digest(cfg);c=json.loads(cfg.read_text())
     kind=c['model_type'];r['architecture']=kind
+    if repo.startswith('stage-babylm/'):
+        # Some intermediate commits package an unrelated width/depth config.
+        # Validate the pinned publisher's config against the requested layout.
+        import re
+        match=re.fullmatch(r"stage-babylm/llama-(\d+)-(\d+)L",repo)
+        assert match and kind=='llama'
+        layout=tuple(map(int,match.groups()))
+        corrected=dl('config.json',repo,r['main'])
+        native=json.loads(corrected.read_text())
+        assert native['model_type']=='llama'
+        assert (native['hidden_size'],native['num_hidden_layers'])==layout
+        r['supplied_layout']=[c['hidden_size'],c['num_hidden_layers']]
+        r['config_repair']=tuple(r['supplied_layout']) != layout
+        r['effective_config_source']=repo+'@'+r['main']
+        r['effective_config_sha256']=digest(corrected)
+        cfg.write_bytes(corrected.read_bytes()); c=native
     if repo == 'nicholasKluge/TeenyTinyLlama-160m' and c.get('_name_or_path') == 'nicholasKluge/TeenyTinyLlama-460m':
         # These intermediate tags pair 160M weights with the 460M config.
         # The publisher's pinned 160M config supplies the actual dimensions.
@@ -143,6 +159,8 @@ def load(r,base):
         r['bos']=str(i)
     with ThreadPoolExecutor(2) as t:
         r['weights_sha256']=','.join(t.map(lambda f:digest(dl(f)),paths))
+    if r.get("expected_lfs") and r['weights_sha256']!=r['expected_lfs']:
+        raise ValueError("Weight SHA256 differs from pinned LFS object")
     if bloom_weight_sha is not None:
         assert r['weights_sha256'] == bloom_weight_sha
     if anvaya_weight_shas is not None:
@@ -178,12 +196,15 @@ def load(r,base):
         c['hidden_size']=c['n_embed']
         if 'num_attention_heads' in c:c['n_head']=c.pop('num_attention_heads')
         cfg.write_text(json.dumps(c))
-    model,inf=AutoModelForCausalLM.from_pretrained(str(cfg.parent),local_files_only=True,trust_remote_code=False,weights_only=True,dtype=('auto' if int(r['nominal_M'])>=3000 else torch.float32),attn_implementation=('eager' if kind in ('gpt2','bloom') else 'sdpa'),output_loading_info=True)
+    model,inf=AutoModelForCausalLM.from_pretrained(str(cfg.parent),local_files_only=True,trust_remote_code=False,weights_only=True,dtype=('auto' if float(r['nominal_M'])>=3000 else torch.float32),attn_implementation=('eager' if kind in ('gpt2','bloom') else 'sdpa'),output_loading_info=True)
     if kind=='llama':
         r['rope_theta']=model.config.rope_theta
         assert r['rope_theta']==c.get('rope_theta',10000)
     for k in ('missing_keys','unexpected_keys','mismatched_keys','error_msgs'):
         assert not inf.get(k),(k,inf[k][:5])
+    if repo.startswith('stage-babylm/'):
+        r['parameters']=sum(p.numel() for p in model.parameters())
+        assert r['parameters']==round(float(r['nominal_M'])*1000000)
     return model.eval(),tok,projections
 def h(x):return hashlib.sha256(x.astype('<i8').tobytes()).hexdigest()
 @torch.inference_mode()
@@ -197,7 +218,7 @@ def evaluate(model,tok,r,text):
     if r['bos']!='':x[:,0]=int(r['bos'])
     nll=[]
     torch.set_num_threads(3)
-    big=int(r['nominal_M'])>=3000
+    big=float(r['nominal_M'])>=3000
     if big:
         import memory
         nll=memory.evaluate(model,x)
