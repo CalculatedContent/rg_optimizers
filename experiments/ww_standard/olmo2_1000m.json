@@ -1,0 +1,19 @@
+{
+  "design": "training",
+  "recipe": "OLMo 2 pinned base pretraining checkpoints; fixed WikiText-2 test and validation probes; original training sample unavailable.",
+  "splits": {
+    "train": null,
+    "test": {
+      "dataset": "Salesforce/wikitext",
+      "revision": "b08601e04326c79dfdd32d625aee71d232d685c3",
+      "file": "wikitext-2-raw-v1/test-00000-of-00001.parquet",
+      "column": "text"
+    },
+    "validation": {
+      "dataset": "Salesforce/wikitext",
+      "revision": "b08601e04326c79dfdd32d625aee71d232d685c3",
+      "file": "wikitext-2-raw-v1/validation-00000-of-00001.parquet",
+      "column": "text"
+    }
+  }
+}
