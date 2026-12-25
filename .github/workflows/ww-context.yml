@@ -1,0 +1,189 @@
+name: WW SmolLM2 context study
+on:
+  push:
+    branches: [experiment/ww-context-1225]
+permissions:
+  contents: read
+concurrency:
+  group: ww-broadtext-1225
+  queue: max
+env:
+  WW_REF: 8fcfe6d1b358b790921ea4e2d8050686bf1963d6
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  NUMEXPR_NUM_THREADS: '1'
+  MPLBACKEND: Agg
+  HF_HUB_DISABLE_XET: '1'
+  HF_HUB_DOWNLOAD_TIMEOUT: '180'
+  TOKENIZERS_PARALLELISM: 'false'
+  PYTHONUNBUFFERED: '1'
+  TORCH_FORCE_WEIGHTS_ONLY_LOAD: '1'
+jobs:
+  plan:
+    if: github.event.head_commit.message == 'Run matched context study'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: experiments/ww_context
+    env:
+      PYTHONPATH: ${{ github.workspace }}/vendor/ww
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /experiments/ww_standard/
+            /experiments/ww_context/
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: experiments/ww_standard/requirements.txt
+      - name: Pin positive pretraining steps and verify the selection
+        run: |
+          python -m pip install -q requests==2.32.5
+          python -m py_compile *.py
+          if [ ! -f results/plan.json ]; then python study.py plan; fi
+          cat results/inventory.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: context-plan
+          path: experiments/ww_context/results/*.json
+          if-no-files-found: error
+  study:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        include:
+          - {name: 135m, model: 0, start: 0, stop: 7}
+          - {name: 360m-a, model: 1, start: 0, stop: 5}
+          - {name: 360m-b, model: 1, start: 5, stop: 10}
+          - {name: 360m-c, model: 1, start: 10, stop: 15}
+    defaults:
+      run:
+        working-directory: experiments/ww_context
+    env:
+      PYTHONPATH: ${{ github.workspace }}/vendor/ww
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /experiments/ww_standard/
+            /experiments/ww_context/
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: experiments/ww_standard/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: context-plan
+          path: experiments/ww_context/results
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: ${{ env.WW_REF }}
+          path: vendor/ww
+          sparse-checkout: /weightwatcher/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Prepare CPU runner and test perplexity gate
+        run: |
+          python -m pip install -q --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
+          python -m pip install -q --retries 5 --prefer-binary -r ../ww_standard/requirements.txt
+          python -m pip freeze > results/environment-${{ matrix.name }}.txt
+          (cd ../ww_standard && python -m unittest -v)
+      - name: Test perplexity, paired prefixes and spectra
+        run: python study.py ${{ matrix.model }} --start ${{ matrix.start }} --stop ${{ matrix.stop }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: context-raw-${{ matrix.name }}
+          path: |
+            experiments/ww_context/results/records/
+            experiments/ww_context/results/environment-*.txt
+          if-no-files-found: warn
+  audit:
+    needs: [plan, study]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: experiments/ww_context
+    env:
+      PYTHONPATH: ${{ github.workspace }}/vendor/ww
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /experiments/ww_standard/
+            /experiments/ww_context/
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: experiments/ww_standard/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: context-plan
+          path: experiments/ww_context/results
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: context-raw-*
+          path: experiments/ww_context/results
+          merge-multiple: true
+      - name: Install pinned report packages
+        run: python -m pip install -q numpy==2.3.5 pandas==2.2.3 matplotlib==3.10.8
+      - name: Independently audit and report all planned checkpoints
+        if: always()
+        run: |
+          python report.py results
+          cat results/STATUS.md >> "$GITHUB_STEP_SUMMARY"
+          cd results
+          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          sha256sum --quiet -c SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: context-audited
+          path: experiments/ww_context/results/
+          if-no-files-found: error
+          retention-days: 90
+  save:
+    runs-on: ubuntu-24.04
+    needs: audit
+    if: always() && needs.audit.result == 'success'
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /experiments/ww_context/
+      - uses: actions/download-artifact@v4
+        with:
+          name: context-audited
+          path: experiments/ww_context/results
+      - name: Verify archive and save the report on the study branch
+        working-directory: experiments/ww_context/results
+        run: |
+          sha256sum --quiet -c SHA256SUMS
+          test -f STATUS.md
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f -- .
+          git commit -m "Save matched context study $GITHUB_RUN_ID"
+          git push origin HEAD:refs/heads/experiment/ww-context-1225
