@@ -36,15 +36,22 @@ def plan(name):
         for k in ("main", "sha"):
             if not re.fullmatch("[0-9a-f]{40}", r[k]):
                 raise ValueError(f"Unpinned {k} for {key}")
-        fixed = tuple(r[k] for k in ("family", "nominal_M", "unit", "context", "repo"))
+        fixed = tuple(r[k] for k in ("family", "nominal_M", "unit", "context"))
         if groups.setdefault(run, fixed) != fixed:
             raise ValueError(f"Inconsistent trajectory {run}")
+        if r["unit"] == "epoch" and r["family"] == "Dynamic ALiBi":
+            assert r["repo"] == "Lanni-ni/" + run + "_epoch" + str(r["step"])
+        elif groups.setdefault((run,"repo"),r["repo"]) != r["repo"]:
+            raise ValueError("Changed repo in trajectory")
         counts[run] += 1
-    if conf["design"] not in ("training", "ladder", "combined"):
+    if conf["design"] not in ("training", "ladder", "combined", "panel"):
         raise ValueError("Unknown design")
     if conf["design"] == "training" and min(counts.values()) < 5:
         raise ValueError("Plan at least five checkpoints per training run")
-    if conf["design"] != "training":
+    if conf["design"] == "panel":
+        if max(counts.values()) != 1 or any(r["unit"] != "endpoint" for r in rows):
+            raise ValueError("Only single-release controls are allowed in a panel")
+    if conf["design"] not in ("training","panel"):
         if len({r["family"] for r in rows}) != 1 or len({float(r["nominal_M"]) for r in rows}) < 2:
             raise ValueError("A ladder requires one family and multiple sizes")
         if conf["design"] == "ladder" and max(counts.values()) != 1:
@@ -62,6 +69,11 @@ def split_text(spec, folder):
     if p.suffix == ".parquet":
         import pyarrow.parquet as pq
         col = spec.get("column", "text")
+        if "sample_rows" in spec:
+            n = int(spec["sample_rows"])
+            assert 1024 <= n <= 16384
+            batch = next(pq.ParquetFile(p).iter_batches(batch_size=n, columns=[col]))
+            return "\n\n".join(batch.column(0).to_pylist())
         return "\n\n".join(pq.read_table(p, columns=[col])[col].to_pylist())
     return p.read_text(encoding="utf-8")
 
@@ -111,10 +123,23 @@ def collect(r, conf, out, tmp):
     from measure import load, evaluate
     if ww.__version__ != "0.9.4":
         raise RuntimeError("Unexpected WeightWatcher version")
-    model, tok, projections = load(r, tmp)
+    try:
+        model, tok, projections = load(r, tmp)
+    except Exception as exc:
+        if r.get("unit")!="endpoint" or r["raw"]:raise
+        # No conversion of unknown architectures into a different model.
+        # Preserve unambiguous raw tensor measurements when possible.
+        import tensor_only
+        from huggingface_hub import hf_hub_download
+        r["native_error"]=error(exc)
+        model,tok,projections=tensor_only.load(r,lambda filename: hf_hub_download(
+            r["repo"],filename,revision=r["sha"],local_dir=tmp/"weights"))
     model.eval()
     scores, issues, frames = {}, [], []
     for split in SPLITS:
+        if tok is None:
+            issues.append(r.get('evaluation_error','No verified tokenizer/forward pass'))
+            break
         spec = conf["splits"].get(split)
         if not spec:
             if split != "validation":
@@ -243,7 +268,7 @@ if __name__ == "__main__":
     if args.action == "matrix":
         print(json.dumps(list(range(shards))))
     elif args.action == "worker":
-        for i in range(args.index, len(rows), shards):
+        for i in range(len(rows)*args.index//shards, len(rows)*(args.index+1)//shards):
             worker(rows[i], conf, i, Path("out"))
     else:
         summarize(rows, Path("out"))

@@ -56,10 +56,41 @@ def load(r,base):
         r['resolved_weight_commit'] = commit
     def dl(name,source=repo,ref=sha):
         assert len(ref)==40 and not name.startswith('/') and '..' not in name
-        return Path(hf_hub_download(source,name,revision=ref,local_dir=base/('weights' if (source,ref)==(repo,sha) else 'aux')))
+        folder=base/('weights' if (source,ref)==(repo,sha) else 'aux')
+        if name=='model.safetensors' and source.startswith('stage-babylm/'):
+            # Verify both direct downloads against the same immutable revision.
+            import requests
+            folder.mkdir(exist_ok=True)
+            expected=r.get('expected_lfs') or ''
+            if not expected:
+                with requests.head('https://huggingface.co/'+source+'/resolve/'+ref+'/'+name,allow_redirects=False,timeout=40) as meta:
+                    meta.raise_for_status()
+                    expected=meta.headers.get('x-linked-etag','').strip('"')
+            if len(expected)!=64:raise ValueError("No 64-digit LFS identifier")
+            r['expected_lfs']=expected
+            dest=folder/name
+            for suffix in ('','?download=true'):
+                try:
+                    with requests.get('https://huggingface.co/'+source+'/resolve/'+ref+'/'+name+suffix,stream=True,timeout=90) as resp:
+                        resp.raise_for_status()
+                        with dest.open('wb') as out:
+                            for chunk in resp.iter_content(1024**2):
+                                out.write(chunk)
+                                if out.tell()>60000000:raise ValueError("Stage file exceeds size range")
+                    if digest(dest)==expected:return dest
+                except requests.RequestException:
+                    if suffix:raise ValueError("Stage download failed on both requests")
+            raise ValueError("Weight SHA256 mismatch on both downloads")
+        return Path(hf_hub_download(source,name,revision=ref,local_dir=folder))
     if repo.startswith('YifeiZuo/'):
         import parallax
         return parallax.load(r,base)
+    if repo.startswith("davidheineman/nanogpt-"):
+        import ngpt
+        return ngpt.load(r,base)
+    if r.get('family') in ['FrankLM','Dynamic ALiBi','TinyTransformer','PyraLM'] or repo=='SimpleStories/SimpleStories-125M':
+        import tensor_only
+        return tensor_only.load(r,dl)
     if r['raw']:
         from extra import load as ext
         w=dl(r['raw']);r['weights_sha256']=digest(w)
@@ -80,6 +111,12 @@ def load(r,base):
         assert info['sha']==ref
         return {t['rfilename'] for t in info['siblings']}
     names=files(repo,sha)
+    if repo.startswith('mohdelgaar/gpt-neox-'):
+        import neox_data
+        return neox_data.load(r,base,dl,names)
+    if r.get("family") in ("AKIO","Lab Tiny PT-BR"):
+        import compact
+        return compact.load(r,base,dl,names)
     paths=sorted(f for f in names if f.startswith(sub+'model') and '/' not in f[len(sub):] and f.endswith('.safetensors'))
     if not paths:paths=[sub+'pytorch_model.bin']
     assert all(f in names for f in paths), (paths,sorted(names)[:5])
