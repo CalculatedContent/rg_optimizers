@@ -24,16 +24,17 @@ jobs:
           from pathlib import Path
           from huggingface_hub import HfApi
           api = HfApi(token=os.environ['HF_TOKEN'])
+          read = HfApi(token=False)
           root = Path('experiments/ww_standard')
           template = json.loads((root/'example.json').read_text())
           header = next(csv.reader((root/'example.csv').open()))
           inventory = {}
           for size, repo in [(1000,'allenai/OLMo-2-0425-1B'),(7000,'allenai/OLMo-2-1124-7B')]:
-              refs = api.list_repo_refs(repo)
-              main = api.model_info(repo).sha
+              refs = read.list_repo_refs(repo)
+              main = read.model_info(repo).sha
               entries = {}
               for ref in refs.branches + refs.tags:
-                  m = re.fullmatch(r'step(\d+)(?:-tokens\d+B)?',ref.name)
+                  m = re.fullmatch(r'stage1-step(\d+)-tokens\d+B',ref.name)
                   if m:
                       entries[int(m.group(1))] = (ref.name,ref.target_commit)
               inventory[repo] = dict(sorted(entries.items()))
@@ -47,8 +48,14 @@ jobs:
                   for step in selected:
                       tag,sha=entries[step]
                       w.writerow(dict(family='OLMo2',model=plan,nominal_M=size,group='pretraining',repo=repo,main=main,sha=sha,step=step,tag=tag,unit='step',available=len(entries),revision=sha,context=1024))
+              if size == 1000:
+                  rows = list(csv.DictReader((root/f'{plan}.csv').open()))
+                  with (root/'olmo2_smoke.csv').open('w') as f:
+                      w=csv.DictWriter(f,fieldnames=header); w.writeheader(); w.writerow(rows[len(rows)//2])
               config=dict(template,recipe='OLMo 2 pinned base pretraining checkpoints; fixed WikiText-2 test and validation probes; original training sample unavailable.')
               (root/f'{plan}.json').write_text(json.dumps(config,indent=2))
+              if size == 1000:
+                  (root/'olmo2_smoke.json').write_text(json.dumps(dict(config,design='ladder'),indent=2))
           payload=json.dumps(inventory,indent=2).encode()
           api.upload_file(path_or_fileobj=payload,path_in_repo='OLMo2/checkpoint_inventory.json',repo_id='charlesmartin14/weightwatcher-pretraining-ladders',repo_type='dataset')
           PY
@@ -63,5 +70,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh workflow run ww-standard.yml --ref experiment/ww-ladders-1224-all -f plan=olmo2_1000m
-          gh workflow run ww-standard.yml --ref experiment/ww-ladders-1224-all -f plan=olmo2_7000m
+          gh workflow run ww-standard.yml --ref experiment/ww-ladders-1224-all -f plan=olmo2_smoke
