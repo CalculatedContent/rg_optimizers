@@ -88,7 +88,10 @@ def load(r,base):
     if repo.startswith("davidheineman/nanogpt-"):
         import ngpt
         return ngpt.load(r,base)
-    if r.get('family') in ['FrankLM','Dynamic ALiBi','TinyTransformer','PyraLM'] or repo=='SimpleStories/SimpleStories-125M':
+    if r.get('family') == 'Dynamic ALiBi':
+        import dynamic_alibi
+        return dynamic_alibi.load(r, dl)
+    if r.get('family') in ['FrankLM','TinyTransformer','PyraLM'] or repo=='SimpleStories/SimpleStories-125M':
         raise ValueError("No validated forward pass and tokenizer for this projection-only adapter")
     if r['raw']:
         from extra import load as ext
@@ -199,6 +202,23 @@ def load(r,base):
         r['weights_sha256']=','.join(t.map(lambda f:digest(dl(f)),paths))
     if r.get("expected_lfs") and r['weights_sha256']!=r['expected_lfs']:
         raise ValueError("Weight SHA256 differs from pinned LFS object")
+    if r['family']=='BBO-Pile' and r.get('reuse_from'):
+        # The publisher's conversion uses the LitGPT training rope_base. Some
+        # exports retain a stale top-level default alongside the trained base.
+        import csv
+        with Path(__file__).with_name('bbo_resume.csv').open() as stream:
+            pin, = [x for x in csv.DictReader(stream) if (x['repo'], x['sha']) == (repo, sha)]
+        keys=('config_sha256','weights_sha256','tokenizer_sha256','token_repo','token_sha')
+        if kind!='qwen3' or c['vocab_size']!=1069 or any(pin[k]!=r[k] for k in keys):
+            raise ValueError('BBO-Pile weights, architecture or tokenizer differ from verified sources')
+        theta=int(pin['publisher_rope_base'])
+        if theta!=1000000 or (c.get('rope_parameters') or {}).get('rope_theta',c['rope_theta'])!=theta:
+            raise ValueError('BBO-Pile rotary metadata differs from publisher training configuration')
+        r.update(supplied_theta=c['rope_theta'],rope_theta=theta,effective_config_source=pin['publisher_config'],
+                 evaluation_metadata='WikiText-2 transfer only. Tokenizer for optimization trajectories.')
+        c['rope_theta']=theta
+        cfg.write_text(json.dumps(c))
+        r['effective_config_sha256']=digest(cfg)
     if bloom_weight_sha is not None:
         assert r['weights_sha256'] == bloom_weight_sha
     if anvaya_weight_shas is not None:

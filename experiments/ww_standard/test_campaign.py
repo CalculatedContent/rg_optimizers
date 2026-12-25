@@ -134,3 +134,23 @@ class Checks(unittest.TestCase):
             self.assertEqual(rec["preflight"], "passed")
             self.assertAlmostEqual(rec["scores"]["test"]["ppl"], 16, places=4)
             self.assertEqual(len(rec["issues"]), 2)
+
+    def test_resume_scores_match_prior_weight_digest_and_never_refit(self):
+        rows, conf = c.plan("example")
+        conf["splits"]["validation"] = None
+        actual = "a" * 64
+        def known(row, tmp):
+            model, tok, proj = fake_load(row, tmp)
+            row["weights_sha256"] = actual
+            return model, tok, proj
+        with tempfile.TemporaryDirectory() as d, patch("measure.load", known), \
+                patch("campaign.cached_text", return_value="1"), patch("campaign.analyze_matrices") as analyze:
+            for i, expected in enumerate([actual, "b" * 64]):
+                rows[i].update(reuse_from="1234-1/" + str(i), expected_lfs=expected)
+                c.worker(rows[i], conf, i, Path(d))
+            result = c.summarize(rows[:2], Path(d))
+            self.assertEqual(result.status.tolist(), ["reused", "skipped"])
+            self.assertEqual(result.reuse_from.iloc[0], "1234-1/0")
+            self.assertAlmostEqual(result.test_ppl.iloc[0], 16, places=4)
+            self.assertIn("digest differs", result.reason.iloc[1])
+            analyze.assert_not_called()

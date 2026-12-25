@@ -46,6 +46,9 @@ def plan(name):
         for k in ("main", "sha"):
             if not re.fullmatch("[0-9a-f]{40}", r[k]):
                 raise ValueError(f"Unpinned {k} for {key}")
+        if r.get("reuse_from") and (not re.fullmatch(r"\d+-\d+/\d+", r["reuse_from"])
+                                   or not re.fullmatch("[0-9a-f]{64}", r.get("expected_lfs", ""))):
+            raise ValueError(f"Missing original matrix record or weight digest for {key}")
         fixed = tuple(r[k] for k in ("family", "nominal_M", "unit", "context"))
         if groups.setdefault(run, fixed) != fixed:
             raise ValueError(f"Inconsistent trajectory {run}")
@@ -166,6 +169,8 @@ def collect(r, conf, out, tmp):
         model, tok, projections = load(r, tmp)
         if tok is None:
             raise ValueError(r.get("evaluation_error") or "No verified tokenizer or forward pass")
+        if r.get("reuse_from") and (not r.get("expected_lfs") or r.get("weights_sha256") != r["expected_lfs"]):
+            raise ValueError("Weight digest differs from the original spectral measurement")
         model.eval()
         test = score_split(model, tok, r, spec)
     except Exception as ex:
@@ -183,6 +188,9 @@ def collect(r, conf, out, tmp):
             scores[split] = result
         except Exception as ex:
             issues.append(split + ": " + error(ex))
+    if r.get("reuse_from"):
+        print("Retain existing spectra", r["reuse_from"], flush=True)
+        return dict(preflight="passed", scores=scores, issues=issues, rows=0, reuse_from=r["reuse_from"])
     rows = 0
     try:
         rows = analyze_matrices(r, model, projections, out, issues)
@@ -254,7 +262,7 @@ def summarize(rows, root):
     for i, r in enumerate(rows):
         folder = root / str(i)
         identity = {k: r[k] for k in ("family", "model", "nominal_M", "step", "unit", "sha")}
-        item = dict(identity, preflight="unknown", test_ppl=None, rows=0)
+        item = dict(identity, preflight="unknown", test_ppl=None, rows=0, reuse_from="")
         issues = []
         try:
             rec = json.loads((folder / "record.json").read_text())
@@ -290,6 +298,14 @@ def summarize(rows, root):
                 signature = (s["target_sha"], s["labels_sha"], rec["checkpoint"].get("tokenizer_sha256"))
                 if known.setdefault((r["model"], split), signature) != signature:
                     issues.append("Changed evaluation inputs for " + split)
+            if r.get("reuse_from"):
+                if (rec.get("reuse_from") != r["reuse_from"] or weights != r.get("expected_lfs")
+                        or rec["rows"] or (folder / "metrics.parquet").exists()):
+                    raise ValueError("Inconsistent original spectrum reference")
+                item["reuse_from"] = r["reuse_from"]
+                item.update(status="failed" if issues else "reused", reason=" | ".join(issues))
+                report.append(item)
+                continue
             df = pd.read_parquet(folder / "metrics.parquet")
             if df.empty or len(df) != rec["rows"] or set(df.ww_estimator) != set(EST):
                 issues.append("Missing WeightWatcher outputs")
@@ -306,11 +322,11 @@ def summarize(rows, root):
         pd.concat(frames, ignore_index=True).to_parquet(root / "metrics.parquet", compression="zstd", index=False)
     print("### Test perplexity before WeightWatcher")
     print()
-    print("| Checkpoints | Test PPL verified | Skipped before analysis | Unverified or missing | With matrix results |")
-    print("|---:|---:|---:|---:|---:|")
+    print("| Checkpoints | Test PPL verified | Skipped before analysis | Unverified or missing | New matrices | Reused matrices |")
+    print("|---:|---:|---:|---:|---:|---:|")
     print(f"| {len(summary)} | {sum(summary.preflight == 'passed')} | "
           f"{sum(summary.preflight == 'skipped')} | {sum(summary.preflight == 'unknown')} | "
-          f"{sum(summary.rows > 0)} |")
+          f"{sum(summary.rows > 0)} | {sum(summary.reuse_from != '')} |")
     print("\nSee `summary.csv` for checkpoint scores, skip reasons and analysis errors.")
     return summary
 

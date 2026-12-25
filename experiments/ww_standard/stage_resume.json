@@ -1,0 +1,26 @@
+{
+  "design": "combined",
+  "recipe": "Latest observed cycle per model. Match published named config to checkpoint tensors. The published dataset is a train-distribution probe. Exact exposure unknown. WikiText-2 validation and test are transfer probes. Compare only fixed targets within runs. Take first 4096 rows of train shard zero before spacing input windows. Resume only rows without both test PPL and paired WW results. Reuse the identified matrix records only when the archived weight SHA256 matches.",
+  "splits": {
+    "train": {
+      "dataset": "stage-babylm/dataset-biased-1.4M",
+      "revision": "3f226d41da3ec1c9b5e10509fcc6977924af5a98",
+      "file": "data/train-00000-of-00002.parquet",
+      "column": "text",
+      "sample_rows": 4096
+    },
+    "test": {
+      "dataset": "Salesforce/wikitext",
+      "revision": "b08601e04326c79dfdd32d625aee71d232d685c3",
+      "file": "wikitext-2-raw-v1/test-00000-of-00001.parquet",
+      "column": "text"
+    },
+    "validation": {
+      "dataset": "Salesforce/wikitext",
+      "revision": "b08601e04326c79dfdd32d625aee71d232d685c3",
+      "file": "wikitext-2-raw-v1/validation-00000-of-00001.parquet",
+      "column": "text"
+    }
+  },
+  "shards": 28
+}
