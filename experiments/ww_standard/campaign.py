@@ -14,13 +14,23 @@ from pathlib import Path
 
 WW = "8fcfe6d1b358b790921ea4e2d8050686bf1963d6"
 EST = {"MLE": "ww", "Slope-MP": "sharp_mp"}
-SPLITS = ("train", "test", "validation")
+SPLITS = ("test", "validation", "train")
+TARGETS = 16384
+
+
+def test_source(conf):
+    spec = conf.get("splits", {}).get("test")
+    if (not isinstance(spec, dict) or not spec.get("dataset") or not spec.get("file")
+            or not re.fullmatch("[0-9a-f]{40}", spec.get("revision", ""))):
+        raise ValueError("Provide a pinned test dataset, revision and file before collection")
+    return spec
 
 
 def plan(name):
     if not re.fullmatch(r"[A-Za-z0-9_-]+", name):
         raise ValueError("Use the plan basename")
     conf = json.loads(Path(name + ".json").read_text())
+    test_source(conf)
     with open(name + ".csv", newline="") as f:
         rows = list(csv.DictReader(f))
     if not rows:
@@ -116,45 +126,78 @@ def fit(tensor, block, role, label):
                         ww_seed=seed, ww_error=" | ".join(issues))
 
 
-def collect(r, conf, out, tmp):
-    import pandas as pd
+def check_score(s, width):
+    """Check the actual held-out run before any spectral computation."""
+    width = int(width)
+    if width <= 0 or width >= TARGETS or TARGETS % width:
+        raise ValueError("Invalid evaluation window size")
+    nll, starts = s["nll"], s["window_starts"]
+    if (s["targets"] != TARGETS or len(nll) * width != TARGETS or len(starts) != len(nll)
+            or any(type(i) is not int or i < 0 for i in starts)
+            or any(b - a <= width for a, b in zip(starts, starts[1:]))):
+        raise ValueError("Incomplete or overlapping evaluation windows")
+    if any(not math.isfinite(v) or v < 0 for v in nll):
+        raise ValueError("Invalid per-window NLL")
+    loss = math.fsum(nll) / TARGETS
+    if (not math.isfinite(s["loss"]) or not math.isfinite(s["ppl"]) or s["ppl"] < 1
+            or not math.isclose(loss, s["loss"]) or not math.isclose(math.exp(loss), s["ppl"])):
+        raise ValueError("Loss or perplexity disagrees with window NLLs")
+    for key in ("target_sha", "labels_sha"):
+        if not re.fullmatch("[0-9a-f]{64}", s[key]):
+            raise ValueError("Missing or invalid " + key)
+
+
+def score_split(model, tok, r, spec):
     import torch
-    import weightwatcher as ww
-    from measure import load, evaluate
-    if ww.__version__ != "0.9.4":
-        raise RuntimeError("Unexpected WeightWatcher version")
+    from measure import evaluate
     try:
+        result = evaluate(model, tok, r, cached_text(json.dumps(spec, sort_keys=True)))
+        check_score(result, r["context"])
+        return result
+    finally:
+        torch.set_num_threads(1)
+
+
+def collect(r, conf, out, tmp):
+    from measure import load
+    # Score this exact checkpoint once. No fallback to a tensor-only loader.
+    try:
+        spec = test_source(conf)
         model, tok, projections = load(r, tmp)
-    except Exception as exc:
-        if r.get("unit")!="endpoint" or r["raw"]:raise
-        # No conversion of unknown architectures into a different model.
-        # Preserve unambiguous raw tensor measurements when possible.
-        import tensor_only
-        from huggingface_hub import hf_hub_download
-        r["native_error"]=error(exc)
-        model,tok,projections=tensor_only.load(r,lambda filename: hf_hub_download(
-            r["repo"],filename,revision=r["sha"],local_dir=tmp/"weights"))
-    model.eval()
-    scores, issues, frames = {}, [], []
-    for split in SPLITS:
         if tok is None:
-            issues.append(r.get('evaluation_error','No verified tokenizer/forward pass'))
-            break
+            raise ValueError(r.get("evaluation_error") or "No verified tokenizer or forward pass")
+        model.eval()
+        test = score_split(model, tok, r, spec)
+    except Exception as ex:
+        return dict(preflight="skipped", scores={}, rows=0, issues=["Test perplexity: " + error(ex)])
+    print("Test perplexity passed", r["model"], r["step"], test["ppl"], flush=True)
+    scores, issues = {"test": test}, []
+    for split in SPLITS[1:]:
         spec = conf["splits"].get(split)
         if not spec:
-            if split != "validation":
-                issues.append(split + " source missing")
             continue
         try:
-            text = cached_text(json.dumps(spec,sort_keys=True))
-            result = evaluate(model, tok, r, text)
+            result = score_split(model, tok, r, spec)
             if any(s["labels_sha"] == result["labels_sha"] for s in scores.values()):
                 raise ValueError("Identical target tokens across splits")
             scores[split] = result
         except Exception as ex:
             issues.append(split + ": " + error(ex))
-        finally:
-            torch.set_num_threads(1)
+    rows = 0
+    try:
+        rows = analyze_matrices(r, model, projections, out, issues)
+    except Exception as ex:
+        issues.append("WeightWatcher: " + error(ex))
+    return dict(preflight="passed", scores=scores, issues=issues, rows=rows)
+
+
+def analyze_matrices(r, model, projections, out, issues):
+    import pandas as pd
+    import torch
+    import weightwatcher as ww
+    if ww.__version__ != "0.9.4":
+        raise RuntimeError("Unexpected WeightWatcher version")
+    frames = []
     matrices = list(projections(model))
     roles = {"K", "Q", "V", "O", "up", "down"}
     if any(role == "gate" for _, role, _ in matrices):
@@ -188,21 +231,21 @@ def collect(r, conf, out, tmp):
         failed = int(df.ww_error.ne("").sum())
         if failed:
             issues.append(f"{failed} matrix/estimator rows flagged")
-    return dict(scores=scores, issues=issues, rows=sum(map(len, frames)))
+    return sum(map(len, frames))
 
 
 def worker(r, conf, index, root):
     out = root / str(index)
     out.mkdir(parents=True, exist_ok=False)
     record = dict(checkpoint=r, ww_commit=WW, code=os.getenv("GITHUB_SHA", "local"),
-                  scores={}, rows=0, issues=[])
+                  preflight="error", scores={}, rows=0, issues=[])
     try:
         with tempfile.TemporaryDirectory() as d:
             record.update(collect(r, conf, out, Path(d)))
     except Exception as ex:
         record["issues"].append(error(ex))
     (out / "record.json").write_text(json.dumps(record, indent=2, allow_nan=False))
-    print(index, r["model"], r["step"], record["issues"] or "ok")
+    print(index, r["model"], r["step"], record["preflight"], record["issues"] or "ok", flush=True)
 
 
 def summarize(rows, root):
@@ -210,13 +253,24 @@ def summarize(rows, root):
     report, frames, known, seen = [], [], {}, set()
     for i, r in enumerate(rows):
         folder = root / str(i)
-        item = {k: r[k] for k in ("family", "model", "nominal_M", "step", "unit", "sha")}
+        identity = {k: r[k] for k in ("family", "model", "nominal_M", "step", "unit", "sha")}
+        item = dict(identity, preflight="unknown", test_ppl=None, rows=0)
         issues = []
         try:
             rec = json.loads((folder / "record.json").read_text())
-            if any(rec["checkpoint"][k] != v for k, v in item.items()) or rec["ww_commit"] != WW:
+            if any(rec["checkpoint"][k] != v for k, v in identity.items()) or rec["ww_commit"] != WW:
                 raise ValueError("Checkpoint or WeightWatcher mismatch")
             issues.extend(rec["issues"])
+            if rec.get("preflight") == "skipped":
+                if rec["rows"] or rec["scores"] or (folder / "metrics.parquet").exists():
+                    raise ValueError("Unexpected measurements for skipped checkpoint")
+                item.update(preflight="skipped", status="skipped", reason=" | ".join(issues))
+                report.append(item)
+                continue
+            if rec.get("preflight") != "passed":
+                raise ValueError("No successful perplexity preflight")
+            check_score(rec["scores"]["test"], r["context"])
+            item["preflight"] = "passed"
             weights = rec["checkpoint"].get("weights_sha256")
             if not weights:
                 issues.append("Missing weight digest")
@@ -226,12 +280,10 @@ def summarize(rows, root):
             for split in SPLITS:
                 s = rec["scores"].get(split)
                 if s is None:
-                    if split != "validation":
-                        issues.append("Missing " + split)
                     continue
-                loss = math.fsum(s["nll"]) / s["targets"]
-                if s["targets"] != 16384 or not math.isfinite(loss) or loss < 0 or not math.isclose(
-                        loss, s["loss"]) or not math.isclose(math.exp(loss), s["ppl"]):
+                try:
+                    check_score(s, r["context"])
+                except (ValueError, KeyError, TypeError, OverflowError):
                     issues.append("Invalid " + split)
                     continue
                 item[split + "_ppl"] = s["ppl"]
@@ -252,7 +304,14 @@ def summarize(rows, root):
     summary.to_csv(root / "summary.csv", index=False)
     if frames:
         pd.concat(frames, ignore_index=True).to_parquet(root / "metrics.parquet", compression="zstd", index=False)
-    print(summary.status.value_counts().to_dict())
+    print("### Test perplexity before WeightWatcher")
+    print()
+    print("| Checkpoints | Test PPL verified | Skipped before analysis | Unverified or missing | With matrix results |")
+    print("|---:|---:|---:|---:|---:|")
+    print(f"| {len(summary)} | {sum(summary.preflight == 'passed')} | "
+          f"{sum(summary.preflight == 'skipped')} | {sum(summary.preflight == 'unknown')} | "
+          f"{sum(summary.rows > 0)} |")
+    print("\nSee `summary.csv` for checkpoint scores, skip reasons and analysis errors.")
     return summary
 
 

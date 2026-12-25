@@ -1,9 +1,14 @@
 {
   "design": "training",
-  "recipe": "Dodecahedron 32M, example only. Supply the documented training and test samples before a scientific run.",
+  "recipe": "Dodecahedron 32M example with fixed WikiText-2 test and validation probes. Original training sample unavailable.",
   "splits": {
     "train": null,
-    "test": null,
+    "test": {
+      "dataset": "Salesforce/wikitext",
+      "revision": "b08601e04326c79dfdd32d625aee71d232d685c3",
+      "file": "wikitext-2-raw-v1/test-00000-of-00001.parquet",
+      "column": "text"
+    },
     "validation": {
       "dataset": "Salesforce/wikitext",
       "revision": "b08601e04326c79dfdd32d625aee71d232d685c3",

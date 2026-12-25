@@ -14,10 +14,16 @@ Keep datasets and training recipes as similar as possible. Record differences in
 
 ## Launch
 
-1. Copy [example.csv](example.csv) and [example.json](example.json) to a shared basename here. The example contains eight pinned Dodecahedron checkpoints and only a validation source. It deliberately flags missing train and test measurements. It is not a complete scientific dataset.
+1. Copy [example.csv](example.csv) and [example.json](example.json) to a shared basename here. The example contains eight pinned Dodecahedron checkpoints with WikiText-2 test and validation probes.
 2. Keep the CSV header. Each row identifies a family, unique run ID (model), nominal size in millions, repo, pinned main and checkpoint commit (sha), numeric step, unit (step or tokens), revision and context. Use a trailing slash on nonempty subdir. Set raw for supported single-file adapters. For an external tokenizer provide token_repo, token_sha and token_dir. Leave bos blank unless the training protocol specifies a start ID. Use a context dividing 16,384 and shorter than that count.
-3. Set design and recipe. Set splits.train and splits.test to pinned Hugging Face dataset **input** files using the validation object as a template. Use UTF-8 text or Parquet with a text column. Use a documented sample of the actual training data and a separate held-out test set. Add validation if available. Never use an unrelated corpus as a substitute for training data. Keep evaluation inputs fixed within each run. Use separate plans for distinct evaluation protocols.
-4. Check in the pair. Once the workflow is on the default branch, select **WeightWatcher checkpoint collection** in Actions, choose the code ref and enter the basename without its extension. A push to the development branch runs only the offline fixture. The manual collection dispatch fans out over up to 128 shards, six concurrent workers. Larger plans reuse workers. Shard timeouts are 330 minutes, so split long campaigns into batches.
+3. Set design and recipe. A pinned Hugging Face dataset, revision and file are required in `splits.test`. Use UTF-8 text or Parquet with a text column. Add separate validation and training samples when available. Leave unavailable splits null. Never use an unrelated corpus as a substitute for the original training data. Keep evaluation inputs fixed within each run.
+4. An ordinary push to `experiment/ww-ladders-1224-all` runs offline checks only. To launch a plan on this branch, use the full push commit message `Run WW PLAN_NAME` with its checked-in basename. Manual dispatch also accepts the basename where the workflow is available. Real collections share one serial queue and run one shard at a time. Each shard has a 330-minute limit.
+
+## Required test perplexity
+
+Every worker first scores the exact checkpoint with its tokenizer and a real forward pass on all 16,384 held-out targets. It checks the disjoint windows, input and label hashes, per-window negative log likelihoods, loss and perplexity. It reuses that test result for reporting. Neither a file listing nor a successful load alone is sufficient.
+
+If loading or evaluation fails, the worker records the reason, writes zero matrix rows and moves to the next checkpoint. It skips effective-rank SVD, both alpha estimators, ERG and traps. The Actions summary counts verified scores, skips, missing workers and checkpoints with matrix results. In `summary.csv`, `preflight` tracks the required test separately from overall `status`. Missing optional data does not block a valid test. Errors in requested optional splits and matrix fits remain visible.
 
 ## Measurements and failures
 
@@ -42,6 +48,6 @@ python -m unittest -v
 python campaign.py example matrix
 ```
 
-The fixture uses synthetic data, checks known perplexity for three splits, runs real WeightWatcher on six projections with both estimators, and simulates a failed checkpoint and a missing worker. For a local collection run each index emitted by the matrix command with python campaign.py NAME worker INDEX in a fresh working directory containing these files, then run python campaign.py NAME summary. Keep out/ separate for each campaign.
+The fixture uses synthetic data, checks known perplexity for three splits and runs real WeightWatcher on six projections with both estimators. Negative tests cover missing inputs, exceptions, invalid scores, skipped checkpoints and missing workers. For a local collection run each index emitted by the matrix command with python campaign.py NAME worker INDEX in a fresh working directory containing these files, then run python campaign.py NAME summary. Keep out/ separate for each campaign.
 
 Model loading and evaluation adapt the repository's ww_newfamilies implementation at 632eb8630009a45853b32b9cd630e4a9f0208d08.

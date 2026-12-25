@@ -89,8 +89,7 @@ def load(r,base):
         import ngpt
         return ngpt.load(r,base)
     if r.get('family') in ['FrankLM','Dynamic ALiBi','TinyTransformer','PyraLM'] or repo=='SimpleStories/SimpleStories-125M':
-        import tensor_only
-        return tensor_only.load(r,dl)
+        raise ValueError("No validated forward pass and tokenizer for this projection-only adapter")
     if r['raw']:
         from extra import load as ext
         w=dl(r['raw']);r['weights_sha256']=digest(w)
@@ -177,6 +176,8 @@ def load(r,base):
             def encode(self,text,**kw):return sp.encode(text,out_type=int)
         tok=S()
     else:
+        if not {ts+'vocab.json', ts+'merges.txt'} <= names:
+            raise ValueError("No compatible tokenizer files at " + r['tok_source'])
         p=dl(ts+'vocab.json',src,ref);m=dl(ts+'merges.txt',src,ref)
         r['merges_sha256']=digest(m)
         if kind=='qwen2':

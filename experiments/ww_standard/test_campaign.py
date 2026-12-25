@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -38,19 +39,25 @@ class Checks(unittest.TestCase):
             with self.assertRaises(ValueError):
                 c.plan("example")
         pair = [rows[0], dict(rows[1], model="larger", nominal_M="64")]
-        with patch("campaign.csv.DictReader", return_value=pair), patch("campaign.json.loads", return_value={"design":"ladder"}):
+        with patch("campaign.csv.DictReader", return_value=pair), patch("campaign.json.loads", return_value=dict(conf, design="ladder")):
             c.plan("example")
+        for spec in [None, {}, dict(conf["splits"]["test"], revision="main")]:
+            with patch("campaign.json.loads", return_value=dict(conf, splits={"test":spec})):
+                with self.assertRaisesRegex(ValueError, "pinned test"):
+                    c.plan("example")
 
     def test_collection(self):
         rows, conf = c.plan("example")
-        conf["splits"] = dict(train="1", test="2", validation="3")
-        with tempfile.TemporaryDirectory() as d, patch("measure.load", fake_load), patch("campaign.split_text", lambda spec, folder: spec):
+        spec = conf["splits"]["test"]
+        conf["splits"] = {key: dict(spec, file=str(i)) for i,key in enumerate(c.SPLITS, 1)}
+        with tempfile.TemporaryDirectory() as d, patch("measure.load", fake_load), patch("campaign.split_text", lambda spec, folder: spec["file"]):
             root = Path(d)
             with patch("campaign.collect", side_effect=ValueError("bad checkpoint")):
                 c.worker(rows[0], conf, 0, root)
             c.worker(rows[1], conf, 1, root)
             result = c.summarize(rows[:3], root)
             self.assertEqual(result.status.iloc[0], "failed")
+            self.assertEqual(result.preflight.iloc[1], "passed")
             self.assertEqual(result.status.iloc[2], "failed")
             for s in c.SPLITS:
                 self.assertAlmostEqual(result[s + "_ppl"].iloc[1], 16, places=4)
@@ -59,3 +66,71 @@ class Checks(unittest.TestCase):
             self.assertTrue({"alpha","num_traps","ERG_gap","D","xmin"} <= set(df))
             for label in c.EST:
                 self.assertEqual(df.loc[df.ww_estimator == label, "num_traps"].count(), 6)
+
+    def test_skips_have_no_weightwatcher_or_svd(self):
+        rows, conf = c.plan("example")
+        model = Fixture()
+        def forbidden(_):
+            self.fail("Attempted to extract projections")
+        with tempfile.TemporaryDirectory() as d, patch("measure.load") as load, \
+                patch("campaign.cached_text", return_value="1"), \
+                patch("campaign.analyze_matrices") as analyze, patch("torch.linalg.svdvals") as svd:
+            root = Path(d)
+            load.side_effect = [FileNotFoundError("missing weights"), (model, None, forbidden),
+                                (model, Tokenizer(), forbidden)]
+            with patch("measure.evaluate", side_effect=ValueError("forward failed")) as evaluate:
+                for i in range(3):
+                    c.worker(rows[i], conf, i, root)
+                evaluate.assert_called_once()
+            analyze.assert_not_called()
+            svd.assert_not_called()
+            result = c.summarize(rows[:3], root)
+            self.assertEqual(result.status.tolist(), ["skipped"] * 3)
+            self.assertEqual(result.rows.sum(), 0)
+            for reason, needle in zip(result.reason, ["missing weights", "tokenizer", "forward failed"]):
+                self.assertIn(needle, reason)
+                self.assertNotIn("metrics.parquet", reason)
+            self.assertFalse(list(root.rglob("*.parquet")))
+
+    def test_malformed_scores_block_analysis(self):
+        rows, conf = c.plan("example")
+        good = measure.evaluate(Fixture(), Tokenizer(), dict(rows[0], architecture="gpt2"), "2")
+        c.check_score(good, rows[0]["context"])
+        bad = [dict(targets=0), dict(ppl=float("inf")), dict(loss=float("nan")),
+               dict(ppl=17.0), dict(nll=good["nll"][:-1]), dict(labels_sha=""),
+               dict(nll=[float("nan")] + good["nll"][1:]),
+               dict(window_starts=[0] * len(good["nll"]))]
+        with tempfile.TemporaryDirectory() as d, patch("measure.load", fake_load), \
+                patch("campaign.cached_text", return_value="2"), patch("campaign.analyze_matrices") as analyze:
+            for i, change in enumerate(bad):
+                with self.subTest(change=change), patch("measure.evaluate", return_value=dict(good, **change)):
+                    c.worker(dict(rows[0]), conf, i, Path(d))
+                    record = json.loads((Path(d)/str(i)/"record.json").read_text())
+                    self.assertEqual(record["preflight"], "skipped")
+                    self.assertEqual(record["scores"], {})
+            analyze.assert_not_called()
+
+    def test_real_test_score_once_before_analysis_even_without_training_split(self):
+        rows, conf = c.plan("example")
+        order = []
+        original = measure.evaluate
+        def evaluate(model, tok, row, text):
+            order.append(text)
+            if text == "validation":
+                raise ValueError("optional split failed")
+            return original(model, tok, row, "1")
+        def failure(*args):
+            order.append("analysis")
+            raise RuntimeError("matrix failure after scoring")
+        def text(frozen):
+            file = json.loads(frozen)["file"]
+            return "validation" if "validation" in file else "test"
+        with tempfile.TemporaryDirectory() as d, patch("measure.load", fake_load), \
+                patch("campaign.cached_text", text), patch("campaign.analyze_matrices", failure), \
+                patch("measure.evaluate", evaluate):
+            c.worker(rows[0], conf, 0, Path(d))
+            self.assertEqual(order, ["test", "validation", "analysis"])
+            rec = json.loads((Path(d)/"0/record.json").read_text())
+            self.assertEqual(rec["preflight"], "passed")
+            self.assertAlmostEqual(rec["scores"]["test"]["ppl"], 16, places=4)
+            self.assertEqual(len(rec["issues"]), 2)
