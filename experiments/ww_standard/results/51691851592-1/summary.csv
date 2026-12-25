@@ -1,0 +1,27 @@
+family,model,nominal_M,step,unit,sha,status,reason,train_ppl,test_ppl,validation_ppl,rows
+Stage-BabyLM,llama-64-12L,0.718016,500,step,f24d21d446c82522146291f77e94c5d7bfbf0a25,failed,"RuntimeError: Error(s) in loading state_dict for Linear:
+	size mismatch for weight: copying a param with shape torch.Size([1001, 512]) from checkpoint, the shape in current model is torch.Size([1001, 64]). | Missing train | Missing test | FileNotFoundError: [Errno 2] No such file or directory: 'out/0/metrics.parquet'",,,,
+Stage-BabyLM,llama-64-12L,0.718016,2000,step,5b58342289e721fcce71dc215cf2c7ecac4ef15a,failed,18 matrix/estimator rows flagged,24.445747353889836,884806.2664513113,853628.5489855894,168.0
+Stage-BabyLM,llama-64-12L,0.718016,5000,step,b64a18aa518b3f3aaa47150bdc26b917937b8b37,failed,20 matrix/estimator rows flagged,23.145729680269707,992951.7486029123,970651.0729035597,168.0
+Stage-BabyLM,llama-64-12L,0.718016,10000,step,678bc173a3ed31782fc6bf5d13657e66f678ec06,failed,19 matrix/estimator rows flagged,22.475200083439084,1006735.3479278015,1041451.5882232946,168.0
+Stage-BabyLM,llama-64-12L,0.718016,15000,step,7730881eb35325fa73c8aa719c02c210ed265f4e,failed,"AssertionError: ('missing_keys', ['model.layers.1.input_layernorm.weight', 'model.layers.1.mlp.down_proj.weight', 'model.layers.1.mlp.gate_proj.weight', 'model.layers.1.mlp.up_proj.weight', 'model.layers.1.post_attention_layernorm.weight']) | Missing train | Missing test | FileNotFoundError: [Errno 2] No such file or directory: 'out/4/metrics.parquet'",,,,
+Stage-BabyLM,llama-64-12L,0.718016,20000,step,d800c3caabfc722ca431d31865846f2f2b40aff7,failed,18 matrix/estimator rows flagged,21.232476886513535,281235.1123985293,269105.74185149703,168.0
+Stage-BabyLM,llama-64-12L,0.718016,30000,step,a45352ea695b747cbf2864f97502653a92773a8f,failed,17 matrix/estimator rows flagged,21.43494883595394,338531.8250044754,329581.2830561783,168.0
+Stage-BabyLM,llama-64-12L,0.718016,40278,step,0577504473ff034f9f06d8699492ef00323fd9d8,failed,17 matrix/estimator rows flagged,21.11873326942063,238990.45325732222,231663.0562544824,168.0
+Stage-BabyLM,llama-128-12L,2.617216,500,step,ebd94d1463631a8635464e11b06c03d32e2ccd5e,failed,37 matrix/estimator rows flagged,34.718954726964675,24813.077354991947,24907.408483652493,168.0
+Stage-BabyLM,llama-128-12L,2.617216,2000,step,ddbb65fb35b8ee9766845826373acb5de5b7d949,ok,,21.59101765239977,642149.9857774021,618548.277584192,168.0
+Stage-BabyLM,llama-128-12L,2.617216,5000,step,7bba88125187fbf7cd128b15f0b6e44ff8ccc384,failed,9 matrix/estimator rows flagged,21.21141400845804,730158.6799644018,763945.1273279702,168.0
+Stage-BabyLM,llama-128-12L,2.617216,10000,step,222df0ab058836d729b3396b68be34cc386e077a,failed,11 matrix/estimator rows flagged,20.302794929289792,400809.26816020295,366342.68578595534,168.0
+Stage-BabyLM,llama-128-12L,2.617216,15000,step,0c236315ea305e74a4a59eeb1dca48855c72c95d,failed,10 matrix/estimator rows flagged,19.996936176026658,919746.1844080812,912994.2670236754,168.0
+Stage-BabyLM,llama-128-12L,2.617216,20000,step,a18cbe6ca8a8ab3aefe9af29ea8eb1052c955ff4,failed,10 matrix/estimator rows flagged,19.269315865866723,611207.9723702875,655171.0910633253,168.0
+Stage-BabyLM,llama-128-12L,2.617216,30000,step,a9596e8fd598b0a9ada7686c8b1c62b4bfa98a9c,failed,10 matrix/estimator rows flagged,18.5802695313459,1117579.627688306,1134013.7914454758,168.0
+Stage-BabyLM,llama-128-12L,2.617216,40278,step,03c57a12bb26ffde85c868be026118f95f36eeaf,failed,10 matrix/estimator rows flagged,18.239665640814252,915227.7812327059,921532.5153030521,168.0
+Stage-BabyLM,llama-256-12L,9.949952,500,step,1359e727e5f3b67f93fdf9d69ce53d93e311c4d9,failed,29 matrix/estimator rows flagged,27.535228080605,49006.22065955241,44819.423094024176,168.0
+Stage-BabyLM,llama-256-12L,9.949952,2000,step,9a9849ec44973806b63099620c6824809015a97c,failed,"RuntimeError: Error(s) in loading state_dict for Linear:
+	size mismatch for weight: copying a param with shape torch.Size([1001, 128]) from checkpoint, the shape in current model is torch.Size([1001, 256]). | Missing train | Missing test | FileNotFoundError: [Errno 2] No such file or directory: 'out/17/metrics.parquet'",,,,
+Stage-BabyLM,llama-256-12L,9.949952,5000,step,dea34f3f0431bd57d6da09b28fba76b3afb9c415,ok,,18.723714056570458,830733.7262568555,846811.2127749609,168.0
+Stage-BabyLM,llama-256-12L,9.949952,10000,step,f3dfbd5b9c9255a58034d86ba487c78d835acc23,ok,,18.158499144321052,1017219.4799540637,1017655.7425418489,168.0
+Stage-BabyLM,llama-256-12L,9.949952,15000,step,8fa962a99dfc03a47ea9226d9ffed285ce954308,ok,,16.44646658437497,3413675.651378864,3317341.2497709054,168.0
+Stage-BabyLM,llama-256-12L,9.949952,20000,step,e987e83cdbc694d7a436708c5f119ce5b6ee375c,ok,,16.318883489456475,1968504.6647599165,1800914.0320948912,168.0
+Stage-BabyLM,llama-256-12L,9.949952,30000,step,7865bb0c2233d808f75a354ee3d0ec743733604e,ok,,16.23368935115258,1043696.9443308713,1117924.1089981135,168.0
+Stage-BabyLM,llama-256-12L,9.949952,40278,step,c887bede64e2e52d4cf41460c14a0586d7304969,ok,,16.029040965527564,1569189.925052838,1678948.0047968316,168.0
