@@ -1,12 +1,12 @@
 # WeightWatcher checkpoint coverage
 
-Snapshot 2026-12-24 20:49 PST. Each checkpoint is counted once by repository, commit and step or epoch.
+Snapshot 2026-12-25 02:23 PST. Each checkpoint is counted once by repository, commit and step or epoch.
 
-**177 of 6,639** entries have a verified test perplexity and matching MLE and Slope-MP rows. 66 have matrices without a test score, 5 returned neither and 6,391 have no saved record yet.
+**221 of 6,639** entries have a verified test perplexity and matching MLE and Slope-MP rows. 22 have matrices without a test score, 5 returned neither and 6,391 have no saved record yet.
 
 **Incomplete measurements**
 
-No validated forward pass or tokenizer (42) · Missing tokenizer files (24) · Incompatible checkpoint layout (4) · Unrecognized projections (1)
+No validated forward pass or tokenizer (22) · Incompatible checkpoint layout (4) · Unrecognized projections (1)
 
 Across 22,848 matrix and estimator rows, 1,193 diagnostics were flagged in 146 checkpoints. Flags remain visible even when both measurements exist.
 
@@ -19,10 +19,10 @@ BBO-Pile scores measure transfer from optimization sequences to English text. Ke
 | Family | Planned | Both | Matrices only | PPL only | Neither | No record | Flagged rows |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | AKIO | 2 | 2 | 0 | 0 | 0 | 0 | 13 |
-| BBO-Pile | 24 | 0 | 24 | 0 | 0 | 0 | 183 |
+| BBO-Pile | 24 | 24 | 0 | 0 | 0 | 0 | 183 |
 | Chinese Pythia | 1,135 | 0 | 0 | 0 | 0 | 1,135 | 0 |
 | Dongeng | 5 | 5 | 0 | 0 | 0 | 0 | 44 |
-| Dynamic ALiBi | 20 | 0 | 20 | 0 | 0 | 0 | 10 |
+| Dynamic ALiBi | 20 | 20 | 0 | 0 | 0 | 0 | 10 |
 | FrankLM | 2 | 0 | 2 | 0 | 0 | 0 | 3 |
 | GPT-NeoX ordering | 3,970 | 0 | 0 | 0 | 0 | 3,970 | 0 |
 | Lab Tiny PT-BR | 7 | 7 | 0 | 0 | 0 | 0 | 42 |
@@ -52,9 +52,9 @@ Links open the saved results on each run’s branch. A partial folder contains o
 | [neox_wide](neox_wide.csv) | [51692437827](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51692437827) | — | 0 / 527 | 0 | cancelled |
 | [zh_large](zh_large.csv) | [51692460947](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51692460947) | — | 0 / 227 | 0 | cancelled |
 | [neox_large](neox_large.csv) | [51692483878](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51692483878) | — | 0 / 226 | 0 | cancelled |
-| [control_resume](control_resume.csv) | [51726722823](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51726722823) | — | 0 / 47 | 0 | in_progress |
-| [alibi_resume](alibi_resume.csv) | [51726772304](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51726772304) | — | 0 / 20 | 0 | pending |
-| [stage_resume](stage_resume.csv) | [51726792591](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51726792591) | — | 0 / 1,290 | 0 | pending |
+| [control_resume](control_resume.csv) | [51726722823](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51726722823) | [Folder](https://github.com/CalculatedContent/rg_optimizers/tree/results/ww-standard-51726722823-1/experiments/ww_standard/results/51726722823-1/) | 47 / 47 | 24 | all records |
+| [alibi_resume](alibi_resume.csv) | [51726772304](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51726772304) | [Folder](https://github.com/CalculatedContent/rg_optimizers/tree/results/ww-standard-51726772304-1/experiments/ww_standard/results/51726772304-1/) | 20 / 20 | 20 | all records |
+| [stage_resume](stage_resume.csv) | [51726792591](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51726792591) | — | 0 / 1,290 | 0 | queued |
 | [zh_small](zh_small.csv) | [51726824684](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51726824684) | — | 0 / 454 | 0 | pending |
 | [neox_small](neox_small.csv) | [51726844502](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51726844502) | — | 0 / 2,605 | 0 | pending |
 | [zh_mid](zh_mid.csv) | [51726863315](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51726863315) | — | 0 / 227 | 0 | pending |
