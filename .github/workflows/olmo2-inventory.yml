@@ -1,0 +1,34 @@
+name: OLMo 2 checkpoint inventory
+on:
+  push:
+    branches: [experiment/olmo2-smoke-1225]
+    paths: ['.github/workflows/olmo2-inventory.yml']
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install huggingface_hub
+      - run: |
+          python - <<'PY'
+          import json,re
+          from huggingface_hub import HfApi
+          api=HfApi()
+          result={}
+          for repo in ['allenai/OLMo-2-0425-1B','allenai/OLMo-2-1124-7B','allenai/OLMo-2-1124-13B','allenai/OLMo-2-0325-32B']:
+              refs=api.list_repo_refs(repo)
+              rows=[dict(name=r.name,sha=r.target_commit,kind=k) for k in ['branches','tags'] for r in getattr(refs,k)]
+              matches=[r for r in rows if re.search(r'step[-_]?\d+',r['name'],re.I)]
+              result[repo]=dict(refs=rows,checkpoint_refs=len(matches),unique_checkpoint_commits=len(set(r['sha'] for r in matches)))
+              print(repo,len(matches),len(set(r['sha'] for r in matches)),flush=True)
+          open('inventory.json','w').write(json.dumps(result,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: olmo2-inventory
+          path: inventory.json
