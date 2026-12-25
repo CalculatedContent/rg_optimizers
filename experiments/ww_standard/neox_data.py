@@ -2,7 +2,8 @@
 
 The fallback layout table is checked against publisher random-seed0 HF
 configs at the revisions below. It permits projection measurements only.
-Absent checkpoint-local tokenizer/config => no perplexity.
+A local native recipe matching the pinned publisher reference also permits
+evaluation with the reference config and tokenizer. Otherwise skip scoring.
 """
 import hashlib
 import json
@@ -157,18 +158,37 @@ def load(r, base, dl, names):
     fallback.config = SimpleNamespace(hidden_size=d, num_attention_heads=h, num_hidden_layers=n)
     fallback.raw = raw
     list(projections(fallback))
-    if not {'config.json', 'tokenizer.json'} <= set(names):
-        r['evaluation_error'] = 'No checkpoint-local HF config/tokenizer for native NeoX'
-        return fallback, None, projections
     try:
         from transformers import GPTNeoXConfig, GPTNeoXForCausalLM, PreTrainedTokenizerFast
-        cfg, tokfile = dl('config.json'), dl('tokenizer.json')
+        source, revision = r['repo'], r['sha']
+        if not {'config.json', 'tokenizer.json'} <= set(names):
+            # The publisher also provides native NeoX configs as JSON in yml files.
+            # Use its pinned, same-size HF settings only on exact recipe agreement.
+            yml = [x for x in names if x.startswith('configs/') and x.endswith(('.yml','.yaml'))]
+            if len(yml)!=1:
+                raise ValueError('No unique local architecture metadata')
+            native_path=dl(yml[0])
+            native=json.loads(native_path.read_text())
+            required={'num-layers':n,'hidden-size':d,'num-attention-heads':h,
+                      'pos-emb':'rotary','rotary-pct':0.25,'no-weight-tying':True,
+                      'gpt-j-residual':True,'vocab-file':'pythia_pile/20B_tokenizer.json',
+                      'tokenizer-type':'HFTokenizer','max-position-embeddings':2048}
+            if not all(native.get(k)==v for k,v in required.items()):
+                raise ValueError('Native config does not match reference')
+            source=f'mohdelgaar/gpt-neox-{size}-random_300B-seed0'
+            revision=ref
+            r['native_config_sha256']=digest(native_path)
+            r['evaluation_metadata']='pinned publisher seed0 tokenizer and matching architecture, checked against native config'
+        cfg, tokfile = dl('config.json',source,revision), dl('tokenizer.json',source,revision)
         r['config_sha256'], r['tokenizer_sha256'] = digest(cfg), digest(tokfile)
-        r['tok_source'] = r['repo'] + '@' + r['sha']
+        r['tok_source'] = source + '@' + revision
         config = GPTNeoXConfig.from_dict(json.loads(cfg.read_text()))
         if (config.hidden_size, config.num_attention_heads, config.num_hidden_layers) != (d,h,n):
             raise ValueError('Local model config disagrees with state layout')
         tok = PreTrainedTokenizerFast(tokenizer_file=str(tokfile))
+        if source != r['repo'] and not (config.rotary_pct==0.25 and config.max_position_embeddings==2048
+                and config.use_parallel_residual and not config.tie_word_embeddings):
+            raise ValueError('Publisher reference has incompatible RoPE or residual settings')
         model = GPTNeoXForCausalLM(config)
         model.load_state_dict(hf_state(raw, n), strict=True)
         model.raw = raw
