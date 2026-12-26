@@ -14,13 +14,29 @@ Each checkpoint must pass the [16,384-target test](README.md#required-test-perpl
 | [Dynamic ALiBi scores](alibi_resume.csv) | 20 | 20 | [51726772304](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51726772304) | [7ec24e72](https://github.com/CalculatedContent/rg_optimizers/commit/7ec24e727751ebf1f8abce60de769b49de0f7a38) |
 | [Stage-BabyLM unfinished steps](stage_resume.csv) | 1,290 | 0 | [51726792591](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51726792591) | [068c5602](https://github.com/CalculatedContent/rg_optimizers/commit/068c5602d4511423641749faedb6c72e3a3eb7e8) |
 | [Chinese Pythia 14M and 70M](zh_small.csv) | 454 | 0 | [51726824684](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51726824684) | [e6885f13](https://github.com/CalculatedContent/rg_optimizers/commit/e6885f1313a32ad0b6041d45b385017b884a3ce7) |
-| [NeoX ordering 14M to 70M](neox_small.csv) | 2,605 | 0 | [51726844502](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51726844502) | [7da01239](https://github.com/CalculatedContent/rg_optimizers/commit/7da012393ce1f062d494fc928cf7fdc2eda006ab) |
-| [Chinese Pythia 160M](zh_mid.csv) | 227 | 0 | [51726863315](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51726863315) | [ed3fba0a](https://github.com/CalculatedContent/rg_optimizers/commit/ed3fba0a57fe0fdf83ab3bf37c2cd12f59dc6ecf) |
-| [NeoX ordering 160M](neox_mid.csv) | 612 | 0 | [51726881569](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51726881569) | [030d7f3f](https://github.com/CalculatedContent/rg_optimizers/commit/030d7f3f5517e8ea1f755fed89359742d1cd4e5c) |
-| [Chinese Pythia 410M](zh_wide.csv) | 227 | 0 | [51726902796](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51726902796) | [2672aa87](https://github.com/CalculatedContent/rg_optimizers/commit/2672aa879934c0e18680db3658c355ec342a57ad) |
-| [NeoX ordering 410M](neox_wide.csv) | 527 | 0 | [51726922752](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51726922752) | [04e6dcb3](https://github.com/CalculatedContent/rg_optimizers/commit/04e6dcb339ace2a153843d36635a9fd8f734a709) |
-| [Chinese Pythia 1.4B](zh_large.csv) | 227 | 0 | [51726943394](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51726943394) | [6416baab](https://github.com/CalculatedContent/rg_optimizers/commit/6416baabb76a24935c99d559fcdde02ffd77ef02) |
-| [NeoX ordering 1B](neox_large.csv) | 226 | 0 | [51726962234](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51726962234) | [50cce3af](https://github.com/CalculatedContent/rg_optimizers/commit/50cce3af98aedf30508ee79c2c825621998588ee) |
+| [NeoX ordering 14M to 70M](neox_small.csv) | 2,605 | 0 | [51890662077](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51890662077) | [de6ccd1c](https://github.com/CalculatedContent/rg_optimizers/commit/de6ccd1ca92be578290436f853f9d888844e320f) |
+| [Chinese Pythia 160M](zh_mid.csv) | 227 | 0 | [51890686563](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51890686563) | [c021c42e](https://github.com/CalculatedContent/rg_optimizers/commit/c021c42e7bf036e1cb10c3d65788651bec69e0ff) |
+| [NeoX ordering 160M](neox_mid.csv) | 612 | 0 | [51890710347](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51890710347) | [68cfc5d2](https://github.com/CalculatedContent/rg_optimizers/commit/68cfc5d278ec85643b877acacba4213d15a04e7b) |
+| [Chinese Pythia 410M](zh_wide.csv) | 227 | 0 | [51890733437](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51890733437) | [80f04d10](https://github.com/CalculatedContent/rg_optimizers/commit/80f04d10bb7ab61688aa0abe53078fa5a37c50c4) |
+| [NeoX ordering 410M](neox_wide.csv) | 527 | 0 | [51890758059](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51890758059) | [f7543982](https://github.com/CalculatedContent/rg_optimizers/commit/f7543982ffa1f51c4ddcd0e8fe56e1eba47c71b2) |
+| [Chinese Pythia 1.4B](zh_large.csv) | 227 | 0 | [51890782662](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51890782662) | [c42d4540](https://github.com/CalculatedContent/rg_optimizers/commit/c42d4540e9d8cec6e1365ee5397bb21818b29cf4) |
+| [NeoX ordering 1B](neox_large.csv) | 226 | 0 | [51890804342](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51890804342) | [6d6ed123](https://github.com/CalculatedContent/rg_optimizers/commit/6d6ed12398a7a81c8247ed4f48c98ddde3895d3c) |
+
+## Migration to complete matrix coverage
+
+[Luciole every tenth checkpoint](LUCIOLE.md) is a separate 13-point trajectory ([run 51890627165](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51890627165)). It does not change the 6,639-entry inventory below.
+
+The first three restart plans finished on the projection workflow. The active zh_small run kept its original code and all of its shards. The following seven pending plans (4,651 entries) had zero jobs at cancellation. [Migration log](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51889389969). Their replacements are listed in the restart table with the same plans, steps and pinned sources. The all-matrix workflow includes packed weights, tied embeddings and vocabulary heads, as well as split projections. Only the new run IDs count in the current restart manifest.
+
+| Plan | Entries | Retired run | Original source |
+|---|---:|---|---|
+| neox_small | 2605 | [51726844502](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51726844502) | [7da01239](https://github.com/CalculatedContent/rg_optimizers/commit/7da012393ce1f062d494fc928cf7fdc2eda006ab) |
+| zh_mid | 227 | [51726863315](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51726863315) | [ed3fba0a](https://github.com/CalculatedContent/rg_optimizers/commit/ed3fba0a57fe0fdf83ab3bf37c2cd12f59dc6ecf) |
+| neox_mid | 612 | [51726881569](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51726881569) | [030d7f3f](https://github.com/CalculatedContent/rg_optimizers/commit/030d7f3f5517e8ea1f755fed89359742d1cd4e5c) |
+| zh_wide | 227 | [51726902796](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51726902796) | [2672aa87](https://github.com/CalculatedContent/rg_optimizers/commit/2672aa879934c0e18680db3658c355ec342a57ad) |
+| neox_wide | 527 | [51726922752](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51726922752) | [04e6dcb3](https://github.com/CalculatedContent/rg_optimizers/commit/04e6dcb339ace2a153843d36635a9fd8f734a709) |
+| zh_large | 227 | [51726943394](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51726943394) | [6416baab](https://github.com/CalculatedContent/rg_optimizers/commit/6416baabb76a24935c99d559fcdde02ffd77ef02) |
+| neox_large | 226 | [51726962234](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51726962234) | [50cce3af](https://github.com/CalculatedContent/rg_optimizers/commit/50cce3af98aedf30508ee79c2c825621998588ee) |
 
 ## What was saved before the restart
 
