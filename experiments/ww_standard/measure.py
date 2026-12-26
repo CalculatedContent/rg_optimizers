@@ -38,6 +38,9 @@ def load(r,base):
     from huggingface_hub import hf_hub_download
     from transformers import AutoModelForCausalLM,PreTrainedTokenizerFast, GPT2TokenizerFast
     repo,sha,sub=r['repo'],r['sha'],r['subdir']
+    if repo == 'OpenLLM-France/Luciole-1B-Base':
+        import luciole
+        return luciole.load(r, base)
     bloom_weight_sha = None
     if repo == 'bigscience/bloom-560m-intermediate':
         # The plan records immutable annotated tag objects. Hub file metadata
@@ -281,7 +284,7 @@ def evaluate(model,tok,r,text):
         import memory
         nll=memory.evaluate(model,x)
     for a in ([] if big else x):
-        if r['architecture'] in ('bloom','llama','qwen3') and model.config.vocab_size>=120000:
+        if r['architecture'] in ('bloom','llama','qwen3','nemotron') and model.config.vocab_size>=120000:
             # Use the full head, and split positions to keep the vocabulary buffer small.
             hidden=model.base_model(input_ids=a[:-1].unsqueeze(0),use_cache=False).last_hidden_state[0]
             assert len(hidden)==width

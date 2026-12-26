@@ -1,0 +1,45 @@
+name: Retire only unstarted legacy ladder runs
+on:
+  push:
+    branches: [experiment/ww-ladders-1224-all]
+    paths: [.github/workflows/ww-replace-pending.yml]
+permissions:
+  actions: write
+jobs:
+  retire:
+    if: github.repository == 'CalculatedContent/rg_optimizers' && github.event.head_commit.message == 'Retire unstarted projection-only ladder runs'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require the listed plan, commit, pending status and zero jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import json, subprocess
+          root='repos/CalculatedContent/rg_optimizers/actions/runs/'
+          def get(path):
+              return json.loads(subprocess.check_output(['gh','api',root+path]))
+          allowed = {
+              '51726844502': ('neox_small','7da012393ce1f062d494fc928cf7fdc2eda006ab'),
+              '51726863315': ('zh_mid','ed3fba0a57fe0fdf83ab3bf37c2cd12f59dc6ecf'),
+              '51726881569': ('neox_mid','030d7f3f5517e8ea1f755fed89359742d1cd4e5c'),
+              '51726902796': ('zh_wide','2672aa879934c0e18680db3658c355ec342a57ad'),
+              '51726922752': ('neox_wide','04e6dcb339ace2a153843d36635a9fd8f734a709'),
+              '51726943394': ('zh_large','6416baabb76a24935c99d559fcdde02ffd77ef02'),
+              '51726962234': ('neox_large','50cce3af98aedf30508ee79c2c825621998588ee'),
+          }
+          for rid,(plan,sha) in allowed.items():
+              def ready():
+                  r=get(rid)
+                  return (r['id']==int(rid) and r['status']=='pending' and r['head_sha']==sha
+                          and r['head_branch']=='experiment/ww-ladders-1224-all'
+                          and r['path']=='.github/workflows/ww-standard.yml'
+                          and r['event']=='push' and r['run_attempt']==1
+                          and r['workflow_id']==467372714 and r['head_commit']['message'].strip()=='Run WW '+plan)
+              if ready() and get(rid+'/jobs')['total_count']==0 and ready():
+                  print('Retiring pending plan',plan,rid,flush=True)
+                  subprocess.run(['gh','api','--method','POST',root+rid+'/cancel'],check=True)
+              else:
+                  print('Preserving',plan,rid,flush=True)
+          PY
