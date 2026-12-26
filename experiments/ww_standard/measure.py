@@ -18,6 +18,12 @@ def projections(model):
             q,k,v=b.attn.c_attn.weight.detach().T.chunk(3,0)
             for role,t in zip(('Q','K','V','O','up','down'),(q,k,v,b.attn.c_proj.weight.T,b.mlp.c_fc.weight.T,b.mlp.c_proj.weight.T)):
                 yield i,role,t.detach()
+    elif kind=='modernbert-decoder':
+        for i,b in enumerate(model.model.layers):
+            a,f=b.attn,b.mlp
+            up,gate=f.Wi.weight.detach().chunk(2,0)
+            for role,t in zip(('Q','K','V','O','up','gate','down'),(a.q_proj.weight,a.k_proj.weight,a.v_proj.weight,a.Wo.weight,up,gate,f.Wo.weight)):
+                yield i,role,t.detach()
     elif kind in ['gpt_neox','bloom']:
         blocks=model.gpt_neox.layers if kind=='gpt_neox' else model.transformer.h
         for i,b in enumerate(blocks):
@@ -159,7 +165,7 @@ def load(r,base):
         r['effective_config_sha256'] = digest(correct)
         cfg.write_bytes(correct.read_bytes())
         c = author_config
-    assert kind in ['gpt2','gpt_neox','olmo2','bloom','llama','qwen3','qwen2','mistral','gemma','gemma2','opensci','nanochat_gpt','pico_decoder','anvaya','smollm3','olmo3'],kind
+    assert kind in ['gpt2','gpt_neox','olmo2','bloom','llama','qwen3','qwen2','mistral','gemma','gemma2','opensci','nanochat_gpt','pico_decoder','anvaya','smollm3','olmo3','modernbert-decoder'],kind
     src,ref=repo,sha
     ts=sub
     def has_t(sf,ns):return any(sf+a in ns for a in ('tokenizer.json','vocab.json','tokenizer.model'))
@@ -258,6 +264,22 @@ def load(r,base):
         if 'num_attention_heads' in c:c['n_head']=c.pop('num_attention_heads')
         cfg.write_text(json.dumps(c))
     model,inf=AutoModelForCausalLM.from_pretrained(str(cfg.parent),local_files_only=True,trust_remote_code=False,weights_only=True,dtype=('auto' if float(r['nominal_M'])>=3000 else torch.float32),attn_implementation=('eager' if kind in ('gpt2','bloom') else 'sdpa'),output_loading_info=True)
+    if kind=='modernbert-decoder':
+        # Transformers 4.57.3 uses the same rotary configuration for both
+        # attention types, so reject any divergent local/global bases.
+        assert c['global_rope_theta']==c['local_rope_theta']
+        assert model.config.global_rope_theta==c['global_rope_theta']
+        assert model.config.local_rope_theta==c['local_rope_theta']
+        assert model.config.layer_types==c['layer_types']
+        assert model.config.sliding_window==c['local_attention']//2
+        assert model.config.num_hidden_layers==c['num_hidden_layers']==int(r['expected_depth'])
+        assert model.config.hidden_size==int(r['expected_width'])
+        assert float(r['nominal_M']) in (17,32,68,150,400,1000)
+        r.update(parameters=sum(p.numel() for p in model.parameters()),
+                 rope_theta=model.config.global_rope_theta,
+                 local_rope_theta=model.config.local_rope_theta,
+                 sliding_window=model.config.sliding_window)
+        assert model.get_input_embeddings().weight.data_ptr()==model.get_output_embeddings().weight.data_ptr()
     if kind=='llama':
         r['rope_theta']=model.config.rope_theta
         assert r['rope_theta']==c.get('rope_theta',10000)
