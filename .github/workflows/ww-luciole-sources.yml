@@ -1,0 +1,49 @@
+name: Inspect published Luciole checkpoint metadata
+on:
+  push:
+    branches: [experiment/ww-ladders-1224-all]
+    paths: [.github/workflows/ww-luciole-sources.yml]
+permissions: {}
+jobs:
+  metadata:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Check the publisher's file list and config for every tenth eligible step
+        shell: bash
+        run: |
+          python - <<'PY'
+          import requests, re, hashlib
+          domain = 'https://dl.labs.linagora.com/api/'
+          folder = '/models/OpenLLM-France/Luciole-1B-Base/'
+          repo = "OpenLLM-France/Luciole-1B-Base"
+          s = requests.Session()
+          def check(r):
+              r.raise_for_status()
+              return r
+          refs = requests.get("https://huggingface.co/api/models/" + repo + "/refs", timeout=20)
+          print('HF', refs.status_code, flush=True)
+          if refs.ok:
+              for group in ('branches','tags'):
+                  print(group,[(item['name'],item['targetCommit']) for item in refs.json()[group]][:180])
+          auth=check(s.post(domain+'login',json={},timeout=30,allow_redirects=False))
+          token=auth.text.strip()
+          assert re.fullmatch(r'[A-Za-z0-9._-]+',token)
+          print('::add-mask::'+token,flush=True)
+          s.headers['X-Auth']=token
+          def get(url):
+              r=check(s.get(domain+url,timeout=40,allow_redirects=False))
+              assert r.status_code==200
+              return r
+          data=get('resources'+folder).json()
+          parts=sorted(i['name'] for i in data['items'] if re.fullmatch(r'phase[123](-annealing)?-step[0-9]{7}',i['name']))
+          print('eligible before step 1 exclusion',len(parts),flush=True)
+          assert parts[0]=='phase1-step0000001' and len(parts)==128
+          for tag in parts[1::10]:
+              rows=get('resources'+folder+tag+'/').json()['items']
+              print(tag,[(i['name'],i['size']) for i in rows],flush=True)
+              c=get('raw'+folder+tag+'/config.json')
+              x=c.json()
+              if tag==parts[1]:print('CONFIG',x,flush=True)
+              print('PIN',tag,x.get('training_steps'),x.get('training_tokens'),hashlib.sha256(c.content).hexdigest(),flush=True)
+          PY
