@@ -49,16 +49,16 @@ def _key(name, packed_gate):
     block = re.search(r"(?:^|\.)(?:layers|blocks|h)\.(\d+)\.", name)
     i = int(block[1]) if block else -1
     leaf = name.removesuffix(".weight").rsplit(".", 1)[-1]
-    if leaf in ("wte", "embed_tokens", "embed_in", "word_embeddings", "embedding",
+    if leaf in ("wte", "embed_tokens", "embed_in", "word_embeddings", "embedding", "tok_embeddings",
                 "embeddings", "embedding_proj", "tok_emb", "embed", "token_embedding"):
         return -1, "token_embedding"
     if leaf in ("wpe", "position_embeddings", "position", "position_embedding"):
         return -1, "position_embedding"
-    if leaf in ("lm_head", "embed_out", "de_embedding_proj", "unembed", "output"):
+    if leaf in ("lm_head", "embed_out", "de_embedding_proj", "unembed", "output", "decoder"):
         return -1, "lm_head"
     if leaf in ("c_attn", "query_key_value", "qkv", "qkv_proj"):
         return i, "packed_qkv"
-    if leaf == "gate_up_proj" or (leaf == "gate_proj" and packed_gate):
+    if leaf == "gate_up_proj" or (leaf in ("gate_proj", "Wi") and packed_gate):
         return i, "packed_gate_up"
     return i, "other:" + name
 
@@ -69,7 +69,8 @@ def matrix_inventory(model, projections):
     """
     native = {}
     vocab = set()
-    packed_gate = isinstance(getattr(model, "w", None), dict)
+    packed_gate = (isinstance(getattr(model, "w", None), dict) or
+                   getattr(model.config, "model_type", None) == "modernbert-decoder")
     for name, t in _weights(model):
         if t.ndim != 2:
             continue
