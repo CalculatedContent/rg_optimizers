@@ -61,3 +61,34 @@ class LucioleTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'SHA256'):
                 luciole.download(session, '', dest, 3, '0'*64)
             self.assertFalse(dest.exists())
+
+    def test_direct_alpha_and_partial_slope(self):
+        import pandas as pd
+        import json
+        from luciole_summary import report
+        roles = [(i, k) for i in range(24) for k in ('K','Q','V','O','up','down')]
+        roles.append((-1, 'token_embedding'))
+        mats = [dict(block=b,role=k,scope='native',names=k) for b,k in roles]
+        data = pd.DataFrame([dict(ww_block=b,ww_role=k,ww_names=k,ww_scope='native',
+                                  ww_estimator=e,gram_effective_rank=2 if k=='K' else 1,
+                                  alpha=2 if k=='K' else 3,ww_error='')
+                             for b,k in roles for e in campaign.EST])
+        bad = (data.ww_block == 1) & (data.ww_role == 'Q') & (data.ww_estimator == 'Slope-MP')
+        data.loc[bad,'alpha'] = -1
+        data.loc[bad,'ww_error'] = 'fit failed'
+        plan = dict(tag='test', step=1, tokens=10, context='256', tokenizer_pin='t',
+                    config_pin='c', weights_pin='w')
+        record = dict(checkpoint=dict(plan,matrix_inventory=mats,config_sha256='c',
+                                       weights_sha256='w',tokenizer_sha256='t'),
+                      preflight='passed', scores={'test':dict(target_sha='t',labels_sha='l',ppl=8)}, issues=[])
+        with tempfile.TemporaryDirectory() as d, patch('luciole_summary.check_score'):
+            root = Path(d)
+            (root/'0').mkdir()
+            (root/'0'/'record.json').write_text(json.dumps(record))
+            data.to_parquet(root/'0'/'metrics.parquet',index=False)
+            report([plan],root)
+            result = pd.read_csv(root/'luciole_alpha_ppl.csv').iloc[0]
+            self.assertAlmostEqual(result['MLE_KQ_alpha'], 7/3)
+            self.assertEqual(result['Slope-MP_KQ_n'], 47)
+            self.assertEqual(result['MLE_projections_n'], 144)
+            self.assertEqual(result['MLE_all_native_n'], 145)

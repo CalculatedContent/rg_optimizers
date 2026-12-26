@@ -114,7 +114,10 @@ def fit(tensor, block, role, label):
     torch.manual_seed(seed)
     w = tensor.detach().cpu().double().contiguous()
     layer = torch.nn.Linear(w.size(1), w.size(0), bias=False, device="meta")
-    layer.weight = torch.nn.Parameter(w.clone(), requires_grad=False)
+    # Conversion from the checkpoint dtype already made a private copy.
+    if w.data_ptr() == tensor.data_ptr():
+        w = w.clone()
+    layer.weight = torch.nn.Parameter(w, requires_grad=False)
     frame = ww.WeightWatcher(model=torch.nn.Sequential(layer)).analyze(
         ERG=True, traps=True, pl_package=EST[label], svd_method="accurate",
         plot=False, savefig=False, max_evals=max(100000, min(w.shape)), max_N=max(100000, max(w.shape)))
@@ -356,3 +359,6 @@ if __name__ == "__main__":
             worker(rows[i], conf, i, Path("out"))
     else:
         summarize(rows, Path("out"))
+        if args.name == "luciole_stride10":
+            from luciole_summary import report
+            report(rows, Path("out"))
