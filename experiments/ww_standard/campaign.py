@@ -12,6 +12,8 @@ from functools import lru_cache
 from collections import Counter
 from pathlib import Path
 
+from inventory import matrix_inventory, check_inventory
+
 WW = "8fcfe6d1b358b790921ea4e2d8050686bf1963d6"
 EST = {"MLE": "ww", "Slope-MP": "sharp_mp"}
 SPLITS = ("test", "validation", "train")
@@ -115,7 +117,7 @@ def fit(tensor, block, role, label):
     layer.weight = torch.nn.Parameter(w.clone(), requires_grad=False)
     frame = ww.WeightWatcher(model=torch.nn.Sequential(layer)).analyze(
         ERG=True, traps=True, pl_package=EST[label], svd_method="accurate",
-        plot=False, savefig=False, max_evals=100000, max_N=100000)
+        plot=False, savefig=False, max_evals=max(100000, min(w.shape)), max_N=max(100000, max(w.shape)))
     if len(frame) != 1:
         raise ValueError(f"Expected one matrix, got {len(frame)} rows")
     row = frame.iloc[0]
@@ -206,15 +208,20 @@ def analyze_matrices(r, model, projections, out, issues):
     if ww.__version__ != "0.9.4":
         raise RuntimeError("Unexpected WeightWatcher version")
     frames = []
-    matrices = list(projections(model))
+    logical = list(projections(model))
+    matrices = matrix_inventory(model, lambda _: logical)
+    r["matrix_inventory"] = [
+        dict(block=b, role=role, shape=list(tensor.shape),
+             scope=meta["ww_scope"], names=meta["ww_names"])
+        for b, role, tensor, meta in matrices]
     roles = {"K", "Q", "V", "O", "up", "down"}
-    if any(role == "gate" for _, role, _ in matrices):
+    if any(role == "gate" for _, role, _ in logical):
         roles.add("gate")
-    depth = getattr(model.config, "num_hidden_layers", None) or (max((b for b, _, _ in matrices), default=-1) + 1)
+    depth = getattr(model.config, "num_hidden_layers", None) or (max((b for b, _, _ in logical), default=-1) + 1)
     expected = {(i, role) for i in range(depth) for role in roles}
-    if not expected or len(matrices) != len(expected) or {(i, role) for i, role, _ in matrices} != expected:
+    if not expected or len(logical) != len(expected) or {(i, role) for i, role, _ in logical} != expected:
         issues.append("Incomplete or duplicate projection layout")
-    for b, role, tensor in matrices:
+    for b, role, tensor, meta in matrices:
         try:
             squared = torch.linalg.svdvals(tensor.detach().cpu().double()).square()
             prob = squared[squared > 0] / squared.sum()
@@ -228,7 +235,7 @@ def analyze_matrices(r, model, projections, out, issues):
             except Exception as ex:
                 frame = pd.DataFrame([dict(ww_block=b, ww_role=role, ww_estimator=label, ww_error=error(ex))])
             frame["gram_effective_rank"] = rank
-            frames.append(frame)
+            frames.append(frame.assign(**meta))
     if not frames:
         issues.append("No WeightWatcher rows")
     else:
@@ -309,6 +316,8 @@ def summarize(rows, root):
             df = pd.read_parquet(folder / "metrics.parquet")
             if df.empty or len(df) != rec["rows"] or set(df.ww_estimator) != set(EST):
                 issues.append("Missing WeightWatcher outputs")
+            item["native_matrices"] = check_inventory(rec["checkpoint"], df)
+            item["derived_matrices"] = len(rec["checkpoint"]["matrix_inventory"]) - item["native_matrices"]
             frames.append(df)
             item["rows"] = len(df)
         except Exception as ex:

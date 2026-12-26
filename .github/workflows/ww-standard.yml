@@ -79,7 +79,7 @@ jobs:
           python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
           python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
           python -m pip freeze > environment.txt
-      - name: Verify invalid perplexity prevents WeightWatcher and SVD
+      - name: Verify the perplexity gate and inventory of all learned matrices
         run: python -m unittest -v
   collect:
     needs: validate
@@ -117,7 +117,7 @@ jobs:
           python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
           python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
           python -m pip freeze > environment.txt
-      - name: Score each checkpoint on 16,384 test targets before WeightWatcher
+      - name: Score 16,384 targets before fitting all layers, embeddings and vocabulary heads
         run: |
           mkdir -p out
           cp environment.txt "out/environment-${{ matrix.shard }}.txt"

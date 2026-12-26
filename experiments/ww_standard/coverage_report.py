@@ -56,7 +56,12 @@ def checked_test(record):
 
 def matrix_check(path, c, count):
     columns = ["run_sha", "run_model", "run_step", "ww_block", "ww_role", "ww_estimator", "ww_error"]
+    if "matrix_inventory" in c:
+        columns += ["ww_names", "ww_scope"]
     data = pq.read_table(path, columns=columns).to_pydict()
+    if "matrix_inventory" in c:
+        from inventory import check_inventory
+        check_inventory(c, data)
     if (len(data["ww_role"]) != count or set(data["run_sha"]) != {c["sha"]}
             or set(data["run_step"]) != {int(c["step"])} or set(data["run_model"]) != {c["model"]}):
         raise ValueError("Matrix identity or row count mismatch")
@@ -105,7 +110,7 @@ def inspect(path, row, source, identity):
     if not notes and ((not table and not reuse) or not ppl):
         notes.append("Missing matrix table" if not table else "Missing test score")
     return dict(folder=path.parent.parent.name, index=path.parent.name, code=rec["code"],
-                ppl=ppl, rows=table, flags=flags, reason=" | ".join(" ".join(s.split())[:320] for s in notes),
+                ppl=ppl, rows=table, inventory_checked=bool(table and "matrix_inventory" in c), flags=flags, reason=" | ".join(" ".join(s.split())[:320] for s in notes),
                 preflight=rec.get("preflight","legacy"), digest=digest, reuse=reuse,
                 expected=c.get("expected_lfs", ""), reused=False)
 
@@ -156,6 +161,7 @@ def coverage(records):
                 test_no_matrices=sum(bool(r["ppl"] and not r["rows"]) for r in records),
                 neither=sum(not r["ppl"] and not r["rows"] for r in records),
                 matrix_rows=sum(r["rows"] for r in records),
+                inventory_checked=sum(r["inventory_checked"] for r in records),
                 checkpoints_with_flags=sum(bool(r["flags"]) for r in records),
                 flagged_rows=sum(sum(r["flags"].values()) for r in records),
                 skipped=sum(r["preflight"]=="skipped" for r in records))
@@ -257,6 +263,7 @@ def main(a):
                 unit=c["unit"],step=k[2],repo=k[0],sha=k[1],original_batch=c["batch"],
                 coverage=coverage_state,selected_record=f"{r['folder']}/{r['index']}" if r else "",
                 matrix_source=r["reuse"] if r and r["reused"] else "",
+                inventory_checked=r["inventory_checked"] if r else False,
                 test_ppl=r["ppl"] if r else None, matrix_rows=r["rows"] if r else 0,
                 flagged_rows=sum(r["flags"].values()) if r else 0,
                 reason=r["reason"] if r else "",restart_batch=src.get("batch",""),

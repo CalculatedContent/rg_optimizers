@@ -26,7 +26,14 @@ def fake_load(r, tmp):
     torch.manual_seed(42)
     w = torch.randn(96, 96)
     w[:16] *= torch.arange(16, 0, -1).float().sqrt()[:, None]
-    return Fixture(), Tokenizer(), lambda model: [(0, role, w) for role in ("K","Q","V","O","up","down")]
+    model = Fixture()
+    roles = ("K","Q","V","O","up","down")
+    for role in roles:
+        setattr(model, role, torch.nn.Parameter(w.clone()))
+    model.embedding = torch.nn.Embedding.from_pretrained(w)
+    model.lm_head = torch.nn.Linear(96, 96, bias=False)
+    model.lm_head.weight = model.embedding.weight
+    return model, Tokenizer(), lambda m: [(0, role, getattr(m, role)) for role in roles]
 
 
 class Checks(unittest.TestCase):
@@ -62,10 +69,16 @@ class Checks(unittest.TestCase):
             for s in c.SPLITS:
                 self.assertAlmostEqual(result[s + "_ppl"].iloc[1], 16, places=4)
             df = pd.read_parquet(root / "metrics.parquet")
-            self.assertEqual(len(df), 12)
+            self.assertEqual(len(df), 14)
+            record = json.loads((root/"1"/"record.json").read_text())
+            self.assertEqual(c.check_inventory(record["checkpoint"], df), 7)
+            for bad in (df.iloc[1:], df[df.ww_role != "token_embedding"],
+                        pd.concat([df, df.iloc[:1]])):
+                with self.assertRaisesRegex(ValueError, "matrix/estimator"):
+                    c.check_inventory(record["checkpoint"], bad)
             self.assertTrue({"alpha","num_traps","ERG_gap","D","xmin"} <= set(df))
             for label in c.EST:
-                self.assertEqual(df.loc[df.ww_estimator == label, "num_traps"].count(), 6)
+                self.assertEqual(df.loc[df.ww_estimator == label, "num_traps"].count(), 7)
 
     def test_skips_have_no_weightwatcher_or_svd(self):
         rows, conf = c.plan("example")
