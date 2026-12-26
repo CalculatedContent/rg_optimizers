@@ -92,6 +92,7 @@ def load_model(folder, r):
         state[head] = state[embedding]
     if any(not t.is_floating_point() for t in state.values()):
         raise ValueError("Unexpected non-floating Luciole parameter")
+    r["bf16_source"] = all(t.dtype == torch.bfloat16 for t in state.values())
     # Keep CPU fp32 scoring consistent with the other small models. Only skip
     # random initialization; strict loading requires every parameter.
     with no_init_weights():

@@ -211,6 +211,11 @@ def analyze_matrices(r, model, projections, out, issues):
     if ww.__version__ != "0.9.4":
         raise RuntimeError("Unexpected WeightWatcher version")
     frames = []
+    # Only after all scoring, restore the exact native values to bound memory
+    # during the 128000 x 2048 vocabulary SVD. Each fit still uses float64.
+    if r.get("architecture") == "nemotron" and r.get("bf16_source"):
+        model.bfloat16()
+        model.tie_weights()
     logical = list(projections(model))
     matrices = matrix_inventory(model, lambda _: logical)
     r["matrix_inventory"] = [

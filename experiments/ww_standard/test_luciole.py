@@ -70,11 +70,11 @@ class LucioleTests(unittest.TestCase):
         roles.append((-1, 'token_embedding'))
         mats = [dict(block=b,role=k,scope='native',names=k) for b,k in roles]
         data = pd.DataFrame([dict(ww_block=b,ww_role=k,ww_names=k,ww_scope='native',
-                                  ww_estimator=e,gram_effective_rank=2 if k=='K' else 1,
+                                  ww_estimator=e,status='success',gram_effective_rank=2 if k=='K' else 1,
                                   alpha=2 if k=='K' else 3,ww_error='')
                              for b,k in roles for e in campaign.EST])
         bad = (data.ww_block == 1) & (data.ww_role == 'Q') & (data.ww_estimator == 'Slope-MP')
-        data.loc[bad,'alpha'] = -1
+        data.loc[bad,'status'] = 'failed'
         data.loc[bad,'ww_error'] = 'fit failed'
         plan = dict(tag='test', step=1, tokens=10, context='256', tokenizer_pin='t',
                     config_pin='c', weights_pin='w')
@@ -92,3 +92,8 @@ class LucioleTests(unittest.TestCase):
             self.assertEqual(result['Slope-MP_KQ_n'], 47)
             self.assertEqual(result['MLE_projections_n'], 144)
             self.assertEqual(result['MLE_all_native_n'], 145)
+            from luciole_summary import plot
+            import xml.etree.ElementTree as ET
+            points = pd.DataFrame([dict(result, tag='phase1-step0001000'), dict(result, tag='phase2-step0020000')])
+            plot(points, root/'check.svg')
+            self.assertEqual(len(ET.parse(root/'check.svg').findall('.//{*}circle')),20)

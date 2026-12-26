@@ -11,6 +11,9 @@ for name in ("summary.csv", "SHA256SUMS"):
     (dest / name).write_bytes((root / name).read_bytes())
 for path in [*root.glob("*.json"), *root.glob("*.csv")]:
     (dest / path.name).write_bytes(path.read_bytes())
+plot = root / "luciole_alpha_ppl.svg"
+if plot.is_file() and plot.stat().st_size < 1024 * 1024:
+    (dest/plot.name).write_bytes(plot.read_bytes())
 limit = 10 * 1024 * 1024
 records = [json.loads(p.read_text()) for p in sorted(root.glob("*/record.json"))]
 index = dest / "records.jsonl"
