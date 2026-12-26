@@ -1,0 +1,45 @@
+name: Stop the December 25 sweep queue for WeightWatcher 0.9.5
+on:
+  push:
+    branches: [experiment/stop-ww-for-095-dec25]
+    paths: ['.github/workflows/stop-ww-for-095-dec25.yml']
+permissions:
+  actions: write
+jobs:
+  stop:
+    if: github.repository == 'CalculatedContent/rg_optimizers' && github.actor == 'charlesmartin14' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - name: Cancel only the original attempts of the eight outstanding experiments
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          failed=0
+          while read -r id sha; do
+            endpoint="repos/$GITHUB_REPOSITORY/actions/runs/$id"
+            run=$(gh api "$endpoint")
+            status=$(jq -r .status <<< "$run")
+            echo "$id $status"
+            if [ "$status" = completed ]; then continue; fi
+            if ! jq -e --arg sha "$sha" '.head_sha == $sha and .run_attempt == 1 and .actor.login == "charlesmartin14" and .triggering_actor.login == .actor.login' <<< "$run" >/dev/null; then
+              echo "Skipping changed run $id"
+              failed=1
+              continue
+            fi
+            if ! gh api --method POST "$endpoint/cancel"; then
+              if [ "$(gh api "$endpoint" --jq .status)" != completed ]; then failed=1; fi
+            fi
+          done <<'RUNS'
+          51890804342 6d6ed12398a7a81c8247ed4f48c98ddde3895d3c
+          51890782662 c42d4540e9d8cec6e1365ee5397bb21818b29cf4
+          51890758059 f7543982ffa1f51c4ddcd0e8fe56e1eba47c71b2
+          51890733437 80f04d10bb7ab61688aa0abe53078fa5a37c50c4
+          51890710347 68cfc5d278ec85643b877acacba4213d15a04e7b
+          51890686563 c021c42e7bf036e1cb10c3d65788651bec69e0ff
+          51890662077 de6ccd1ca92be578290436f853f9d888844e320f
+          50723563636 90b85fbb515b7710c4fddbc57a9574df0dabef9a
+          RUNS
+          exit "$failed"
