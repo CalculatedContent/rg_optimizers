@@ -1,14 +1,14 @@
 # WeightWatcher checkpoint coverage
 
-Snapshot 2026-12-25 19:46 PST. Each checkpoint is counted once by repository, commit and step or epoch.
+Snapshot 2026-12-26 02:24 PST. Each checkpoint is counted once by repository, commit and step or epoch.
 
-**1,846 of 6,639** entries have a verified test perplexity and matching MLE and Slope-MP rows. 22 have matrices without a test score, 120 returned neither and 4,651 have no saved record yet.
+**1,969 of 6,639** entries have a verified test perplexity and matching MLE and Slope-MP rows. 22 have matrices without a test score, 120 returned neither and 4,528 have no saved record yet.
 
 **Incomplete measurements**
 
 Other loading or scoring problems (82) · Incompatible checkpoint layout (37) · No validated forward pass or tokenizer (22) · Unrecognized projections (1)
 
-Across 131,500 matrix and estimator rows, 12,069 diagnostics were flagged in 1,292 checkpoints. Flags remain visible even when both measurements exist.
+Across 142,324 matrix and estimator rows, 12,785 diagnostics were flagged in 1,415 checkpoints. Flags remain visible even when both measurements exist.
 
 [Models and training runs](models.csv) · [Plans, folders and Actions runs](folders.csv) · [All checkpoints](checkpoints.csv) · [Exceptions and matrix flags](exceptions.csv)
 
@@ -24,7 +24,7 @@ BBO-Pile scores measure transfer from optimization sequences to English text. Ke
 | Dongeng | 5 | 5 | 0 | 0 | 0 | 0 | 44 |
 | Dynamic ALiBi | 20 | 20 | 0 | 0 | 0 | 0 | 10 |
 | FrankLM | 2 | 0 | 2 | 0 | 0 | 0 | 3 |
-| GPT-NeoX ordering | 3,970 | 0 | 0 | 0 | 0 | 3,970 | 0 |
+| GPT-NeoX ordering | 3,970 | 123 | 0 | 0 | 0 | 3,847 | 716 |
 | Lab Tiny PT-BR | 7 | 7 | 0 | 0 | 0 | 0 | 42 |
 | NanoGPT | 50 | 50 | 0 | 0 | 0 | 0 | 216 |
 | PyraLM | 5 | 0 | 4 | 0 | 1 | 0 | 122 |
@@ -56,13 +56,13 @@ Links open the saved results on each run’s branch. A partial folder contains o
 | [alibi_resume](alibi_resume.csv) | [51726772304](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51726772304) | [Folder](https://github.com/CalculatedContent/rg_optimizers/tree/results/ww-standard-51726772304-1/experiments/ww_standard/results/51726772304-1/) | 20 / 20 | 20 | all records |
 | [stage_resume](stage_resume.csv) | [51726792591](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51726792591) | [Folder](https://github.com/CalculatedContent/rg_optimizers/tree/results/ww-standard-51726792591-1/experiments/ww_standard/results/51726792591-1/) | 1,290 / 1,290 | 1,171 | all records |
 | [zh_small](zh_small.csv) | [51726824684](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51726824684) | [Folder](https://github.com/CalculatedContent/rg_optimizers/tree/results/ww-standard-51726824684-1/experiments/ww_standard/results/51726824684-1/) | 454 / 454 | 454 | all records |
-| [neox_small](neox_small.csv) | [51890662077](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51890662077) | — | 0 / 2,605 | 0 | pending |
-| [zh_mid](zh_mid.csv) | [51890686563](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51890686563) | — | 0 / 227 | 0 | pending |
-| [neox_mid](neox_mid.csv) | [51890710347](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51890710347) | — | 0 / 612 | 0 | pending |
-| [zh_wide](zh_wide.csv) | [51890733437](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51890733437) | — | 0 / 227 | 0 | pending |
-| [neox_wide](neox_wide.csv) | [51890758059](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51890758059) | — | 0 / 527 | 0 | pending |
-| [zh_large](zh_large.csv) | [51890782662](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51890782662) | — | 0 / 227 | 0 | pending |
-| [neox_large](neox_large.csv) | [51890804342](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51890804342) | — | 0 / 226 | 0 | pending |
+| [neox_small](neox_small.csv) | [51890662077](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51890662077) | — | 123 / 2,605 | 123 | partial |
+| [zh_mid](zh_mid.csv) | [51890686563](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51890686563) | — | 0 / 227 | 0 | cancelled |
+| [neox_mid](neox_mid.csv) | [51890710347](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51890710347) | — | 0 / 612 | 0 | cancelled |
+| [zh_wide](zh_wide.csv) | [51890733437](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51890733437) | — | 0 / 227 | 0 | cancelled |
+| [neox_wide](neox_wide.csv) | [51890758059](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51890758059) | — | 0 / 527 | 0 | cancelled |
+| [zh_large](zh_large.csv) | [51890782662](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51890782662) | — | 0 / 227 | 0 | cancelled |
+| [neox_large](neox_large.csv) | [51890804342](https://github.com/CalculatedContent/rg_optimizers/actions/runs/51890804342) | — | 0 / 226 | 0 | cancelled |
 
 ## Checks
 
