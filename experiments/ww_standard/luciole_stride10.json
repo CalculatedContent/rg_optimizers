@@ -1,0 +1,20 @@
+{
+  "design": "training",
+  "recipe": "Luciole-1B-Base. Exclude step 1, use every tenth released checkpoint from step 1000 to the last eligible stride across the first three phases. External WikiText-2 test and validation, 64 distinct 256-target windows per split. Skip context extensions. Labels are original next tokens. No BOS override. Weights from the LINAGORA public archive, data only. Verify all three full SHA256 values before loading. The main field identifies the Hugging Face model card revision. The per-step sha field is the first 40 hex digits of weights_pin, not a Git commit. Use the full digest for verification.",
+  "splits": {
+    "train": null,
+    "test": {
+      "dataset": "Salesforce/wikitext",
+      "revision": "b08601e04326c79dfdd32d625aee71d232d685c3",
+      "file": "wikitext-2-raw-v1/test-00000-of-00001.parquet",
+      "column": "text"
+    },
+    "validation": {
+      "dataset": "Salesforce/wikitext",
+      "revision": "b08601e04326c79dfdd32d625aee71d232d685c3",
+      "file": "wikitext-2-raw-v1/validation-00000-of-00001.parquet",
+      "column": "text"
+    }
+  },
+  "shards": 13
+}

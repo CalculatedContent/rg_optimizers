@@ -97,3 +97,15 @@ class LucioleTests(unittest.TestCase):
             points = pd.DataFrame([dict(result, tag='phase1-step0001000'), dict(result, tag='phase2-step0020000')])
             plot(points, root/'check.svg')
             self.assertEqual(len(ET.parse(root/'check.svg').findall('.//{*}circle')),20)
+
+    def test_pin_resolution(self):
+        import csv
+        from resolve_luciole import resolve
+        with open('luciole_sources.csv') as f:
+            rows = list(csv.DictReader(f))
+        self.assertEqual(len(rows), 13)
+        lines = [f"2026-12-26T03:15:59Z DIGEST {r['tag']} {'f'*64} {i:064x}" for i,r in enumerate(rows, 1)]
+        for bad in [lines[:-1], lines[::-1], lines + lines[:1], [lines[0].replace('f'*64,'d'*64)]+lines[1:]]:
+            with self.assertRaises(ValueError):
+                resolve(rows, '\n'.join(bad))
+        self.assertEqual(resolve(rows, '\n'.join(lines))[-1]['weights_pin'], f'{13:064x}')
