@@ -1,59 +1,58 @@
-name: Pin Luciole model and tokenizer digests
+name: Verify all 132 Luciole sources
 on:
   push:
     branches: [experiment/ww-ladders-1224-all]
     paths: [.github/workflows/ww-luciole-sources.yml]
-permissions: {}
+permissions:
+  contents: read
+  actions: read
+defaults:
+  run:
+    working-directory: experiments/ww_standard
 jobs:
-  metadata:
+  pin:
+    if: github.event.head_commit.message == 'Verify the complete Luciole publication'
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 200
     steps:
-      - name: Check the publisher's file list and config for every tenth eligible step
-        shell: bash
-        run: |
-          python - <<'PY'
-          import requests, re, hashlib
-          domain = 'https://dl.labs.linagora.com/api/'
-          folder = '/models/OpenLLM-France/Luciole-1B-Base/'
-          repo = "OpenLLM-France/Luciole-1B-Base"
-          s = requests.Session()
-          def check(r):
-              r.raise_for_status()
-              return r
-          auth=check(s.post(domain+'login',json={},timeout=30,allow_redirects=False))
-          token=auth.text.strip()
-          assert re.fullmatch(r'[A-Za-z0-9._-]+',token)
-          print('::add-mask::'+token,flush=True)
-          s.headers['X-Auth']=token
-          def get(url):
-              r=check(s.get(domain+url,timeout=40,allow_redirects=False))
-              assert r.status_code==200
-              return r
-          import time
-          pins=[["phase1-step0001000","1000","4194304000","b57449b817395cf3dc03175addbf64b75c67cbba2e13c624b26e6262d38af170"],["phase1-step0040000","40000","167772160000","d8348fdf042104e2eefb2d9f0bfe15d1ea2dd0f5aef434ca9d7a08397c86e060"],["phase1-step0140000","140000","587202560000","df760de5b4658b4b5ccc7a4a75268c8984bd8a36e89e0801190b0a0fe2001ad0"],["phase1-step0240000","240000","1006632960000","45bfaa1ef27a7413b88eaa676162f1456c32970322173cff50fe1e6c19b8074e"],["phase1-step0340000","340000","1426063360000","6dfd3b78406357c2210e27eb74e03bb700ddb7e66e82c5f1ef3374a5187ef935"],["phase1-step0440000","440000","1845493760000","2ffb703cfbd8689e2d770ed96177a4a541e9876027316d308a71f9fbfdf03fa2"],["phase1-step0540000","540000","2264924160000","f552a0b6256c8f0ac1c609a8abeeb11aa33539395dabfc4795adcf97119aefb5"],["phase1-step0640000","640000","2684354560000","5b20ee5fcd91f5313e87d8bab45c40aeee03a9849ffde28beea92c03b0c21e1e"],["phase2-step0020000","735787","3086114357248","6a3f68f5215dda71eca290c898b0e9f4be30f0e82d77d6161ca561c8b48513f8"],["phase2-step0120000","835787","3505544757248","e270f3780001b7e074e666500be00dfb141db8b216b64365fe583deb09559984"],["phase2-step0220000","935787","3924975157248","6972be898cbfd1f6cbde54e0b9877bd69682a03c88127dd7051ab792f000c715"],["phase2-step0320000","1035787","4344405557248","fd94b098509717405d0c3348aabce7c9eeb45100102fb0deec90da1b6fa49f65"],["phase3-annealing-step0060000","1134718","4759352246272","1a21558bc55425ac15595c8e977ab10ac203cd85e50bf4768b99743c9b6c5ff1"]]
-          for tag,step,tokens,config in pins:
-              root=domain+'raw'+folder+tag+'/'
-              c=get('raw'+folder+tag+'/config.json')
-              assert hashlib.sha256(c.content).hexdigest()==config
-              assert c.json()['training_steps']==int(step)
-              values=[]
-              for name,size in [('tokenizer.json',9601798),('model.safetensors',2638646576)]:
-                  for n in range(3):
-                      try:
-                          h=hashlib.sha256()
-                          count=0
-                          with s.get(root+name,stream=True,timeout=120,allow_redirects=False) as r:
-                              assert r.status_code==200,r.status_code
-                              for chunk in r.iter_content(1024*1024):
-                                  count+=len(chunk)
-                                  assert count<=size
-                                  h.update(chunk)
-                          assert count==size,count
-                          values.append(h.hexdigest())
-                          break
-                      except (AssertionError,requests.RequestException):
-                          if n==2: raise
-                          time.sleep(4)
-              print('DIGEST',tag,*values,flush=True)
-          PY
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/ww_standard
+      - name: Verify file digests without executing model code
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python pin_luciole.py ${{ matrix.part }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: luciole-part-${{ matrix.part }}
+          path: experiments/ww_standard/part-${{ matrix.part }}.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 90
+  merge:
+    runs-on: ubuntu-24.04
+    needs: pin
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/ww_standard
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: luciole-part-*
+          merge-multiple: true
+          path: experiments/ww_standard/parts
+      - run: python pin_luciole.py merge
+      - uses: actions/upload-artifact@v4
+        with:
+          name: luciole-all-pins
+          path: experiments/ww_standard/luciole_all.csv
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 90
