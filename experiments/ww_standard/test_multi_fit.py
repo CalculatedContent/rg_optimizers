@@ -61,7 +61,9 @@ class MultiFit(unittest.TestCase):
                 self.assertEqual(rows.status.tolist(), ["success", "failed" if i else "success"])
                 self.assertEqual(rows.ww_error.ne("").tolist(), [False, bool(i)])
                 self.assertTrue(rows.num_traps.ge(0).all())
-                s2 = torch.linalg.svdvals(original).square()
+                # WW's PyTorch adapter reads weights through torch_T_to_np (float32).
+                # Use those same values in the independent float64 rank calculation.
+                s2 = torch.linalg.svdvals(original.float().double()).square()
                 p = s2[s2 > 0] / s2.sum()
                 direct = torch.exp(-torch.dot(p, p.log())).item()
                 np.testing.assert_allclose(rows.gram_effective_rank, direct, rtol=1e-10)
