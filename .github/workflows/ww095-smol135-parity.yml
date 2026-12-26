@@ -1,0 +1,57 @@
+name: WW 0.9.5 SmolLM2-135M estimator parity
+on:
+  push:
+    branches: [experiment/ww095-smol135-parity-1225]
+    paths: [.github/workflows/ww095-smol135-parity.yml]
+permissions:
+  contents: read
+jobs:
+  parity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      HF_HUB_DISABLE_XET: '1'
+      HF_HUB_DOWNLOAD_TIMEOUT: '180'
+      PYTHONPATH: ${{ github.workspace }}/vendor/ww
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/ww095_parity
+      - uses: actions/checkout@v4
+        with:
+          ref: 0cefd4020ef72bf9706bade8e02efe6a6e8d5745
+          path: baseline
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /experiments/ww_context/results/records/SmolLM2-135M-intermediate-checkpoints-480000/metrics.csv
+            /experiments/ww_standard/requirements.txt
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: 1bdc370e446a772f0c77f62ea8905817bab9ccc9
+          path: vendor/ww
+          sparse-checkout: weightwatcher
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: baseline/experiments/ww_standard/requirements.txt
+      - name: Install original CPU dependencies
+        run: |
+          python -m pip install -q --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
+          python -m pip install -q --retries 5 --prefer-binary -r baseline/experiments/ww_standard/requirements.txt
+      - name: Compare dual and separate fits with frozen measurements
+        run: python experiments/ww095_parity/check.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smollm2-135m-480000-parity
+          path: results/
+          retention-days: 90
