@@ -1,0 +1,15 @@
+{
+  "design": "ladder",
+  "recipe": "Ettin six publisher-final base releases, final release not selected by test loss. Freeze main commit and weight LFS SHA256 before workers. 64 x 256 WikiText-2 test; no training/validation data used. Standard causal forward, ModernBERT decoder via Transformers 4.57.3. Separate each model's tied weights once. Both MLE and Slope-MP on WW 0.9.5.",
+  "splits": {
+    "train": null,
+    "test": {
+      "dataset": "Salesforce/wikitext",
+      "revision": "b08601e04326c79dfdd32d625aee71d232d685c3",
+      "file": "wikitext-2-raw-v1/test-00000-of-00001.parquet",
+      "column": "text"
+    },
+    "validation": null
+  },
+  "shards": 6
+}
