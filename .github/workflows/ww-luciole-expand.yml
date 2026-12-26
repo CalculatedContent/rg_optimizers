@@ -1,0 +1,67 @@
+name: Replace Luciole sample and audit public release
+on:
+  push:
+    branches: [experiment/ww-ladders-1224-all]
+    paths: [.github/workflows/ww-luciole-expand.yml]
+permissions: {}
+jobs:
+  dequeue:
+    if: github.repository == 'CalculatedContent/rg_optimizers' && github.event.head_commit.message == 'Replace the pending Luciole sample with full coverage'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+    timeout-minutes: 3
+    steps:
+      - name: Dequeue only the pending Luciole sample with zero jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import json, subprocess
+          url='repos/CalculatedContent/rg_optimizers/actions/runs/51890627165'
+          def get(suffix=''):
+              return json.loads(subprocess.check_output(['gh','api',url+suffix]))
+          def pending():
+              r=get()
+              return (r['id']==51890627165 and r['head_sha']=='cd45ef96b7dde552c941ca7d01745a697aaade42'
+                      and r['status']=='pending' and r['head_branch']=='experiment/ww-ladders-1224-all'
+                      and r['workflow_id']==467372714 and r['path']=='.github/workflows/ww-standard.yml'
+                      and r['run_attempt']==1 and r['event']=='push'
+                      and r['head_commit']['message'].strip()=='Run WW luciole_stride10')
+          if not pending() or get('/jobs')['total_count'] or not pending():
+              raise RuntimeError('Unexpected job or status. No cancellation requested.')
+          subprocess.run(['gh','api','--method','POST',url+'/cancel'],check=True)
+          PY
+  manifest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: List all published checkpoint configurations including step one and both context extensions
+        run: |
+          python - <<'PY'
+          import requests,re,hashlib,json
+          from requests.adapters import HTTPAdapter
+          from urllib3.util.retry import Retry
+          base = 'https://dl.labs.linagora.com/api/'
+          prefix = '/models/OpenLLM-France/Luciole-1B-Base/'
+          s = requests.Session()
+          s.mount('https://', HTTPAdapter(max_retries=Retry(total=4,backoff_factor=1,status_forcelist=(429,500,502,503,504))))
+          auth=s.post(base+'login',json={},timeout=40,allow_redirects=False)
+          assert auth.status_code==200 and re.fullmatch(r'[A-Za-z0-9._-]+',auth.text.strip())
+          print('::add-mask::'+auth.text.strip(),flush=True)
+          s.headers['X-Auth']=auth.text.strip()
+          def get(url):
+              r=s.get(base+url,timeout=40,allow_redirects=False)
+              assert r.status_code==200,r.status_code
+              return r
+          folders=sorted(x['name'] for x in get('resources'+prefix).json()['items'] if x['name'].startswith('phase'))
+          assert len(folders)==132
+          for tag in folders:
+              assert re.fullmatch(r'phase(?:1|2|3-annealing|4-context-extension-32k|5-context-extension-131k)-step[0-9]{7}',tag)
+              resp=get('raw'+prefix+tag+'/config.json')
+              c=resp.json()
+              row=[tag,c['training_steps'],c['training_tokens'],c['max_position_embeddings'],c['rope_theta'],hashlib.sha256(resp.content).hexdigest()]
+              print('SOURCE',*row,flush=True)
+              if tag.startswith(('phase4','phase5')):
+                  print('EXTENSION',c,flush=True)
+          PY
