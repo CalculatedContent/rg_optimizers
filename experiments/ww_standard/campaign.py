@@ -14,7 +14,7 @@ from pathlib import Path
 
 from inventory import matrix_inventory, check_inventory
 
-WW = "8fcfe6d1b358b790921ea4e2d8050686bf1963d6"
+WW = "1bdc370e446a772f0c77f62ea8905817bab9ccc9"
 EST = {"MLE": "ww", "Slope-MP": "sharp_mp"}
 SPLITS = ("test", "validation", "train")
 TARGETS = 16384
@@ -208,7 +208,7 @@ def analyze_matrices(r, model, projections, out, issues):
     import pandas as pd
     import torch
     import weightwatcher as ww
-    if ww.__version__ != "0.9.4":
+    if ww.__version__ != "0.9.5":
         raise RuntimeError("Unexpected WeightWatcher version")
     frames = []
     # Only after all scoring, restore the exact native values to bound memory
