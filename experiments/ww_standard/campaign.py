@@ -104,7 +104,60 @@ def error(ex):
     return f"{type(ex).__name__}: {ex}"[:600]
 
 
-def fit(tensor, block, role, label):
+# Per-estimator fields emitted by 0.9.5 without a backend namespace in single-fit mode.
+FIT_FIELDS = frozenset("""
+    alpha alpha_weighted log_alpha_norm xmin xmax D sigma num_pl_spikes
+    status warning pl_backend_used pl_fit_precision num_fingers raw_alpha Lambda
+""".split())
+
+
+def fit_rows(frame, block, role, seed, dimension):
+    """Restore the two single-fit schemas without mixing estimator diagnostics."""
+    import numpy as np
+    import pandas as pd
+    from weightwatcher.constants import POWERLAW_PREFIXES
+    if len(frame) != 1 or not frame.columns.is_unique:
+        raise ValueError("Expected one matrix with distinct multi-fit columns")
+    wide = frame.iloc[0].to_dict()
+    prefixes = tuple(POWERLAW_PREFIXES[pkg] for pkg in EST.values())
+    common = {k: v for k, v in wide.items() if not k.startswith(prefixes)}
+    rank = common.get("energy_effective_rank", np.nan)
+    errors = []
+    if (common.get("original_rank") != dimension or common.get("num_evals") != dimension
+            or not np.isfinite(rank) or rank <= 0):
+        errors.append("Full Gram effective rank unavailable")
+        rank = np.nan
+    if not np.isfinite(common.get("num_traps", np.nan)) or common["num_traps"] < 0:
+        errors.append("num_traps unavailable")
+    rows = []
+    for label, package in EST.items():
+        prefix = POWERLAW_PREFIXES[package]
+        row = common.copy()
+        for key, value in wide.items():
+            if not key.startswith(prefix):
+                continue
+            name = key[len(prefix):]
+            if (package == "sharp_mp" and name not in FIT_FIELDS
+                    and not name.startswith(("detX_", "ERG_gap", "num_ERG_spikes"))):
+                name = package + "_" + name
+            if name in row:
+                raise ValueError(f"Ambiguous WeightWatcher field: {key}")
+            row[name] = value
+        issues = errors.copy()
+        row.setdefault("status", "failed")
+        row.setdefault("alpha", np.nan)
+        if row["status"] != "success" or not np.isfinite(row["alpha"]) or row["alpha"] <= 1:
+            issues.append(str(row.get("sharp_mp_error") or "power-law fit failed"))
+        if not np.isfinite(row.get("ERG_gap", np.nan)):
+            issues.append("ERG_gap unavailable")
+        row.update(ww_block=block, ww_role=role, ww_estimator=label, ww_seed=seed,
+                   gram_effective_rank=rank, ww_error=" | ".join(issues))
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def fit(tensor, block, role):
+    """One measured spectrum per matrix. Trap controls use randomized spectra."""
     import numpy as np
     import torch
     import weightwatcher as ww
@@ -119,19 +172,10 @@ def fit(tensor, block, role, label):
         w = w.clone()
     layer.weight = torch.nn.Parameter(w, requires_grad=False)
     frame = ww.WeightWatcher(model=torch.nn.Sequential(layer)).analyze(
-        ERG=True, traps=True, pl_package=EST[label], svd_method="accurate",
-        plot=False, savefig=False, max_evals=max(100000, min(w.shape)), max_N=max(100000, max(w.shape)))
-    if len(frame) != 1:
-        raise ValueError(f"Expected one matrix, got {len(frame)} rows")
-    row = frame.iloc[0]
-    issues = []
-    if row.get("status") != "success" or not np.isfinite(row.get("alpha", np.nan)) or row.alpha <= 1:
-        issues.append(str(row.get("sharp_mp_error") or "power-law fit failed"))
-    for field in ("ERG_gap", "num_traps"):
-        if not np.isfinite(row.get(field, np.nan)) or (field == "num_traps" and row[field] < 0):
-            issues.append(field + " unavailable")
-    return frame.assign(ww_block=block, ww_role=role, ww_estimator=label,
-                        ww_seed=seed, ww_error=" | ".join(issues))
+        ERG=True, traps=True, pl_package=list(EST.values()), all_prefixes=True,
+        svd_method="accurate", fix_fingers=False, plot=False, savefig=False,
+        min_evals=1, max_evals=max(100000, min(w.shape)), max_N=max(100000, max(w.shape)))
+    return fit_rows(frame, block, role, seed, min(w.shape))
 
 
 def check_score(s, width):
@@ -201,12 +245,12 @@ def collect(r, conf, out, tmp):
         rows = analyze_matrices(r, model, projections, out, issues)
     except Exception as ex:
         issues.append("WeightWatcher: " + error(ex))
-    return dict(preflight="passed", scores=scores, issues=issues, rows=rows)
+    return dict(preflight="passed", scores=scores, issues=issues, rows=rows,
+                ww_version="0.9.5", ww_fit_mode="shared_spectrum", ww_estimators=EST)
 
 
 def analyze_matrices(r, model, projections, out, issues):
     import pandas as pd
-    import torch
     import weightwatcher as ww
     if ww.__version__ != "0.9.5":
         raise RuntimeError("Unexpected WeightWatcher version")
@@ -231,19 +275,14 @@ def analyze_matrices(r, model, projections, out, issues):
         issues.append("Incomplete or duplicate projection layout")
     for b, role, tensor, meta in matrices:
         try:
-            squared = torch.linalg.svdvals(tensor.detach().cpu().double()).square()
-            prob = squared[squared > 0] / squared.sum()
-            rank = float(torch.exp(-torch.dot(prob, prob.log()))) if prob.numel() else None
+            frame = fit(tensor, b, role)
         except Exception as ex:
-            rank = None
-            issues.append(f"Effective rank {b}/{role}: " + error(ex))
-        for label in EST:
-            try:
-                frame = fit(tensor, b, role, label)
-            except Exception as ex:
-                frame = pd.DataFrame([dict(ww_block=b, ww_role=role, ww_estimator=label, ww_error=error(ex))])
-            frame["gram_effective_rank"] = rank
-            frames.append(frame.assign(**meta))
+            # An exception before either fit returns still leaves two explicit records.
+            frame = pd.DataFrame([
+                dict(ww_block=b, ww_role=role, ww_estimator=label, status="failed",
+                     alpha=math.nan, gram_effective_rank=math.nan, ww_error=error(ex))
+                for label in EST])
+        frames.append(frame.assign(**meta))
     if not frames:
         issues.append("No WeightWatcher rows")
     else:
