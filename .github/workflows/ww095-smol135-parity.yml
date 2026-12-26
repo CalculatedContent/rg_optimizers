@@ -47,7 +47,7 @@ jobs:
         run: |
           python -m pip install -q --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
           python -m pip install -q --retries 5 --prefer-binary -r baseline/experiments/ww_standard/requirements.txt
-      - name: Compare dual and separate fits with frozen measurements
+      - name: Compare all 420 fit records, including saved Slope-MP failures
         run: python experiments/ww095_parity/check.py
       - uses: actions/upload-artifact@v4
         if: always()
@@ -55,3 +55,4 @@ jobs:
           name: smollm2-135m-480000-parity
           path: results/
           retention-days: 90
+
