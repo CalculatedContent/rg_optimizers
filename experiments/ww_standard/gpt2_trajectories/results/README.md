@@ -14,3 +14,11 @@ Run one checkpoint at a time on standard Ubuntu runners. Validate the weight has
 WeightWatcher 0.9.5 at 1bdc370e446a772f0c77f62ea8905817bab9ccc9 fits MLE and Slope-MP on each matrix. Keep the original MLE gap, old and new Slope-MP ERG gaps, and trap counts. Aggregate the 50 native matrices including tied embeddings once. Keep 36 derived Q/K/V slices separate. Report arithmetic and Gram effective-rank-weighted α for K, Q, K+Q, logical projections and native matrices. Count a trap once per matrix. Keep failed fits visible and exclude invalid α values from means.
 
 The first checkpoint is retained for reproducibility even if excluded from training-curve plots. Do not infer a training step from upload order. No new pretraining is performed.
+
+## Adding a verified training step
+
+The original scan found 17 revisions across five model repositories, each with a single distinct public set of base weights. Only the final releases are currently confirmed. A training log or a local resume file mentioned by the publisher is insufficient. See related.json for other public model and dataset repositories owned by each publisher. A related model is not assumed to belong to this run.
+
+For a confirmed earlier release, append a line to plan.csv with the original Hugging Face repository ID, the documented integer step, immutable 40-character commit, model.safetensors LFS SHA256 and source URL establishing the training step. The current adapter accepts standard GPT-2 exports at the revision root with a matching config and tokenizer. Other layouts require a reviewed data-only adapter. Keep each run on the original repository and do not replace or renumber earlier checkpoints.
+
+Push the plan change with the commit message `Measure pinned GPT2 steps` on `experiment/ww-gpt2-trajectories-1226`. The workflow validates the manifest, skips already saved entries and rejects reused hashes or step conflicts before measuring. Keep batches within the hosted runner time limit. Every completed step gets a folder with the same schema as the final release. Check for errors.json and incomplete fit counts before analysis. The two archives use identical relative paths and SHA256SUMS. Zero pending rows means no fitting job. Discovery is a point-in-time inventory, not a scheduled polling service.
