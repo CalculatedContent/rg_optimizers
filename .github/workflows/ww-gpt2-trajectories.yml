@@ -1,0 +1,55 @@
+name: GPT2 five training histories and verified records
+on:
+  push:
+    branches: [experiment/ww-gpt2-trajectories-1226]
+    paths:
+      - .github/workflows/ww-gpt2-trajectories.yml
+      - experiments/ww_standard/gpt2_trajectories/prepare.py
+      - experiments/ww_standard/gpt2_trajectories/publish.py
+permissions:
+  contents: write
+concurrency:
+  group: ww-gpt2-five-archive
+  queue: max
+jobs:
+  inventory:
+    if: github.event.head_commit.message == 'Inventory GPT2 trajectories'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/ww_standard/gpt2_trajectories
+      - uses: actions/checkout@v4
+        with:
+          ref: 5369ddf44966bfbf83a9274635af1c05024fb54a
+          persist-credentials: false
+          path: source
+          sparse-checkout: experiments/ww_standard/results/52057787834-1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install huggingface_hub==0.36.0
+      - name: Verify existing results and inspect public training histories
+        run: python experiments/ww_standard/gpt2_trajectories/prepare.py source/experiments/ww_standard/results/52057787834-1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trajectories-${{ github.run_id }}-${{ github.run_attempt }}
+          path: experiments/ww_standard/gpt2_trajectories/results/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Save on this experiment branch only
+        working-directory: experiments/ww_standard/gpt2_trajectories
+        run: |
+          (cd results && sha256sum -c SHA256SUMS)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f -- results/
+          if ! git diff --cached --quiet; then
+            git commit -m "Save GPT2 checkpoint index, training histories and verified records"
+            git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
+          fi
+      - name: Save and verify Hugging Face records
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: python experiments/ww_standard/gpt2_trajectories/publish.py
