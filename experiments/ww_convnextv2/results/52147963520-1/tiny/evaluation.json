@@ -1,0 +1,44 @@
+{
+  "model": "tiny",
+  "loss": 0.3949611462327585,
+  "top1": 0.883,
+  "top5": 0.995,
+  "n": 1000,
+  "parameters": 28635496,
+  "depths": [
+    3,
+    3,
+    9,
+    3
+  ],
+  "widths": [
+    96,
+    192,
+    384,
+    768
+  ],
+  "targets_sha256": "f6756d319644d2ef78be2681742f210508a44920b3d3cabe75cfbe857666aefd",
+  "processor": {
+    "_processor_class": null,
+    "image_processor_type": "ConvNextImageProcessor",
+    "do_resize": true,
+    "size": {
+      "shortest_edge": 224
+    },
+    "crop_pct": 0.875,
+    "resample": 3,
+    "do_rescale": true,
+    "rescale_factor": 0.00392156862745098,
+    "do_normalize": true,
+    "image_mean": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "image_std": [
+      0.229,
+      0.224,
+      0.225
+    ]
+  }
+}
