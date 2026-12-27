@@ -166,7 +166,7 @@ def report():
                 good=s[(s.status=="success") & np.isfinite(s.alpha) & (s.alpha>1)]
                 w=good.gram_effective_rank
                 res=dict(model=r["model"],sha=r["sha"],loss=r["test"]["loss"],ppl=r["test"]["ppl"],
-                    common_ppl=r["common"]["ppl"],estimator=estimator,group=group,
+                    common_ppl=r.get("common",{}).get("ppl",np.nan),estimator=estimator,group=group,
                     matrices=len(s),fits=len(good),alpha=good.alpha.mean(),
                     weighted=np.average(good.alpha,weights=w) if len(w) and np.isfinite(w).all() and (w>0).all() else np.nan)
                 for key in ["num_traps","ERG_gap","ERG_gap_old","ERG_gap_new"]:
@@ -197,3 +197,4 @@ if __name__=="__main__":
     if cmd=="freeze": freeze()
     elif cmd=="report": report()
     else: run(int(cmd))
+

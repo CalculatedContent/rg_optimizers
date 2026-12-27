@@ -1,28 +1,192 @@
-name: Verify public GPT2 training checkpoints
+name: GPT2 training series · Submarat and Seedling
 on:
   push:
     branches: [experiment/ww-gpt2-trajectories-1226]
-    paths: [.github/workflows/ww-gpt2-series.yml]
+    paths:
+      - .github/workflows/ww-gpt2-series.yml
+      - experiments/ww_standard/gpt2_trajectories/series/plan.csv
 permissions:
-  contents: read
+  contents: write
+concurrency:
+  group: ww-ladders-1224-serial
+  queue: max
+env:
+  WW_REF: 1bdc370e446a772f0c77f62ea8905817bab9ccc9
+  PYTHONPATH: ${{ github.workspace }}/vendor/ww:${{ github.workspace }}/experiments/ww_standard
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  NUMEXPR_NUM_THREADS: '1'
+  MPLBACKEND: Agg
+  HF_HUB_DISABLE_XET: '1'
+  HF_HUB_DOWNLOAD_TIMEOUT: '180'
+  TOKENIZERS_PARALLELISM: 'false'
+  PYTHONUNBUFFERED: '1'
 jobs:
-  inventory:
-    if: github.event.head_commit.message == 'Check public GPT2 training releases'
+  checkpoints:
+    if: github.event.head_commit.message == 'Run GPT2 training series'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 210
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: experiments/ww_standard/gpt2_trajectories
-          persist-credentials: false
+          sparse-checkout: experiments/ww_standard
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: python -m pip install huggingface_hub==0.36.0
-      - run: python experiments/ww_standard/gpt2_trajectories/freeze_series.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/checkout@v4
         with:
-          name: public-index
-          path: public-index/
+          repository: CalculatedContent/WeightWatcher
+          ref: 1bdc370e446a772f0c77f62ea8905817bab9ccc9
+          path: vendor/ww
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /weightwatcher/
+          persist-credentials: false
+      - name: Install and test the pinned protocol
+        id: setup
+        working-directory: experiments/ww_standard
+        run: |
+          test "$(git -C "$GITHUB_WORKSPACE/vendor/ww" rev-parse HEAD)" = "$WW_REF"
+          python -m pip install --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
+          python -m pip install --retries 5 --prefer-binary -r requirements.txt
+          python -m unittest -v
+      - name: submarat · verify first checkpoint and test perplexity
+        id: submarat
+        if: "!cancelled() && steps.setup.outcome == 'success'"
+        continue-on-error: true
+        run: python experiments/ww_standard/gpt2_trajectories/run_series.py gate 0
+      - name: seedling · verify first checkpoint and test perplexity
+        id: seedling
+        if: "!cancelled() && steps.setup.outcome == 'success'"
+        continue-on-error: true
+        run: python experiments/ww_standard/gpt2_trajectories/run_series.py gate 10
+      - name: Archive and verify preflights
+        if: "!cancelled() && steps.setup.outcome == 'success'"
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: bash experiments/ww_standard/gpt2_trajectories/archive_series.sh
+      - name: submarat step 2000 · test PPL then WeightWatcher
+        if: "!cancelled() && steps.submarat.outcome == 'success'"
+        continue-on-error: true
+        run: python experiments/ww_standard/gpt2_trajectories/run_series.py measure 0
+      - name: Archive and verify submarat step 2000
+        if: "!cancelled() && steps.setup.outcome == 'success'"
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: bash experiments/ww_standard/gpt2_trajectories/archive_series.sh
+      - name: submarat step 4000 · test PPL then WeightWatcher
+        if: "!cancelled() && steps.submarat.outcome == 'success'"
+        continue-on-error: true
+        run: python experiments/ww_standard/gpt2_trajectories/run_series.py measure 1
+      - name: submarat step 6000 · test PPL then WeightWatcher
+        if: "!cancelled() && steps.submarat.outcome == 'success'"
+        continue-on-error: true
+        run: python experiments/ww_standard/gpt2_trajectories/run_series.py measure 2
+      - name: submarat step 8000 · test PPL then WeightWatcher
+        if: "!cancelled() && steps.submarat.outcome == 'success'"
+        continue-on-error: true
+        run: python experiments/ww_standard/gpt2_trajectories/run_series.py measure 3
+      - name: submarat step 10000 · test PPL then WeightWatcher
+        if: "!cancelled() && steps.submarat.outcome == 'success'"
+        continue-on-error: true
+        run: python experiments/ww_standard/gpt2_trajectories/run_series.py measure 4
+      - name: Archive and verify submarat step 10000
+        if: "!cancelled() && steps.setup.outcome == 'success'"
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: bash experiments/ww_standard/gpt2_trajectories/archive_series.sh
+      - name: submarat step 12000 · test PPL then WeightWatcher
+        if: "!cancelled() && steps.submarat.outcome == 'success'"
+        continue-on-error: true
+        run: python experiments/ww_standard/gpt2_trajectories/run_series.py measure 5
+      - name: submarat step 14000 · test PPL then WeightWatcher
+        if: "!cancelled() && steps.submarat.outcome == 'success'"
+        continue-on-error: true
+        run: python experiments/ww_standard/gpt2_trajectories/run_series.py measure 6
+      - name: submarat step 16000 · test PPL then WeightWatcher
+        if: "!cancelled() && steps.submarat.outcome == 'success'"
+        continue-on-error: true
+        run: python experiments/ww_standard/gpt2_trajectories/run_series.py measure 7
+      - name: submarat step 18000 · test PPL then WeightWatcher
+        if: "!cancelled() && steps.submarat.outcome == 'success'"
+        continue-on-error: true
+        run: python experiments/ww_standard/gpt2_trajectories/run_series.py measure 8
+      - name: submarat step 19073 · test PPL then WeightWatcher
+        if: "!cancelled() && steps.submarat.outcome == 'success'"
+        continue-on-error: true
+        run: python experiments/ww_standard/gpt2_trajectories/run_series.py measure 9
+      - name: Archive and verify submarat step 19073
+        if: "!cancelled() && steps.setup.outcome == 'success'"
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: bash experiments/ww_standard/gpt2_trajectories/archive_series.sh
+      - name: seedling approx_tokens 0 · test PPL then WeightWatcher
+        if: "!cancelled() && steps.seedling.outcome == 'success'"
+        continue-on-error: true
+        run: python experiments/ww_standard/gpt2_trajectories/run_series.py measure 10
+      - name: Archive and verify seedling approx_tokens 0
+        if: "!cancelled() && steps.setup.outcome == 'success'"
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: bash experiments/ww_standard/gpt2_trajectories/archive_series.sh
+      - name: seedling approx_tokens 10M · test PPL then WeightWatcher
+        if: "!cancelled() && steps.seedling.outcome == 'success'"
+        continue-on-error: true
+        run: python experiments/ww_standard/gpt2_trajectories/run_series.py measure 11
+      - name: seedling approx_tokens 30M · test PPL then WeightWatcher
+        if: "!cancelled() && steps.seedling.outcome == 'success'"
+        continue-on-error: true
+        run: python experiments/ww_standard/gpt2_trajectories/run_series.py measure 12
+      - name: seedling approx_tokens 100M · test PPL then WeightWatcher
+        if: "!cancelled() && steps.seedling.outcome == 'success'"
+        continue-on-error: true
+        run: python experiments/ww_standard/gpt2_trajectories/run_series.py measure 13
+      - name: seedling approx_tokens 300M · test PPL then WeightWatcher
+        if: "!cancelled() && steps.seedling.outcome == 'success'"
+        continue-on-error: true
+        run: python experiments/ww_standard/gpt2_trajectories/run_series.py measure 14
+      - name: seedling approx_tokens 1B · test PPL then WeightWatcher
+        if: "!cancelled() && steps.seedling.outcome == 'success'"
+        continue-on-error: true
+        run: python experiments/ww_standard/gpt2_trajectories/run_series.py measure 15
+      - name: Archive and verify seedling approx_tokens 1B
+        if: "!cancelled() && steps.setup.outcome == 'success'"
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: bash experiments/ww_standard/gpt2_trajectories/archive_series.sh
+      - name: seedling approx_tokens 3B · test PPL then WeightWatcher
+        if: "!cancelled() && steps.seedling.outcome == 'success'"
+        continue-on-error: true
+        run: python experiments/ww_standard/gpt2_trajectories/run_series.py measure 16
+      - name: seedling approx_tokens 7B · test PPL then WeightWatcher
+        if: "!cancelled() && steps.seedling.outcome == 'success'"
+        continue-on-error: true
+        run: python experiments/ww_standard/gpt2_trajectories/run_series.py measure 17
+      - name: seedling approx_tokens 10B · test PPL then WeightWatcher
+        if: "!cancelled() && steps.seedling.outcome == 'success'"
+        continue-on-error: true
+        run: python experiments/ww_standard/gpt2_trajectories/run_series.py measure 18
+      - name: seedling approx_tokens 15B · test PPL then WeightWatcher
+        if: "!cancelled() && steps.seedling.outcome == 'success'"
+        continue-on-error: true
+        run: python experiments/ww_standard/gpt2_trajectories/run_series.py measure 19
+      - name: seedling approx_tokens 20B · test PPL then WeightWatcher
+        if: "!cancelled() && steps.seedling.outcome == 'success'"
+        continue-on-error: true
+        run: python experiments/ww_standard/gpt2_trajectories/run_series.py measure 20
+      - name: Archive and verify seedling approx_tokens 20B
+        if: "!cancelled() && steps.setup.outcome == 'success'"
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: bash experiments/ww_standard/gpt2_trajectories/archive_series.sh
+      - name: Require all 21 checked records
+        if: "!cancelled() && steps.setup.outcome == 'success'"
+        run: python experiments/ww_standard/gpt2_trajectories/run_series.py audit
+      - uses: actions/upload-artifact@v4
+        if: "!cancelled() && steps.setup.outcome == 'success'"
+        with:
+          name: gpt2-series-${{ github.run_id }}-${{ github.run_attempt }}
+          path: experiments/ww_standard/gpt2_trajectories/series/
+          retention-days: 14
           if-no-files-found: error
-          retention-days: 7
