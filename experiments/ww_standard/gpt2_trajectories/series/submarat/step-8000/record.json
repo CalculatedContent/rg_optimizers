@@ -1,0 +1,1035 @@
+{
+  "architecture": "gpt2",
+  "bos": "",
+  "bosspec": "",
+  "code": "f278a62bb635387ea6fcd7dee7473d0d2d9bc098",
+  "config_sha256": "c72b1b7ab196b35a806435868fe44021fb125c2d70a5af3198a96d76a5e863af",
+  "context": "256",
+  "expected_lfs": "3a983cfa28d40b57f8a54cb3d6dab8a7c2c926882b56f8343bfda44aeec3042c",
+  "family": "GPT2-pretraining",
+  "filename": "ckpt_0008000.pt",
+  "issues": [
+    "3 matrix/estimator rows flagged"
+  ],
+  "main": "a859345ba0763026ce59b8e0672c0b766b88bb41",
+  "matrix_inventory": [
+    {
+      "block": 0,
+      "names": "[\"transformer.h.0.attn.c_attn.weight\"]",
+      "role": "Q",
+      "scope": "derived",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 0,
+      "names": "[\"transformer.h.0.attn.c_attn.weight\"]",
+      "role": "K",
+      "scope": "derived",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 0,
+      "names": "[\"transformer.h.0.attn.c_attn.weight\"]",
+      "role": "V",
+      "scope": "derived",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 0,
+      "names": "[\"transformer.h.0.attn.c_proj.weight\"]",
+      "role": "O",
+      "scope": "native",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 0,
+      "names": "[\"transformer.h.0.mlp.c_fc.weight\"]",
+      "role": "up",
+      "scope": "native",
+      "shape": [
+        3072,
+        768
+      ]
+    },
+    {
+      "block": 0,
+      "names": "[\"transformer.h.0.mlp.c_proj.weight\"]",
+      "role": "down",
+      "scope": "native",
+      "shape": [
+        768,
+        3072
+      ]
+    },
+    {
+      "block": 1,
+      "names": "[\"transformer.h.1.attn.c_attn.weight\"]",
+      "role": "Q",
+      "scope": "derived",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 1,
+      "names": "[\"transformer.h.1.attn.c_attn.weight\"]",
+      "role": "K",
+      "scope": "derived",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 1,
+      "names": "[\"transformer.h.1.attn.c_attn.weight\"]",
+      "role": "V",
+      "scope": "derived",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 1,
+      "names": "[\"transformer.h.1.attn.c_proj.weight\"]",
+      "role": "O",
+      "scope": "native",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 1,
+      "names": "[\"transformer.h.1.mlp.c_fc.weight\"]",
+      "role": "up",
+      "scope": "native",
+      "shape": [
+        3072,
+        768
+      ]
+    },
+    {
+      "block": 1,
+      "names": "[\"transformer.h.1.mlp.c_proj.weight\"]",
+      "role": "down",
+      "scope": "native",
+      "shape": [
+        768,
+        3072
+      ]
+    },
+    {
+      "block": 2,
+      "names": "[\"transformer.h.2.attn.c_attn.weight\"]",
+      "role": "Q",
+      "scope": "derived",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 2,
+      "names": "[\"transformer.h.2.attn.c_attn.weight\"]",
+      "role": "K",
+      "scope": "derived",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 2,
+      "names": "[\"transformer.h.2.attn.c_attn.weight\"]",
+      "role": "V",
+      "scope": "derived",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 2,
+      "names": "[\"transformer.h.2.attn.c_proj.weight\"]",
+      "role": "O",
+      "scope": "native",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 2,
+      "names": "[\"transformer.h.2.mlp.c_fc.weight\"]",
+      "role": "up",
+      "scope": "native",
+      "shape": [
+        3072,
+        768
+      ]
+    },
+    {
+      "block": 2,
+      "names": "[\"transformer.h.2.mlp.c_proj.weight\"]",
+      "role": "down",
+      "scope": "native",
+      "shape": [
+        768,
+        3072
+      ]
+    },
+    {
+      "block": 3,
+      "names": "[\"transformer.h.3.attn.c_attn.weight\"]",
+      "role": "Q",
+      "scope": "derived",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 3,
+      "names": "[\"transformer.h.3.attn.c_attn.weight\"]",
+      "role": "K",
+      "scope": "derived",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 3,
+      "names": "[\"transformer.h.3.attn.c_attn.weight\"]",
+      "role": "V",
+      "scope": "derived",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 3,
+      "names": "[\"transformer.h.3.attn.c_proj.weight\"]",
+      "role": "O",
+      "scope": "native",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 3,
+      "names": "[\"transformer.h.3.mlp.c_fc.weight\"]",
+      "role": "up",
+      "scope": "native",
+      "shape": [
+        3072,
+        768
+      ]
+    },
+    {
+      "block": 3,
+      "names": "[\"transformer.h.3.mlp.c_proj.weight\"]",
+      "role": "down",
+      "scope": "native",
+      "shape": [
+        768,
+        3072
+      ]
+    },
+    {
+      "block": 4,
+      "names": "[\"transformer.h.4.attn.c_attn.weight\"]",
+      "role": "Q",
+      "scope": "derived",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 4,
+      "names": "[\"transformer.h.4.attn.c_attn.weight\"]",
+      "role": "K",
+      "scope": "derived",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 4,
+      "names": "[\"transformer.h.4.attn.c_attn.weight\"]",
+      "role": "V",
+      "scope": "derived",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 4,
+      "names": "[\"transformer.h.4.attn.c_proj.weight\"]",
+      "role": "O",
+      "scope": "native",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 4,
+      "names": "[\"transformer.h.4.mlp.c_fc.weight\"]",
+      "role": "up",
+      "scope": "native",
+      "shape": [
+        3072,
+        768
+      ]
+    },
+    {
+      "block": 4,
+      "names": "[\"transformer.h.4.mlp.c_proj.weight\"]",
+      "role": "down",
+      "scope": "native",
+      "shape": [
+        768,
+        3072
+      ]
+    },
+    {
+      "block": 5,
+      "names": "[\"transformer.h.5.attn.c_attn.weight\"]",
+      "role": "Q",
+      "scope": "derived",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 5,
+      "names": "[\"transformer.h.5.attn.c_attn.weight\"]",
+      "role": "K",
+      "scope": "derived",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 5,
+      "names": "[\"transformer.h.5.attn.c_attn.weight\"]",
+      "role": "V",
+      "scope": "derived",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 5,
+      "names": "[\"transformer.h.5.attn.c_proj.weight\"]",
+      "role": "O",
+      "scope": "native",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 5,
+      "names": "[\"transformer.h.5.mlp.c_fc.weight\"]",
+      "role": "up",
+      "scope": "native",
+      "shape": [
+        3072,
+        768
+      ]
+    },
+    {
+      "block": 5,
+      "names": "[\"transformer.h.5.mlp.c_proj.weight\"]",
+      "role": "down",
+      "scope": "native",
+      "shape": [
+        768,
+        3072
+      ]
+    },
+    {
+      "block": 6,
+      "names": "[\"transformer.h.6.attn.c_attn.weight\"]",
+      "role": "Q",
+      "scope": "derived",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 6,
+      "names": "[\"transformer.h.6.attn.c_attn.weight\"]",
+      "role": "K",
+      "scope": "derived",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 6,
+      "names": "[\"transformer.h.6.attn.c_attn.weight\"]",
+      "role": "V",
+      "scope": "derived",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 6,
+      "names": "[\"transformer.h.6.attn.c_proj.weight\"]",
+      "role": "O",
+      "scope": "native",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 6,
+      "names": "[\"transformer.h.6.mlp.c_fc.weight\"]",
+      "role": "up",
+      "scope": "native",
+      "shape": [
+        3072,
+        768
+      ]
+    },
+    {
+      "block": 6,
+      "names": "[\"transformer.h.6.mlp.c_proj.weight\"]",
+      "role": "down",
+      "scope": "native",
+      "shape": [
+        768,
+        3072
+      ]
+    },
+    {
+      "block": 7,
+      "names": "[\"transformer.h.7.attn.c_attn.weight\"]",
+      "role": "Q",
+      "scope": "derived",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 7,
+      "names": "[\"transformer.h.7.attn.c_attn.weight\"]",
+      "role": "K",
+      "scope": "derived",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 7,
+      "names": "[\"transformer.h.7.attn.c_attn.weight\"]",
+      "role": "V",
+      "scope": "derived",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 7,
+      "names": "[\"transformer.h.7.attn.c_proj.weight\"]",
+      "role": "O",
+      "scope": "native",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 7,
+      "names": "[\"transformer.h.7.mlp.c_fc.weight\"]",
+      "role": "up",
+      "scope": "native",
+      "shape": [
+        3072,
+        768
+      ]
+    },
+    {
+      "block": 7,
+      "names": "[\"transformer.h.7.mlp.c_proj.weight\"]",
+      "role": "down",
+      "scope": "native",
+      "shape": [
+        768,
+        3072
+      ]
+    },
+    {
+      "block": 8,
+      "names": "[\"transformer.h.8.attn.c_attn.weight\"]",
+      "role": "Q",
+      "scope": "derived",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 8,
+      "names": "[\"transformer.h.8.attn.c_attn.weight\"]",
+      "role": "K",
+      "scope": "derived",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 8,
+      "names": "[\"transformer.h.8.attn.c_attn.weight\"]",
+      "role": "V",
+      "scope": "derived",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 8,
+      "names": "[\"transformer.h.8.attn.c_proj.weight\"]",
+      "role": "O",
+      "scope": "native",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 8,
+      "names": "[\"transformer.h.8.mlp.c_fc.weight\"]",
+      "role": "up",
+      "scope": "native",
+      "shape": [
+        3072,
+        768
+      ]
+    },
+    {
+      "block": 8,
+      "names": "[\"transformer.h.8.mlp.c_proj.weight\"]",
+      "role": "down",
+      "scope": "native",
+      "shape": [
+        768,
+        3072
+      ]
+    },
+    {
+      "block": 9,
+      "names": "[\"transformer.h.9.attn.c_attn.weight\"]",
+      "role": "Q",
+      "scope": "derived",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 9,
+      "names": "[\"transformer.h.9.attn.c_attn.weight\"]",
+      "role": "K",
+      "scope": "derived",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 9,
+      "names": "[\"transformer.h.9.attn.c_attn.weight\"]",
+      "role": "V",
+      "scope": "derived",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 9,
+      "names": "[\"transformer.h.9.attn.c_proj.weight\"]",
+      "role": "O",
+      "scope": "native",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 9,
+      "names": "[\"transformer.h.9.mlp.c_fc.weight\"]",
+      "role": "up",
+      "scope": "native",
+      "shape": [
+        3072,
+        768
+      ]
+    },
+    {
+      "block": 9,
+      "names": "[\"transformer.h.9.mlp.c_proj.weight\"]",
+      "role": "down",
+      "scope": "native",
+      "shape": [
+        768,
+        3072
+      ]
+    },
+    {
+      "block": 10,
+      "names": "[\"transformer.h.10.attn.c_attn.weight\"]",
+      "role": "Q",
+      "scope": "derived",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 10,
+      "names": "[\"transformer.h.10.attn.c_attn.weight\"]",
+      "role": "K",
+      "scope": "derived",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 10,
+      "names": "[\"transformer.h.10.attn.c_attn.weight\"]",
+      "role": "V",
+      "scope": "derived",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 10,
+      "names": "[\"transformer.h.10.attn.c_proj.weight\"]",
+      "role": "O",
+      "scope": "native",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 10,
+      "names": "[\"transformer.h.10.mlp.c_fc.weight\"]",
+      "role": "up",
+      "scope": "native",
+      "shape": [
+        3072,
+        768
+      ]
+    },
+    {
+      "block": 10,
+      "names": "[\"transformer.h.10.mlp.c_proj.weight\"]",
+      "role": "down",
+      "scope": "native",
+      "shape": [
+        768,
+        3072
+      ]
+    },
+    {
+      "block": 11,
+      "names": "[\"transformer.h.11.attn.c_attn.weight\"]",
+      "role": "Q",
+      "scope": "derived",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 11,
+      "names": "[\"transformer.h.11.attn.c_attn.weight\"]",
+      "role": "K",
+      "scope": "derived",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 11,
+      "names": "[\"transformer.h.11.attn.c_attn.weight\"]",
+      "role": "V",
+      "scope": "derived",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 11,
+      "names": "[\"transformer.h.11.attn.c_proj.weight\"]",
+      "role": "O",
+      "scope": "native",
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "block": 11,
+      "names": "[\"transformer.h.11.mlp.c_fc.weight\"]",
+      "role": "up",
+      "scope": "native",
+      "shape": [
+        3072,
+        768
+      ]
+    },
+    {
+      "block": 11,
+      "names": "[\"transformer.h.11.mlp.c_proj.weight\"]",
+      "role": "down",
+      "scope": "native",
+      "shape": [
+        768,
+        3072
+      ]
+    },
+    {
+      "block": -1,
+      "names": "[\"lm_head.weight\", \"transformer.wte.weight\"]",
+      "role": "token_embedding",
+      "scope": "native",
+      "shape": [
+        50257,
+        768
+      ]
+    },
+    {
+      "block": -1,
+      "names": "[\"transformer.wpe.weight\"]",
+      "role": "position_embedding",
+      "scope": "native",
+      "shape": [
+        1024,
+        768
+      ]
+    },
+    {
+      "block": 0,
+      "names": "[\"transformer.h.0.attn.c_attn.weight\"]",
+      "role": "packed_qkv",
+      "scope": "native",
+      "shape": [
+        768,
+        2304
+      ]
+    },
+    {
+      "block": 1,
+      "names": "[\"transformer.h.1.attn.c_attn.weight\"]",
+      "role": "packed_qkv",
+      "scope": "native",
+      "shape": [
+        768,
+        2304
+      ]
+    },
+    {
+      "block": 2,
+      "names": "[\"transformer.h.2.attn.c_attn.weight\"]",
+      "role": "packed_qkv",
+      "scope": "native",
+      "shape": [
+        768,
+        2304
+      ]
+    },
+    {
+      "block": 3,
+      "names": "[\"transformer.h.3.attn.c_attn.weight\"]",
+      "role": "packed_qkv",
+      "scope": "native",
+      "shape": [
+        768,
+        2304
+      ]
+    },
+    {
+      "block": 4,
+      "names": "[\"transformer.h.4.attn.c_attn.weight\"]",
+      "role": "packed_qkv",
+      "scope": "native",
+      "shape": [
+        768,
+        2304
+      ]
+    },
+    {
+      "block": 5,
+      "names": "[\"transformer.h.5.attn.c_attn.weight\"]",
+      "role": "packed_qkv",
+      "scope": "native",
+      "shape": [
+        768,
+        2304
+      ]
+    },
+    {
+      "block": 6,
+      "names": "[\"transformer.h.6.attn.c_attn.weight\"]",
+      "role": "packed_qkv",
+      "scope": "native",
+      "shape": [
+        768,
+        2304
+      ]
+    },
+    {
+      "block": 7,
+      "names": "[\"transformer.h.7.attn.c_attn.weight\"]",
+      "role": "packed_qkv",
+      "scope": "native",
+      "shape": [
+        768,
+        2304
+      ]
+    },
+    {
+      "block": 8,
+      "names": "[\"transformer.h.8.attn.c_attn.weight\"]",
+      "role": "packed_qkv",
+      "scope": "native",
+      "shape": [
+        768,
+        2304
+      ]
+    },
+    {
+      "block": 9,
+      "names": "[\"transformer.h.9.attn.c_attn.weight\"]",
+      "role": "packed_qkv",
+      "scope": "native",
+      "shape": [
+        768,
+        2304
+      ]
+    },
+    {
+      "block": 10,
+      "names": "[\"transformer.h.10.attn.c_attn.weight\"]",
+      "role": "packed_qkv",
+      "scope": "native",
+      "shape": [
+        768,
+        2304
+      ]
+    },
+    {
+      "block": 11,
+      "names": "[\"transformer.h.11.attn.c_attn.weight\"]",
+      "role": "packed_qkv",
+      "scope": "native",
+      "shape": [
+        768,
+        2304
+      ]
+    }
+  ],
+  "model": "submarat",
+  "nominal_M": "124",
+  "params": 124490065,
+  "raw": "ckpt_0008000.pt",
+  "repo": "submarat/gpt2-small-fineweb-edu-10b-checkpoints",
+  "sha": "a859345ba0763026ce59b8e0672c0b766b88bb41",
+  "size": "1494120957",
+  "step": 8000,
+  "subdir": "",
+  "tag": "8000",
+  "test": {
+    "labels_sha": "efad02979551dd39853901dd8fb3983007c090eaa5251cb5bebf02ce40a4a2e8",
+    "loss": 4.677196872103741,
+    "nll": [
+      1245.7654156517237,
+      1187.502998839831,
+      1342.062415251974,
+      1205.981964523904,
+      1153.3957183364837,
+      1168.4038540869951,
+      1218.7732192846015,
+      1348.1481996029615,
+      1226.0946565382183,
+      1295.9167639017105,
+      1170.4292740058154,
+      1273.1842229724862,
+      1286.318027146859,
+      1056.8308027776366,
+      884.2677179183811,
+      909.3857759165112,
+      1360.9547534435987,
+      1222.026060358272,
+      1149.046405447647,
+      1306.2394911535084,
+      1232.6725646844134,
+      1191.7546352478676,
+      1199.7224947302602,
+      1045.6491734171868,
+      1227.219726756215,
+      1097.8365486478433,
+      1137.9723138912814,
+      1038.673108420102,
+      1348.3415926024318,
+      1316.3584884018637,
+      1266.4548919200897,
+      1402.7438526935875,
+      1339.6659371554852,
+      1030.1762228741427,
+      1324.5826821578667,
+      1205.9419984386186,
+      1009.7567112362012,
+      1230.1605820059776,
+      1293.4076211173087,
+      1296.376428421121,
+      1496.4924329854548,
+      1182.029326338321,
+      1335.9492451073602,
+      1274.7739311845507,
+      1086.325318751391,
+      1151.161597027327,
+      1162.915398682002,
+      1064.8330651074648,
+      1152.3879486788064,
+      983.3021608942945,
+      1292.3369309226982,
+      1305.7106729224324,
+      1183.4314958852483,
+      1175.9160232911818,
+      1061.082036405336,
+      1280.933941219002,
+      1135.6767528355122,
+      1111.3817229605047,
+      1188.8979198304005,
+      1084.8114399786573,
+      1197.828118766658,
+      1207.946537537966,
+      1057.662990690791,
+      1211.2112325653434
+    ],
+    "ppl": 107.4684022823269,
+    "target_sha": "ea62058e90f89709eca8bc673822d5363b426c204785a45f48ef476ac8b869d4",
+    "targets": 16384,
+    "window_starts": [
+      0,
+      4561,
+      9123,
+      13685,
+      18246,
+      22808,
+      27370,
+      31931,
+      36493,
+      41055,
+      45616,
+      50178,
+      54740,
+      59302,
+      63863,
+      68425,
+      72987,
+      77548,
+      82110,
+      86672,
+      91233,
+      95795,
+      100357,
+      104919,
+      109480,
+      114042,
+      118604,
+      123165,
+      127727,
+      132289,
+      136850,
+      141412,
+      145974,
+      150536,
+      155097,
+      159659,
+      164221,
+      168782,
+      173344,
+      177906,
+      182467,
+      187029,
+      191591,
+      196153,
+      200714,
+      205276,
+      209838,
+      214399,
+      218961,
+      223523,
+      228084,
+      232646,
+      237208,
+      241770,
+      246331,
+      250893,
+      255455,
+      260016,
+      264578,
+      269140,
+      273701,
+      278263,
+      282825,
+      287387
+    ]
+  },
+  "tok_source": "submarat/gpt2-small-fineweb-edu-10b@ce74f376d11c266dedfa1d8b10d3f6b65b38a591",
+  "token_dir": "",
+  "token_repo": "",
+  "token_sha": "",
+  "tokenizer_sha256": "1fe93b6152957cf9cfd6d89002467f789ce8b3f3e000b3a2edf27c808ddd0b9e",
+  "unit": "step",
+  "weights_sha256": "3a983cfa28d40b57f8a54cb3d6dab8a7c2c926882b56f8343bfda44aeec3042c",
+  "workflow": "52064915573",
+  "ww_commit": "1bdc370e446a772f0c77f62ea8905817bab9ccc9"
+}
