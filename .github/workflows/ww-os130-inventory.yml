@@ -1,0 +1,23 @@
+name: Open-Sci 130M C4 inventory
+on:
+  push:
+    branches: [experiment/ww-opensci-c4-130m-1227]
+    paths: [.github/workflows/ww-os130-inventory.yml, experiments/ww_standard/opensci_c4/refs.py]
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/ww_standard/opensci_c4
+          persist-credentials: false
+      - run: python3 experiments/ww_standard/opensci_c4/refs.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ref-inventory
+          path: ref-inventory.json
+          if-no-files-found: error
+          retention-days: 90
