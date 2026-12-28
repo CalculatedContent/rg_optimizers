@@ -1,0 +1,25 @@
+name: Open-Sci v0.01 C4 width and alias audit
+on:
+  push:
+    branches: [experiment/ww-opensci-13b-eight-1228]
+    paths:
+      - .github/workflows/ww-opensci-1p3b-layout.yml
+      - experiments/ww_standard/opensci_1p3b/layout.py
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/ww_standard/opensci_1p3b
+      - run: python experiments/ww_standard/opensci_1p3b/layout.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: opensci-1p3b-layout
+          path: layouts.json
+          if-no-files-found: error
+          retention-days: 90
