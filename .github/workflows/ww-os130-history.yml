@@ -1,0 +1,23 @@
+name: Open-Sci 130M CommonCorpus history
+on:
+  push:
+    branches: [experiment/ww-opensci-130m-seven-1227]
+    paths: [.github/workflows/ww-os130-history.yml, experiments/ww_standard/opensci_seven/history.py]
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/ww_standard/opensci_seven
+          persist-credentials: false
+      - run: python3 experiments/ww_standard/opensci_seven/history.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ref-inventory
+          path: ref-inventory.json
+          if-no-files-found: error
+          retention-days: 90
