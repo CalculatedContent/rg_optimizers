@@ -1,0 +1,105 @@
+name: Open-Sci 1.3B eight corpora · full trajectories
+on:
+  push:
+    branches: [experiment/ww-opensci-13b-eight-1228]
+    paths:
+      - .github/workflows/ww-opensci-1p3b.yml
+      - experiments/ww_standard/opensci_1p3b/plan.json
+concurrency:
+  group: ww-ladders-1224-serial
+  queue: max
+permissions:
+  contents: read
+defaults:
+  run:
+    working-directory: experiments/ww_standard
+env:
+  WW_REF: 1bdc370e446a772f0c77f62ea8905817bab9ccc9
+  PYTHONPATH: ${{ github.workspace }}/vendor/ww
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  NUMEXPR_NUM_THREADS: '1'
+  MPLBACKEND: Agg
+  HF_HUB_DISABLE_XET: '1'
+  HF_HUB_DOWNLOAD_TIMEOUT: '180'
+  TOKENIZERS_PARALLELISM: 'false'
+  PYTHONUNBUFFERED: '1'
+jobs:
+  validate:
+    if: github.event.head_commit.message == 'Run Open-Sci 1.3B eight corpora'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /experiments/ww_standard/
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: experiments/ww_standard/requirements.txt
+      - run: python opensci_1p3b/run.py plan
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: ${{ env.WW_REF }}
+          path: vendor/ww
+          sparse-checkout: /weightwatcher/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Prepare WeightWatcher 0.9.5 and CPU torch
+        run: |
+          python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
+          python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
+          python -m pip freeze > environment.txt
+      - name: Verify paired fits, the perplexity gate and matrix inventory
+        run: python -m unittest -v
+  collect:
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 345
+    strategy:
+      fail-fast: false
+      max-parallel: 16
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /experiments/ww_standard/
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: experiments/ww_standard/requirements.txt
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: ${{ env.WW_REF }}
+          path: vendor/ww
+          sparse-checkout: /weightwatcher/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Prepare WeightWatcher 0.9.5 and CPU torch
+        run: |
+          python -m pip install --disable-pip-version-check --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
+          python -m pip install --disable-pip-version-check --retries 5 --prefer-binary -r requirements.txt
+          python -m pip freeze > environment.txt
+      - name: Score 16,384 targets before fitting all layers, embeddings and vocabulary heads
+        timeout-minutes: 333
+        run: |
+          mkdir -p out
+          cp environment.txt "out/environment-${{ matrix.shard }}.txt"
+          python opensci_1p3b/run.py collect ${{ matrix.shard }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: checkpoint-${{ matrix.shard }}
+          path: experiments/ww_standard/out/
+          overwrite: false
+          retention-days: 90
+
