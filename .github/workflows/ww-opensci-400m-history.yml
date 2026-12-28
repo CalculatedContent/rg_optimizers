@@ -1,0 +1,23 @@
+name: Open-Sci 400M missing tag history
+on:
+  push:
+    branches: [experiment/ww-opensci-400m-eight-1227]
+    paths: [.github/workflows/ww-opensci-400m-history.yml, experiments/ww_standard/opensci_400m/history.py]
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/ww_standard/opensci_400m
+      - run: python3 experiments/ww_standard/opensci_400m/history.py
+      - uses: actions/upload-artifact@v4
+        with:
+          path: history.json
+          name: history-400m
+          if-no-files-found: error
+          retention-days: 90
