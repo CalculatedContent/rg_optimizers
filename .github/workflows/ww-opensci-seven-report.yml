@@ -1,0 +1,82 @@
+name: Open-Sci seven trajectories · audit and publish
+on:
+  push:
+    branches: [experiment/ww-opensci-130m-seven-1227]
+    paths:
+      - .github/workflows/ww-opensci-seven-report.yml
+      - experiments/ww_standard/opensci_seven/report-request.txt
+concurrency:
+  group: ww-ladders-1224-serial
+  queue: max
+permissions:
+  contents: read
+  actions: read
+defaults:
+  run:
+    working-directory: experiments/ww_standard/opensci_seven
+env:
+  OMP_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  MPLBACKEND: Agg
+  HF_HUB_DISABLE_XET: '1'
+  HF_HUB_DOWNLOAD_TIMEOUT: '180'
+  PYTHONUNBUFFERED: '1'
+jobs:
+  archive:
+    if: github.event.head_commit.message == 'Audit and publish Open-Sci 130M seven corpora'
+    permissions:
+      actions: read
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/ww_standard
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: experiments/ww_standard/requirements.txt
+      - name: Download and verify the original 14 shards and the C4 reference
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python inputs.py
+      - name: Install pinned analysis libraries
+        run: |
+          python -m pip install --prefer-binary --retries 5 numpy==2.3.5 scipy==1.17.0 pandas==2.2.3 pyarrow==22.0.0 matplotlib==3.10.8 huggingface_hub==0.36.0
+      - name: Recompute scores and coverage, then create tables and figures
+        id: analysis
+        run: |
+          python bundle.py
+          (cd results && sha256sum -c --quiet SHA256SUMS)
+          (cd release && sha256sum -c --quiet SHA256SUMS)
+          head -n 17 README.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: opensci-seven-audit-${{ github.run_id }}
+          path: |
+            experiments/ww_standard/opensci_seven/README.md
+            experiments/ww_standard/opensci_seven/results/
+            experiments/ww_standard/opensci_seven/release/
+            experiments/ww_standard/opensci_seven/work/provenance.json
+          retention-days: 90
+          if-no-files-found: warn
+      - name: Verify Hugging Face archive at its exact revision
+        if: always() && !cancelled() && steps.analysis.outcome == 'success'
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: python publish.py
+      - name: Commit the workup on this experiment branch only
+        if: always() && !cancelled() && steps.analysis.outcome == 'success'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f -- results README.md
+          if [ -f huggingface.json ]; then git add -f -- huggingface.json; fi
+          if ! git diff --cached --quiet; then
+            git commit -m "Save 130M Open-Sci training results, figures and coverage for seven corpora"
+            git push origin "HEAD:refs/heads/experiment/ww-opensci-130m-seven-1227"
+          fi
+          echo "RESULT_COMMIT $(git rev-parse HEAD)"
