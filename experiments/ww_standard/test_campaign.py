@@ -70,6 +70,8 @@ class Checks(unittest.TestCase):
                 self.assertAlmostEqual(result[s + "_ppl"].iloc[1], 16, places=4)
             df = pd.read_parquet(root / "metrics.parquet")
             self.assertEqual(len(df), 14)
+            self.assertEqual(set(df.ww_svd_method), {"fast"})
+            self.assertEqual(set(df.ww_svd_backend), {"cpu"})
             record = json.loads((root/"1"/"record.json").read_text())
             self.assertEqual(c.check_inventory(record["checkpoint"], df), 7)
             for bad in (df.iloc[1:], df[df.ww_role != "token_embedding"],

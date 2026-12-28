@@ -45,6 +45,7 @@ class MultiFit(unittest.TestCase):
         def count(watcher, **options):
             self.assertEqual(options["pl_package"], ["ww", "sharp_mp"])
             self.assertTrue(options["all_prefixes"])
+            self.assertEqual(options["svd_method"], "fast")
             with patch.object(watcher, "apply_esd", wraps=watcher.apply_esd) as esd, \
                     patch.object(watcher, "combined_eigenvalues", wraps=watcher.combined_eigenvalues) as svd:
                 result = analyze(watcher, **options)

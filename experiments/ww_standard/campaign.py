@@ -15,6 +15,7 @@ from pathlib import Path
 from inventory import matrix_inventory, check_inventory
 
 WW = "1bdc370e446a772f0c77f62ea8905817bab9ccc9"
+SVD_METHOD = "fast"
 EST = {"MLE": "ww", "Slope-MP": "sharp_mp"}
 SPLITS = ("test", "validation", "train")
 TARGETS = 16384
@@ -173,7 +174,7 @@ def fit(tensor, block, role):
     layer.weight = torch.nn.Parameter(w, requires_grad=False)
     frame = ww.WeightWatcher(model=torch.nn.Sequential(layer)).analyze(
         ERG=True, traps=True, pl_package=list(EST.values()), all_prefixes=True,
-        svd_method="accurate", fix_fingers=False, plot=False, savefig=False,
+        svd_method=SVD_METHOD, fix_fingers=False, plot=False, savefig=False,
         min_evals=1, max_evals=max(100000, min(w.shape)), max_N=max(100000, max(w.shape)))
     return fit_rows(frame, block, role, seed, min(w.shape))
 
@@ -252,11 +253,12 @@ def collect(r, conf, out, tmp):
 def analyze_matrices(r, model, projections, out, issues):
     import pandas as pd
     import weightwatcher as ww
+    from weightwatcher import RMT_Util as rmt
     if ww.__version__ != "0.9.5":
         raise RuntimeError("Unexpected WeightWatcher version")
     frames = []
     # Only after all scoring, restore the exact native values to bound memory
-    # during the 128000 x 2048 vocabulary SVD. Each fit still uses float64.
+    # during the 128000 x 2048 vocabulary SVD.
     if r.get("architecture") == "nemotron" and r.get("bf16_source"):
         model.bfloat16()
         model.tie_weights()
@@ -287,6 +289,14 @@ def analyze_matrices(r, model, projections, out, issues):
         issues.append("No WeightWatcher rows")
     else:
         df = pd.concat(frames, ignore_index=True)
+        # Record the backend selected at import by the pinned WW 0.9.5 solver.
+        df["ww_svd_method"] = SVD_METHOD
+        df["ww_svd_backend"] = "cpu"
+        if SVD_METHOD == "fast":
+            if rmt._cuda_available:
+                df["ww_svd_backend"] = "cuda"
+            elif rmt._tpu_device is not None:
+                df["ww_svd_backend"] = "tpu"
         for key in ("family", "model", "nominal_M", "step", "sha", "unit"):
             df["run_" + key] = r[key]
         df.to_parquet(out / "metrics.parquet", compression="zstd", index=False)
