@@ -1,0 +1,38 @@
+{
+  "design": "training",
+  "recipe": "One 130M Open-Sci C4 trajectory. Measure every public numbered save and keep the unnumbered publisher release separate. Test first, 64 windows of 256 targets, then the full native inventory.",
+  "splits": {
+    "train": null,
+    "test": {
+      "dataset": "Salesforce/wikitext",
+      "revision": "b08601e04326c79dfdd32d625aee71d232d685c3",
+      "file": "wikitext-2-raw-v1/test-00000-of-00001.parquet",
+      "column": "text"
+    },
+    "validation": null
+  },
+  "inventory_run": 52224536050,
+  "release": {
+    "family": "Open-Sci",
+    "model": "open-sci-130m",
+    "nominal_M": "130",
+    "group": "pretraining",
+    "repo": "open-sci/open-sci-ref-v0.01-0.13b-c4-300B-4096-warmup25000-lr0.006-2",
+    "main": "565aec00ace141f60fb72245a8de548cfba894e9",
+    "sha": "565aec00ace141f60fb72245a8de548cfba894e9",
+    "step": null,
+    "tag": "main",
+    "unit": "release",
+    "available": "36",
+    "subdir": "",
+    "raw": "",
+    "revision": "565aec00ace141f60fb72245a8de548cfba894e9",
+    "token_repo": "",
+    "token_sha": "",
+    "token_dir": "",
+    "bos": "",
+    "bosspec": "",
+    "context": "256",
+    "expected_lfs": "e2e1165febf507b73de23654f8ff0e0538a075b42f64e73e687a4724c8562a4f"
+  }
+}
