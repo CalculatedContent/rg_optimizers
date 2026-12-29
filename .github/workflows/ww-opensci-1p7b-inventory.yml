@@ -1,0 +1,41 @@
+name: Open-Sci 1.7B · pin eight publisher inventories
+on:
+  push:
+    branches: [experiment/ww-opensci-17b-eight-1229]
+    paths:
+      - .github/workflows/ww-opensci-1p7b-inventory.yml
+      - experiments/ww_standard/opensci_1p7b/discover.py
+concurrency:
+  group: ww-ladders-1224-serial
+  queue: max
+permissions:
+  contents: write
+jobs:
+  pin:
+    if: github.event.repository.private == false && github.event.head_commit.message == 'Pin Open-Sci 1.7B eight corpora'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /experiments/ww_standard/opensci_1p3b/plan.json
+            /experiments/ww_standard/opensci_1p7b/
+      - name: Pin publisher revisions and weight hashes without downloading weights
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          test ! -e experiments/ww_standard/opensci_1p7b/plan.json
+          python3 -u experiments/ww_standard/opensci_1p7b/discover.py
+      - name: Store this inventory only on the experiment branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          path=experiments/ww_standard/opensci_1p7b/plan.json
+          test "$GITHUB_REF_NAME" = experiment/ww-opensci-17b-eight-1229
+          gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$GITHUB_REF_NAME" --jq .object.sha | grep -Fx "$GITHUB_SHA"
+          jq -n --arg branch "$GITHUB_REF_NAME" --rawfile body "$path" '{branch:$branch,message:"Save pinned Open-Sci 1.7B publisher inventory",content:($body|@base64)}' |
+            gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/$path" --input - --jq .commit.sha
