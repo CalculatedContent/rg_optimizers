@@ -4,6 +4,10 @@
 
 Use one [Actions workflow](../../.github/workflows/ww-standard.yml) and one [collector](campaign.py) for every experiment. Change the plan files only. Record the same code commit for a comparison. This stage collects measurements and flags failures. Averaging, exclusions, correlations and plots belong to later analysis.
 
+## Reusing a measured score for a layer replay
+
+[Pico](pico/README.md) uses the [Pico replay workflow](../../.github/workflows/ww-pico-all.yml) and the shared paired fitter. For this replay, the prior Paloma table supplies the scores. Verify the frozen manifest, model, step and weight checksum before fitting. Store the provenance and any ambiguous step assignments. Run no duplicate inference. If validation fails, record the gap instead of attaching another score. Keep full data, including failed fits and detailed tables, on Hugging Face. Commit only the Markdown result summary to this branch, with a link to the verified archive. This exception leaves the forward-pass requirement and retention policy below unchanged for fresh collections.
+
 ## What counts as one experiment?
 
 | Design | Comparison | Plan |

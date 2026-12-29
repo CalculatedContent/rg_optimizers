@@ -157,7 +157,7 @@ def fit_rows(frame, block, role, seed, dimension):
     return pd.DataFrame(rows)
 
 
-def fit(tensor, block, role):
+def fit(tensor, block, role, *, vectors=False):
     """One measured spectrum per matrix. Trap controls use randomized spectra."""
     import numpy as np
     import torch
@@ -173,7 +173,7 @@ def fit(tensor, block, role):
         w = w.clone()
     layer.weight = torch.nn.Parameter(w, requires_grad=False)
     frame = ww.WeightWatcher(model=torch.nn.Sequential(layer)).analyze(
-        ERG=True, traps=True, pl_package=list(EST.values()), all_prefixes=True,
+        ERG=True, traps=True, vectors=vectors, pl_package=list(EST.values()), all_prefixes=True,
         svd_method=SVD_METHOD, fix_fingers=False, plot=False, savefig=False,
         min_evals=1, max_evals=max(100000, min(w.shape)), max_N=max(100000, max(w.shape)))
     return fit_rows(frame, block, role, seed, min(w.shape))
