@@ -1,0 +1,137 @@
+name: Open-Sci 1.7B · eight training trajectories
+on:
+  push:
+    branches: [experiment/ww-opensci-17b-eight-1229]
+    paths:
+      - .github/workflows/ww-opensci-1p7b.yml
+      - experiments/ww_standard/opensci_1p7b/launch.txt
+concurrency:
+  group: ww-ladders-1224-serial
+  queue: max
+permissions:
+  contents: read
+defaults:
+  run:
+    working-directory: experiments/ww_standard
+env:
+  WW_REF: 1bdc370e446a772f0c77f62ea8905817bab9ccc9
+  PYTHONPATH: ${{ github.workspace }}/vendor/ww
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  NUMEXPR_NUM_THREADS: '1'
+  MPLBACKEND: Agg
+  HF_HUB_DISABLE_XET: '1'
+  HF_HUB_DOWNLOAD_TIMEOUT: '180'
+  HF_HUB_ETAG_TIMEOUT: '60'
+  HF_HUB_DISABLE_TELEMETRY: '1'
+  TOKENIZERS_PARALLELISM: 'false'
+  PYTHONUNBUFFERED: '1'
+  PIP_NO_CACHE_DIR: '1'
+  PIP_DISABLE_PIP_VERSION_CHECK: '1'
+jobs:
+  smoke:
+    name: Audit plan and measure C4 release
+    if: github.event.repository.private == false && github.event.head_commit.message == 'Run Open-Sci 1.7B eight corpora'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 165
+    outputs:
+      remaining: ${{ steps.plan.outputs.remaining }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /experiments/ww_standard/
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate 296 checkpoint identities and disjoint shards
+        id: plan
+        run: python opensci_1p7b/run.py plan
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: ${{ env.WW_REF }}
+          path: vendor/ww
+          sparse-checkout: /weightwatcher/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Install the pinned CPU environment
+        run: |
+          python -m pip install --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
+          python -m pip install --retries 5 --prefer-binary -r requirements.txt
+          python -m pip freeze > environment.txt
+      - name: Check scoring gates and paired estimators
+        run: python -m unittest -v
+      - name: Evaluate C4 main and verify its archived result before scaling out
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: python opensci_1p7b/archive.py collect 0
+  collect:
+    needs: smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 345
+    strategy:
+      max-parallel: 16
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.smoke.outputs.remaining) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /experiments/ww_standard/
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: ${{ env.WW_REF }}
+          path: vendor/ww
+          sparse-checkout: /weightwatcher/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Install the pinned CPU environment
+        run: |
+          python -m pip install --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
+          python -m pip install --retries 5 --prefer-binary -r requirements.txt
+          python -m pip freeze > environment.txt
+      - name: Verify checkpoint, score WikiText-2, fit all matrices and archive each return
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: python opensci_1p7b/archive.py collect ${{ matrix.shard }}
+  report:
+    needs: [smoke, collect]
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /experiments/ww_standard/
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare reporting environment
+        run: python -m pip install --retries 5 --prefer-binary -r requirements.txt
+      - name: Verify 296 returns and publish the collection once
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: python opensci_1p7b/archive.py finish
+      - name: Archive the verified results only on the originating branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF_NAME" = experiment/ww-opensci-17b-eight-1229
+          (cd opensci_1p7b/results && sha256sum -c SHA256SUMS)
+          git add --force opensci_1p7b/results opensci_1p7b/huggingface.json
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Archive verified Open-Sci 1.7B returns from $GITHUB_RUN_ID"
+          gh auth setup-git
+          git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
