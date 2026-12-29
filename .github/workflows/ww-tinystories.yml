@@ -1,0 +1,91 @@
+name: TinyStories paired WeightWatcher ladders
+on:
+  push:
+    branches: [experiment/ww-tinystories-20261223]
+    paths: ['.github/workflows/ww-tinystories.yml','data/weightwatcher_ladders/2026-12-23/tinystories/run.py']
+permissions:
+  contents: read
+env:
+  WW_REF: 8fcfe6d1b358b790921ea4e2d8050686bf1963d6
+  HF_HUB_DISABLE_XET: '1'
+  HF_HUB_DOWNLOAD_TIMEOUT: '90'
+  HF_HUB_ETAG_TIMEOUT: '30'
+  DEST: data/weightwatcher_ladders/2026-12-23/tinystories
+  MPLBACKEND: Agg
+  OPENBLAS_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  PYTHONPATH: ${{ github.workspace }}/vendor/ww:${{ github.workspace }}/previous/experiments/ww_ladder
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 7
+      matrix:
+        group: [base, instruct]
+        size: [1M, 3M, 8M, 1Layer-21M, 28M, 33M, 2Layers-33M]
+    env:
+      MODEL: ${{ matrix.group }}-${{ matrix.size }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 471fc48999fa113436774da152544e21d828cc67
+          path: previous
+          sparse-checkout: experiments/ww_ladder
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: ${{ env.WW_REF }}
+          path: vendor/ww
+          sparse-checkout: weightwatcher
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: previous/experiments/ww_ladder/requirements.txt
+      - run: |
+          (cd previous/experiments/ww_ladder && PYTHONPATH="$GITHUB_WORKSPACE/vendor/ww" bash install.sh)
+          pip install transformers==4.57.3
+          cd "$DEST"
+          python -u run.py "$MODEL"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-${{ env.MODEL }}
+          path: ${{ env.DEST }}/results/
+  publish:
+    needs: measure
+    if: always() && !cancelled()
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: results-*
+          merge-multiple: true
+          path: ${{ env.DEST }}/results
+      - run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          cd "$DEST"
+          test -n "$(find results -name matrices.csv.xz -print -quit)"
+          pip install numpy==2.3.5 pandas==2.2.3 matplotlib==3.10.8
+          python run.py report
+          git config user.name github-actions[bot]
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f results README.md alpha_vs_perplexity.csv slope_mp.png mle.png
+          git commit -m "Archive TinyStories measured fits, perplexities and weighted plots"
+          git push origin "HEAD:$GITHUB_REF"

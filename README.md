@@ -7,13 +7,23 @@ be tested against strong, restartable, statistically controlled experiments.
 
 ## Mean alpha versus test perplexity
 
-Each point represents one released final checkpoint. Both figures use the same tail-adjusted confidence weighting, **Σ(w α) / Σw**, with **w = k/N**. Here k counts fitted tail eigenvalues and N is the larger matrix dimension. Only valid fits enter each mean. K + Q pools the two projections across blocks. The whole-model mean counts each original weight matrix once, including embeddings and output heads, without adding split projections.
+Each point represents one released final checkpoint. All figures use the same tail-adjusted confidence weighting, **Σ(w α) / Σw**, with **w = k/N**. Here k counts fitted tail eigenvalues and N is the larger matrix dimension. Only valid fits enter each mean. K + Q pools the two projections across blocks. The whole-model mean counts each original weight matrix once, including embeddings and output heads, without adding split projections.
 
 ![Slope-MP weighted alpha versus WikiText-2 test perplexity for DataDecide and Pythia](data/weightwatcher_ladders/2026-12-23/plots/slope_mp.png)
 
 ![WWFit MLE weighted alpha versus WikiText-2 test perplexity for DataDecide and Pythia](data/weightwatcher_ladders/2026-12-23/plots/mle.png)
 
 [Plotted values and fit counts](data/weightwatcher_ladders/2026-12-23/plots/alpha_vs_perplexity.csv) · [Reproduce the plots](data/weightwatcher_ladders/2026-12-23/plots/plot_alpha.py) · [Checkpoint data](data/weightwatcher_ladders/2026-12-23/)
+
+### TinyStories base and instruction models
+
+Across seven base releases, pooled K + Q α and WikiText-2 test perplexity have Spearman ρ = 0.71 for Slope-MP and 0.57 for WWFit MLE. Across seven instruction-labeled releases the corresponding values are 0.36 and 0.54. Neither estimator ranks every checkpoint correctly. The groups share two sets of measured weights.
+
+![TinyStories Slope-MP weighted alpha versus WikiText-2 test perplexity by projection and release group](data/weightwatcher_ladders/2026-12-23/tinystories/slope_mp.svg)
+
+![TinyStories WWFit MLE weighted alpha versus WikiText-2 test perplexity by projection and release group](data/weightwatcher_ladders/2026-12-23/tinystories/mle.svg)
+
+[Methods and coverage](data/weightwatcher_ladders/2026-12-23/tinystories/) · [112 plotted values](data/weightwatcher_ladders/2026-12-23/tinystories/alpha_vs_perplexity.csv) · [38 excluded fits](data/weightwatcher_ladders/2026-12-23/tinystories/invalid_fits.csv) · [Matrix tables](data/weightwatcher_ladders/2026-12-23/tinystories/results/)
 
 ## December 2026 NanoGPT optimization runs
 
