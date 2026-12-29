@@ -1,0 +1,191 @@
+name: Pico all layers · reuse Paloma
+on:
+  push:
+    branches: [experiment/ww-pico-all-layers-1228]
+    paths: ['.github/workflows/ww-pico-all.yml', 'experiments/ww_standard/pico/launch.txt']
+permissions:
+  contents: read
+concurrency:
+  group: ww-ladders-1224-serial
+  queue: max
+defaults:
+  run:
+    working-directory: experiments/ww_standard/pico
+env:
+  WW_REF: 1bdc370e446a772f0c77f62ea8905817bab9ccc9
+  PYTHONPATH: ${{ github.workspace }}/vendor/ww
+  PICO_SOURCE: ${{ github.workspace }}/pinned
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  NUMEXPR_NUM_THREADS: '1'
+  MPLBACKEND: Agg
+  HF_HUB_DISABLE_XET: '1'
+  HF_HUB_DOWNLOAD_TIMEOUT: '180'
+  HF_HUB_ETAG_TIMEOUT: '60'
+  HF_HUB_DISABLE_TELEMETRY: '1'
+  PYTHONUNBUFFERED: '1'
+jobs:
+  smoke:
+    if: github.event.head_commit.message == 'Run Pico all layers with saved Paloma'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+    env:
+      BATCH: smoke
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /experiments/ww_standard/
+      - uses: actions/checkout@v4
+        with:
+          ref: 02c7d2b57be8f8f0564f7600ba2a19aace931a27
+          path: pinned
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /data/weightwatcher_ladders/pico/checkpoints.csv
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify saved Paloma table and worker partitions
+        id: plan
+        run: python collect.py plan
+      - name: Install archive client
+        run: python -m pip install -q --retries 5 huggingface_hub==0.36.0 numpy==2.3.5 pandas==2.2.3 pyarrow==22.0.0
+      - name: Check archive for a finished batch
+        id: check
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: python archive.py check "$BATCH"
+      - uses: actions/checkout@v4
+        if: steps.check.outputs.done != 'true'
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: ${{ env.WW_REF }}
+          path: vendor/ww
+          sparse-checkout: /weightwatcher/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Prepare WeightWatcher 0.9.5 and CPU dependencies
+        if: steps.check.outputs.done != 'true'
+        run: |
+          python -m pip install -q --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
+          python -m pip install -q --retries 5 --prefer-binary -r ../requirements.txt
+          mkdir -p work
+          python -m pip freeze > work/environment.txt
+      - name: Measure all 86 matrices per snapshot without inference
+        if: steps.check.outputs.done != 'true'
+        run: python collect.py "$BATCH"
+      - name: Save and verify full batch on Hugging Face
+        if: steps.check.outputs.done != 'true'
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: python archive.py upload "$BATCH"
+  collect:
+    needs: smoke
+    name: ${{ matrix.batch }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 16
+      matrix:
+        batch: ${{ fromJSON(needs.smoke.outputs.shards) }}
+    env:
+      BATCH: ${{ matrix.batch }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /experiments/ww_standard/
+      - uses: actions/checkout@v4
+        with:
+          ref: 02c7d2b57be8f8f0564f7600ba2a19aace931a27
+          path: pinned
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /data/weightwatcher_ladders/pico/checkpoints.csv
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify saved Paloma table and worker partitions
+        id: plan
+        run: python collect.py plan
+      - name: Install archive client
+        run: python -m pip install -q --retries 5 huggingface_hub==0.36.0 numpy==2.3.5 pandas==2.2.3 pyarrow==22.0.0
+      - name: Check archive for a finished batch
+        id: check
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: python archive.py check "$BATCH"
+      - uses: actions/checkout@v4
+        if: steps.check.outputs.done != 'true'
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: ${{ env.WW_REF }}
+          path: vendor/ww
+          sparse-checkout: /weightwatcher/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Prepare WeightWatcher 0.9.5 and CPU dependencies
+        if: steps.check.outputs.done != 'true'
+        run: |
+          python -m pip install -q --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
+          python -m pip install -q --retries 5 --prefer-binary -r ../requirements.txt
+          mkdir -p work
+          python -m pip freeze > work/environment.txt
+      - name: Measure all 86 matrices per snapshot without inference
+        if: steps.check.outputs.done != 'true'
+        run: python collect.py "$BATCH"
+      - name: Save and verify full batch on Hugging Face
+        if: steps.check.outputs.done != 'true'
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: python archive.py upload "$BATCH"
+  report:
+    needs: [smoke, collect]
+    if: always() && !cancelled() && needs.smoke.result == 'success'
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /experiments/ww_standard/
+      - uses: actions/checkout@v4
+        with:
+          ref: 02c7d2b57be8f8f0564f7600ba2a19aace931a27
+          path: pinned
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /data/weightwatcher_ladders/pico/checkpoints.csv
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install report libraries
+        run: python -m pip install -q --retries 5 numpy==2.3.5 pandas==2.2.3 pyarrow==22.0.0 huggingface_hub==0.36.0
+      - name: Verify every returned shard and publish all tables to Hugging Face
+        id: report
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: python archive.py report
+      - name: Commit only the verified Markdown summary
+        if: always() && !cancelled() && hashFiles('experiments/ww_standard/pico/RESULTS.md') != ''
+        run: |
+          test "$GITHUB_REF_NAME" = "experiment/ww-pico-all-layers-1228"
+          grep -q "actions/runs/$GITHUB_RUN_ID)" RESULTS.md
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f -- RESULTS.md
+          if ! git diff --cached --quiet; then
+            git commit -m "Summarize verified Pico per-role correlations from run $GITHUB_RUN_ID" --only -- RESULTS.md
+            git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
+          fi
+          echo "SUMMARY_COMMIT $(git rev-parse HEAD)"
