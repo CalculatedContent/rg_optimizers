@@ -1,0 +1,430 @@
+name: ECS localization and selective SVD comparison
+on:
+  push:
+    branches: [experiment/estimator-paper-cpu]
+    paths:
+      - '.github/workflows/estimator-paper-localization.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: ecs-localization-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  OPENBLAS_NUM_THREADS: '2'
+  OMP_NUM_THREADS: '2'
+  MKL_NUM_THREADS: '2'
+  MPLBACKEND: Agg
+  SHORT_GPT_DEVICE: cpu
+  LOC: experiments/estimator_paper_localization
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            experiments/estimator_paper_localization
+            experiments/estimator_paper_silverstein
+            experiments/estimator_paper_cpu
+            experiments/power_law_fit
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: bc8ce561b4952fbee1d4a0ac1bea52e3ad594645
+          path: ww
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install 'numpy==2.2.6' 'scipy==1.15.3' 'pandas==2.2.3' 'matplotlib==3.10.3' 'powerlaw==1.5' 'scikit-learn==1.6.1' matplotlib-inline safetensors tqdm
+          python -m pip install --no-deps -e ww
+      - run: |
+          mkdir -p results
+          git rev-parse HEAD > results/repo_sha.txt
+          git -C ww rev-parse HEAD > results/ww_sha.txt
+          python -m pip freeze > results/requirements-frozen.txt
+      - run: |
+          python -m compileall -q "$LOC"
+          python "$LOC/diagnostics.py"
+          python - <<'PY'
+          import sys
+          from pathlib import Path
+          import numpy as np
+          sys.path.insert(0,"experiments/estimator_paper_localization")
+          from diagnostics import analyze
+          rng=np.random.default_rng(123)
+          w=rng.normal(size=(32,64))
+          w[:12]*=np.geomspace(12,2,12)[:,None]
+          analyze(w,dict(cohort="smoke",checkpoint="smoke",layer="matrix"),Path("results/test"),lambda new:{"reconstruction":float(np.linalg.norm(new-w))})
+          assert (Path("results/test")/"vectors.jsonl").exists()
+          assert (Path("results/test")/"fits.jsonl").exists()
+          PY
+          python "$LOC/report.py" results/test results/report
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ecs-smoke
+          path: results/
+          retention-days: 90
+          if-no-files-found: warn
+  setol:
+    needs: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        factor: [1,2,4,8,16,32]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            experiments/estimator_paper_localization
+            experiments/estimator_paper_silverstein
+            experiments/estimator_paper_cpu
+            experiments/power_law_fit
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: bc8ce561b4952fbee1d4a0ac1bea52e3ad594645
+          path: ww
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install 'numpy==2.2.6' 'scipy==1.15.3' 'pandas==2.2.3' 'matplotlib==3.10.3' 'powerlaw==1.5' 'scikit-learn==1.6.1' matplotlib-inline safetensors tqdm
+          python -m pip install --no-deps -e ww
+      - run: |
+          mkdir -p results
+          git rev-parse HEAD > results/repo_sha.txt
+          git -C ww rev-parse HEAD > results/ww_sha.txt
+          python -m pip freeze > results/requirements-frozen.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: setol-LR-${{ matrix.factor }}
+          run-id: 48641196478
+          github-token: ${{ github.token }}
+          path: inputs
+      - uses: actions/download-artifact@v4
+        with:
+          name: setol-mnist-idx
+          run-id: 48641196478
+          github-token: ${{ github.token }}
+          path: evaluation
+      - run: python -u "$LOC/replay.py" --kind setol --cohort setol-LR-${{ matrix.factor }} --inputs inputs --evaluation evaluation --out results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ecs-local-setol-${{ matrix.factor }}
+          path: results/
+          retention-days: 90
+          if-no-files-found: warn
+  shakespeare:
+    needs: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        include:
+          - {optimizer: sgdm, seed: 1340, run: 48641625757, artifact: sgdm-five, source: c98a8d5b6d5828da2b6c2fd2d98291dcc2997eb8}
+          - {optimizer: sgdm, seed: 1341, run: 48641625757, artifact: sgdm-five, source: c98a8d5b6d5828da2b6c2fd2d98291dcc2997eb8}
+          - {optimizer: sgdm, seed: 1342, run: 48641625757, artifact: sgdm-five, source: c98a8d5b6d5828da2b6c2fd2d98291dcc2997eb8}
+          - {optimizer: sgdm, seed: 1343, run: 48641625757, artifact: sgdm-five, source: c98a8d5b6d5828da2b6c2fd2d98291dcc2997eb8}
+          - {optimizer: sgdm, seed: 1344, run: 48641625757, artifact: sgdm-five, source: c98a8d5b6d5828da2b6c2fd2d98291dcc2997eb8}
+          - {optimizer: adamw, seed: 1340, run: 45393623223, artifact: adamw-seed-1340, source: 4b36ca8ec66db48f165a0060090e2cd70265cb4e}
+          - {optimizer: adamw, seed: 1341, run: 45393623223, artifact: adamw-seed-1341, source: 4b36ca8ec66db48f165a0060090e2cd70265cb4e}
+          - {optimizer: adamw, seed: 1342, run: 45393623223, artifact: adamw-seed-1342, source: 4b36ca8ec66db48f165a0060090e2cd70265cb4e}
+          - {optimizer: adamw, seed: 1343, run: 45393623223, artifact: adamw-seed-1343, source: 4b36ca8ec66db48f165a0060090e2cd70265cb4e}
+          - {optimizer: adamw, seed: 1344, run: 45393623223, artifact: adamw-seed-1344, source: 4b36ca8ec66db48f165a0060090e2cd70265cb4e}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            experiments/estimator_paper_localization
+            experiments/estimator_paper_silverstein
+            experiments/estimator_paper_cpu
+            experiments/power_law_fit
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: bc8ce561b4952fbee1d4a0ac1bea52e3ad594645
+          path: ww
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install 'numpy==2.2.6' 'scipy==1.15.3' 'pandas==2.2.3' 'matplotlib==3.10.3' 'powerlaw==1.5' 'scikit-learn==1.6.1' matplotlib-inline safetensors tqdm
+          python -m pip install --no-deps -e ww
+      - run: |
+          mkdir -p results
+          git rev-parse HEAD > results/repo_sha.txt
+          git -C ww rev-parse HEAD > results/ww_sha.txt
+          python -m pip freeze > results/requirements-frozen.txt
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.source }}
+          path: frozen
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/frozen_source/
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/data/input.txt
+      - run: python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.7.1
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          run-id: ${{ matrix.run }}
+          github-token: ${{ github.token }}
+          path: inputs
+      - run: python -u "$LOC/replay.py" --kind shakespeare --optimizer ${{ matrix.optimizer }} --seed ${{ matrix.seed }} --inputs inputs --source frozen --out results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ecs-local-shakespeare-${{ matrix.optimizer }}-${{ matrix.seed }}
+          path: results/
+          retention-days: 90
+          if-no-files-found: warn
+  fashion:
+    needs: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        include:
+          - {epoch: 20, seed: 31001, run: 43711325491, artifact: Fashion-Clean-Seed31001}
+          - {epoch: 20, seed: 31002, run: 43711325491, artifact: Fashion-Clean-Seed31002}
+          - {epoch: 20, seed: 31003, run: 43711325491, artifact: Fashion-Clean-Seed31003}
+          - {epoch: 20, seed: 31004, run: 43711325491, artifact: Fashion-Clean-Seed31004}
+          - {epoch: 20, seed: 31005, run: 43711325491, artifact: Fashion-Clean-Seed31005}
+          - {epoch: 60, seed: 31001, run: 43793781330, artifact: Fashion-Retry01-Seed31001}
+          - {epoch: 60, seed: 31002, run: 43793781330, artifact: Fashion-Retry01-Seed31002}
+          - {epoch: 60, seed: 31003, run: 43793781330, artifact: Fashion-Retry01-Seed31003}
+          - {epoch: 60, seed: 31004, run: 43793781330, artifact: Fashion-Retry01-Seed31004}
+          - {epoch: 60, seed: 31005, run: 43793781330, artifact: Fashion-Retry01-Seed31005}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            experiments/estimator_paper_localization
+            experiments/estimator_paper_silverstein
+            experiments/estimator_paper_cpu
+            experiments/power_law_fit
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: bc8ce561b4952fbee1d4a0ac1bea52e3ad594645
+          path: ww
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install 'numpy==2.2.6' 'scipy==1.15.3' 'pandas==2.2.3' 'matplotlib==3.10.3' 'powerlaw==1.5' 'scikit-learn==1.6.1' matplotlib-inline safetensors tqdm
+          python -m pip install --no-deps -e ww
+      - run: |
+          mkdir -p results
+          git rev-parse HEAD > results/repo_sha.txt
+          git -C ww rev-parse HEAD > results/ww_sha.txt
+          python -m pip freeze > results/requirements-frozen.txt
+      - run: python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.7.1
+      - uses: actions/checkout@v4
+        with:
+          ref: a8fdde0ddf8674d1904068ef92f43b2f6ae97b69
+          path: frozen
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /experiments/adamw_modified/2026-11-15_fashion_mnist_mlp_experiment02/verification/Data_Provenance.json
+            /experiments/adamw_modified/2026-11-15_fashion_mnist_mlp_experiment02/recovery/split.npz
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          run-id: ${{ matrix.run }}
+          github-token: ${{ github.token }}
+          path: inputs
+      - run: python -u "$LOC/replay.py" --kind fashion --epoch ${{ matrix.epoch }} --seed ${{ matrix.seed }} --inputs inputs --evaluation evaluation --source frozen --out results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ecs-local-fashion-${{ matrix.epoch }}-${{ matrix.seed }}
+          path: results/
+          retention-days: 90
+          if-no-files-found: warn
+  muon:
+    needs: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        config: [control,hold005,hold010,hold020,momentum99]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            experiments/estimator_paper_localization
+            experiments/estimator_paper_silverstein
+            experiments/estimator_paper_cpu
+            experiments/power_law_fit
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: bc8ce561b4952fbee1d4a0ac1bea52e3ad594645
+          path: ww
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install 'numpy==2.2.6' 'scipy==1.15.3' 'pandas==2.2.3' 'matplotlib==3.10.3' 'powerlaw==1.5' 'scikit-learn==1.6.1' matplotlib-inline safetensors tqdm
+          python -m pip install --no-deps -e ww
+      - run: |
+          mkdir -p results
+          git rev-parse HEAD > results/repo_sha.txt
+          git -C ww rev-parse HEAD > results/ww_sha.txt
+          python -m pip freeze > results/requirements-frozen.txt
+      - run: python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.7.1
+      - uses: actions/checkout@v4
+        with:
+          ref: 4c8ac22da7910c9b1222a900787f4872485ab591
+          path: frozen
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/frozen_source/
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/data/input.txt
+      - name: Select latest available archived long-run segment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CONFIG: ${{ matrix.config }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          run=47968834029
+          artifact="muon-long-$CONFIG-final"
+          # Prefer the newest completed continuation containing this exact arm.
+          candidates="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/shakespeare-muon-long-resume-20261207.yml/runs?branch=shakespeare-muon-long-resume-20261207&status=completed&per_page=30" --jq '.workflow_runs[].id' || true)"
+          for candidate in $candidates; do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$candidate/artifacts?per_page=100" --jq '.artifacts[] | select(.expired==false) | .name' | grep -Fxq "muon-long-$CONFIG-segment2"; then
+              run="$candidate"
+              artifact="muon-long-$CONFIG-segment2"
+              break
+            fi
+          done
+          gh run download "$run" --name "$artifact" --dir inputs --repo "$GITHUB_REPOSITORY"
+          printf 'source_run=%s\nsource_artifact=%s\n' "$run" "$artifact" | tee results/source.txt
+          echo "MUON_SOURCE_RUN=$run" >> "$GITHUB_ENV"
+      - run: python -u "$LOC/replay.py" --kind muon --cohort ${{ matrix.config }} --run-id "$MUON_SOURCE_RUN" --inputs inputs --source frozen --out results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ecs-local-muon-${{ matrix.config }}
+          path: results/
+          retention-days: 90
+          if-no-files-found: warn
+  vgg:
+    needs: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        model: [vgg11,vgg13,vgg16,vgg19]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            experiments/estimator_paper_localization
+            experiments/estimator_paper_silverstein
+            experiments/estimator_paper_cpu
+            experiments/power_law_fit
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: bc8ce561b4952fbee1d4a0ac1bea52e3ad594645
+          path: ww
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install 'numpy==2.2.6' 'scipy==1.15.3' 'pandas==2.2.3' 'matplotlib==3.10.3' 'powerlaw==1.5' 'scikit-learn==1.6.1' matplotlib-inline safetensors tqdm
+          python -m pip install --no-deps -e ww
+      - run: |
+          mkdir -p results
+          git rev-parse HEAD > results/repo_sha.txt
+          git -C ww rev-parse HEAD > results/ww_sha.txt
+          python -m pip freeze > results/requirements-frozen.txt
+      - run: python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.7.1 torchvision==0.22.1
+      - run: python -u "$LOC/replay.py" --kind vgg --cohort ${{ matrix.model }} --out results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ecs-local-${{ matrix.model }}
+          path: results/
+          retention-days: 90
+          if-no-files-found: warn
+  report:
+    needs: [smoke,setol,shakespeare,fashion,muon,vgg]
+    if: always() && needs.smoke.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            experiments/estimator_paper_localization
+            experiments/estimator_paper_silverstein
+            experiments/estimator_paper_cpu
+            experiments/power_law_fit
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: bc8ce561b4952fbee1d4a0ac1bea52e3ad594645
+          path: ww
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install 'numpy==2.2.6' 'scipy==1.15.3' 'pandas==2.2.3' 'matplotlib==3.10.3' 'powerlaw==1.5' 'scikit-learn==1.6.1' matplotlib-inline safetensors tqdm
+          python -m pip install --no-deps -e ww
+      - run: |
+          mkdir -p results
+          git rev-parse HEAD > results/repo_sha.txt
+          git -C ww rev-parse HEAD > results/ww_sha.txt
+          python -m pip freeze > results/requirements-frozen.txt
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ecs-local-*
+          path: inputs
+      - run: |
+          printf 'setol=%s\nshakespeare=%s\nfashion=%s\nmuon=%s\nvgg=%s\n' '${{ needs.setol.result }}' '${{ needs.shakespeare.result }}' '${{ needs.fashion.result }}' '${{ needs.muon.result }}' '${{ needs.vgg.result }}' > results/job_status.txt
+          python "$LOC/report.py" inputs results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ecs-localization-report
+          path: results/
+          retention-days: 90
+          if-no-files-found: warn

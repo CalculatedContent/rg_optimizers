@@ -1,0 +1,183 @@
+name: Estimator robustness and matched ERG audit
+on:
+  push:
+    branches: [experiment/estimator-paper-cpu]
+    paths:
+      - '.github/workflows/estimator-paper-robustness.yml'
+      - 'experiments/estimator_paper_followup/robustness/**'
+      - 'experiments/estimator_paper_followup/erg/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  OPENBLAS_NUM_THREADS: '2'
+  OMP_NUM_THREADS: '2'
+  MKL_NUM_THREADS: '2'
+  MPLBACKEND: Agg
+  SHORT_GPT_DEVICE: cpu
+  R: experiments/estimator_paper_followup/robustness
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            experiments/estimator_paper_followup
+            experiments/estimator_paper_silverstein
+            experiments/estimator_paper_cpu
+            experiments/power_law_fit
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: bc8ce561b4952fbee1d4a0ac1bea52e3ad594645
+          path: ww
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install 'numpy==2.2.6' 'scipy==1.15.3' 'pandas==2.2.3' 'matplotlib==3.10.3' 'powerlaw==1.5' 'scikit-learn==1.6.1' matplotlib-inline safetensors tqdm
+          python -m pip install --no-deps -e ww
+      - run: |
+          mkdir -p results
+          git rev-parse HEAD > results/repo_sha.txt
+          git -C ww rev-parse HEAD > results/ww_sha.txt
+          python -m pip freeze > results/requirements-frozen.txt
+      - run: |
+          python -m unittest discover -s "$R" -p test_robustness.py -v
+          python "$R/run_robustness.py" --m 64 --Q 1 --alphas 2 --reps 1 --out results/smoke
+          python - <<'PYTEST'
+          import json
+          rows=[json.loads(line) for line in open('results/smoke/fits.jsonl')]
+          assert len(rows)==32
+          assert all(r['status']!='error' for r in rows), [r for r in rows if r['status']=='error']
+          PYTEST
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: robustness-smoke
+          path: results/
+          if-no-files-found: error
+          retention-days: 90
+  erg:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/estimator_paper_followup/erg
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49372940140
+          name: ecs-localization-report
+          path: source
+      - run: |
+          python -m pip install 'numpy==2.2.6' 'pandas==2.2.3'
+          python experiments/estimator_paper_followup/erg/audit.py source/fits.csv results
+          git rev-parse HEAD > results/repo_sha.txt
+          head -4 results/erg_summary.csv >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: matched-erg-audit
+          path: results/
+          if-no-files-found: error
+          retention-days: 90
+  robustness:
+    needs: smoke
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        m: [64, 256, 1024]
+        Q: [1, 4]
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            experiments/estimator_paper_followup
+            experiments/estimator_paper_silverstein
+            experiments/estimator_paper_cpu
+            experiments/power_law_fit
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: bc8ce561b4952fbee1d4a0ac1bea52e3ad594645
+          path: ww
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install 'numpy==2.2.6' 'scipy==1.15.3' 'pandas==2.2.3' 'matplotlib==3.10.3' 'powerlaw==1.5' 'scikit-learn==1.6.1' matplotlib-inline safetensors tqdm
+          python -m pip install --no-deps -e ww
+      - run: |
+          mkdir -p results
+          git rev-parse HEAD > results/repo_sha.txt
+          git -C ww rev-parse HEAD > results/ww_sha.txt
+          python -m pip freeze > results/requirements-frozen.txt
+      - run: |
+          python "$R/run_robustness.py" --m ${{ matrix.m }} --Q ${{ matrix.Q }} --out results/cell
+          cat results/cell/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paired-robustness-${{ matrix.m }}-${{ matrix.Q }}
+          path: results/
+          if-no-files-found: error
+          retention-days: 90
+  report:
+    needs: robustness
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: paired-robustness-*
+          path: inputs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python - <<'PYREPORT'
+          import json, csv
+          from pathlib import Path
+          from collections import Counter
+          out = Path('report')
+          out.mkdir()
+          cells = sorted(Path('inputs').glob('*/cell'))
+          assert len(cells)==6, cells
+          rows = [json.loads(line) for cell in cells for line in (cell/'fits.jsonl').read_text().splitlines()]
+          counts = Counter(r['matrix_id'] for r in rows)
+          assert len(counts) == 2400 and set(counts.values()) == {4}
+          assert len(set((r['matrix_id'],r['method']) for r in rows)) == 9600
+          for file in ['summary.csv', 'paired.csv']:
+              with open(out/file, 'w',newline='') as dst:
+                  writer=csv.writer(dst)
+                  for i,cell in enumerate(cells):
+                      with open(cell/file) as src:
+                          reader=csv.reader(src)
+                          header=next(reader)
+                          if i==0: writer.writerow(header)
+                          writer.writerows(reader)
+          (out/'summary.md').write_text(''.join((cell/'summary.md').read_text().replace('# Synthetic robustness','# '+cell.parent.name)+'\n' for cell in cells))
+          (out/'fits.jsonl').write_text(''.join((cell/'fits.jsonl').read_text() for cell in cells))
+          print(Counter((r['method'], r['status']) for r in rows))
+          PYREPORT
+          cat report/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paired-synthetic-report
+          path: report/
+          if-no-files-found: error
+          retention-days: 90

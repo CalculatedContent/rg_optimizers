@@ -1,0 +1,380 @@
+name: Silverstein estimator paper follow-up
+on:
+  push:
+    branches: [experiment/estimator-paper-cpu]
+    paths:
+      - 'experiments/estimator_paper_silverstein/**'
+      - '.github/workflows/estimator-paper-silverstein.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  OPENBLAS_NUM_THREADS: '2'
+  OMP_NUM_THREADS: '2'
+  MKL_NUM_THREADS: '2'
+  MPLBACKEND: Agg
+  SHORT_GPT_DEVICE: cpu
+  SILVER: experiments/estimator_paper_silverstein
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            experiments/estimator_paper_silverstein
+            experiments/estimator_paper_cpu
+            experiments/power_law_fit
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: bc8ce561b4952fbee1d4a0ac1bea52e3ad594645
+          path: ww
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install 'numpy==2.2.6' 'scipy==1.15.3' 'pandas==2.2.3' 'matplotlib==3.10.3' 'powerlaw==1.5' 'scikit-learn==1.6.1' matplotlib-inline safetensors tqdm
+          python -m pip install --no-deps -e ww
+      - run: |
+          mkdir -p results
+          git rev-parse HEAD > results/repo_sha.txt
+          git -C ww rev-parse HEAD > results/ww_sha.txt
+          python -m pip freeze > results/requirements-frozen.txt
+      - run: |
+          python -m compileall -q "$SILVER"
+          python -m unittest discover -s "$SILVER" -p test_compare.py -v
+          python "$SILVER/compare.py" --panel primary --m 64 --Q 1 --alphas 2 --reps 1 --out results/smoke_primary
+          python "$SILVER/compare.py" --panel resolution --m 64 --Q 2 --alphas 2 --reps 1 --out results/smoke_resolution
+          python "$SILVER/compare.py" --panel bootstrap --m 64 --Q 1 --alphas 2 --reps 1 --bootstrap 2 --out results/smoke_bootstrap
+          python "$SILVER/report.py" results results/report
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          for folder,count in [("smoke_primary",4),("smoke_resolution",7)]:
+              rows=[json.loads(x) for x in (Path("results")/folder/"fits.jsonl").read_text().splitlines()]
+              assert len(rows)==count,rows
+              assert all(r["status"]!="error" for r in rows),rows
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: silverstein-smoke
+          path: results/
+          if-no-files-found: warn
+          retention-days: 90
+  synthetic:
+    needs: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        include:
+          - {panel: primary, m: 64, Q: 1, case: pareto, reps: 20, alphas: "1.5 1.8 2 2.2 2.5 3 4", pi: 0.25, onset: 2, B: 199, extra: "", tag: "primary-64-1-pareto-0.25-2"}
+          - {panel: primary, m: 64, Q: 2, case: pareto, reps: 20, alphas: "1.5 1.8 2 2.2 2.5 3 4", pi: 0.25, onset: 2, B: 199, extra: "", tag: "primary-64-2-pareto-0.25-2"}
+          - {panel: primary, m: 64, Q: 4, case: pareto, reps: 20, alphas: "1.5 1.8 2 2.2 2.5 3 4", pi: 0.25, onset: 2, B: 199, extra: "", tag: "primary-64-4-pareto-0.25-2"}
+          - {panel: primary, m: 256, Q: 1, case: pareto, reps: 20, alphas: "1.5 1.8 2 2.2 2.5 3 4", pi: 0.25, onset: 2, B: 199, extra: "", tag: "primary-256-1-pareto-0.25-2"}
+          - {panel: primary, m: 256, Q: 2, case: pareto, reps: 20, alphas: "1.5 1.8 2 2.2 2.5 3 4", pi: 0.25, onset: 2, B: 199, extra: "", tag: "primary-256-2-pareto-0.25-2"}
+          - {panel: primary, m: 256, Q: 4, case: pareto, reps: 20, alphas: "1.5 1.8 2 2.2 2.5 3 4", pi: 0.25, onset: 2, B: 199, extra: "", tag: "primary-256-4-pareto-0.25-2"}
+          - {panel: primary, m: 1024, Q: 1, case: pareto, reps: 15, alphas: "1.5 1.8 2 2.2 2.5 3 4", pi: 0.25, onset: 2, B: 199, extra: "", tag: "primary-1024-1-pareto-0.25-2"}
+          - {panel: primary, m: 1024, Q: 2, case: pareto, reps: 15, alphas: "1.5 1.8 2 2.2 2.5 3 4", pi: 0.25, onset: 2, B: 199, extra: "", tag: "primary-1024-2-pareto-0.25-2"}
+          - {panel: primary, m: 1024, Q: 4, case: pareto, reps: 15, alphas: "1.5 1.8 2 2.2 2.5 3 4", pi: 0.25, onset: 2, B: 199, extra: "", tag: "primary-1024-4-pareto-0.25-2"}
+          - {panel: primary, m: 128, Q: 16, case: pareto, reps: 20, alphas: "1.5 1.8 2 2.2 2.5 3 4", pi: 0.25, onset: 2, B: 199, extra: "", tag: "primary-128-16-pareto-0.25-2"}
+          - {panel: primary, m: 2048, Q: 1, case: pareto, reps: 5, alphas: "1.8 2 2.5", pi: 0.25, onset: 2, B: 199, extra: "", tag: "primary-2048-1-pareto-0.25-2"}
+          - {panel: sensitivity, m: 256, Q: 1, case: pareto, reps: 10, alphas: "1.8 2 2.5", pi: 0.1, onset: 1, B: 199, extra: "", tag: "sensitivity-256-1-pareto-0.1-1"}
+          - {panel: sensitivity, m: 256, Q: 1, case: pareto, reps: 10, alphas: "1.8 2 2.5", pi: 0.1, onset: 4, B: 199, extra: "", tag: "sensitivity-256-1-pareto-0.1-4"}
+          - {panel: sensitivity, m: 256, Q: 1, case: pareto, reps: 10, alphas: "1.8 2 2.5", pi: 0.5, onset: 1, B: 199, extra: "", tag: "sensitivity-256-1-pareto-0.5-1"}
+          - {panel: sensitivity, m: 256, Q: 1, case: pareto, reps: 10, alphas: "1.8 2 2.5", pi: 0.5, onset: 4, B: 199, extra: "", tag: "sensitivity-256-1-pareto-0.5-4"}
+          - {panel: sensitivity, m: 256, Q: 4, case: pareto, reps: 10, alphas: "1.8 2 2.5", pi: 0.1, onset: 1, B: 199, extra: "", tag: "sensitivity-256-4-pareto-0.1-1"}
+          - {panel: sensitivity, m: 256, Q: 4, case: pareto, reps: 10, alphas: "1.8 2 2.5", pi: 0.1, onset: 4, B: 199, extra: "", tag: "sensitivity-256-4-pareto-0.1-4"}
+          - {panel: sensitivity, m: 256, Q: 4, case: pareto, reps: 10, alphas: "1.8 2 2.5", pi: 0.5, onset: 1, B: 199, extra: "", tag: "sensitivity-256-4-pareto-0.5-1"}
+          - {panel: sensitivity, m: 256, Q: 4, case: pareto, reps: 10, alphas: "1.8 2 2.5", pi: 0.5, onset: 4, B: 199, extra: "", tag: "sensitivity-256-4-pareto-0.5-4"}
+          - {panel: resolution, m: 64, Q: 1, case: pareto, reps: 6, alphas: "1.8 2 2.5", pi: 0.25, onset: 2, B: 199, extra: "--include160", tag: "resolution-64-1-pareto-0.25-2"}
+          - {panel: resolution, m: 64, Q: 4, case: pareto, reps: 6, alphas: "1.8 2 2.5", pi: 0.25, onset: 2, B: 199, extra: "", tag: "resolution-64-4-pareto-0.25-2"}
+          - {panel: resolution, m: 256, Q: 1, case: pareto, reps: 6, alphas: "1.8 2 2.5", pi: 0.25, onset: 2, B: 199, extra: "", tag: "resolution-256-1-pareto-0.25-2"}
+          - {panel: resolution, m: 256, Q: 4, case: pareto, reps: 6, alphas: "1.8 2 2.5", pi: 0.25, onset: 2, B: 199, extra: "", tag: "resolution-256-4-pareto-0.25-2"}
+          - {panel: controls, m: 64, Q: 1, case: pareto40, reps: 8, alphas: "1.8 2 2.5", pi: 0.25, onset: 2, B: 199, extra: "", tag: "controls-64-1-pareto40-0.25-2"}
+          - {panel: controls, m: 64, Q: 1, case: truncated, reps: 8, alphas: "1.8 2 2.5", pi: 0.25, onset: 2, B: 199, extra: "", tag: "controls-64-1-truncated-0.25-2"}
+          - {panel: controls, m: 64, Q: 1, case: lognormal, reps: 8, alphas: "1.8 2 2.5", pi: 0.25, onset: 2, B: 199, extra: "", tag: "controls-64-1-lognormal-0.25-2"}
+          - {panel: controls, m: 64, Q: 1, case: mp, reps: 8, alphas: "1.8 2 2.5", pi: 0.25, onset: 2, B: 199, extra: "", tag: "controls-64-1-mp-0.25-2"}
+          - {panel: controls, m: 64, Q: 1, case: spike, reps: 8, alphas: "1.8 2 2.5", pi: 0.25, onset: 2, B: 199, extra: "", tag: "controls-64-1-spike-0.25-2"}
+          - {panel: controls, m: 64, Q: 1, case: two_sided, reps: 8, alphas: "1.8 2 2.5", pi: 0.25, onset: 2, B: 199, extra: "", tag: "controls-64-1-two_sided-0.25-2"}
+          - {panel: controls, m: 64, Q: 1, case: additive, reps: 8, alphas: "1.8 2 2.5", pi: 0.25, onset: 2, B: 199, extra: "", tag: "controls-64-1-additive-0.25-2"}
+          - {panel: controls, m: 64, Q: 1, case: direct_overlap, reps: 8, alphas: "1.8 2 2.5", pi: 0.25, onset: 2, B: 199, extra: "", tag: "controls-64-1-direct_overlap-0.25-2"}
+          - {panel: controls, m: 64, Q: 1, case: direct_separated, reps: 8, alphas: "1.8 2 2.5", pi: 0.25, onset: 2, B: 199, extra: "", tag: "controls-64-1-direct_separated-0.25-2"}
+          - {panel: controls, m: 128, Q: 2, case: pareto40, reps: 8, alphas: "1.8 2 2.5", pi: 0.25, onset: 2, B: 199, extra: "", tag: "controls-128-2-pareto40-0.25-2"}
+          - {panel: controls, m: 128, Q: 2, case: truncated, reps: 8, alphas: "1.8 2 2.5", pi: 0.25, onset: 2, B: 199, extra: "", tag: "controls-128-2-truncated-0.25-2"}
+          - {panel: controls, m: 128, Q: 2, case: lognormal, reps: 8, alphas: "1.8 2 2.5", pi: 0.25, onset: 2, B: 199, extra: "", tag: "controls-128-2-lognormal-0.25-2"}
+          - {panel: controls, m: 128, Q: 2, case: mp, reps: 8, alphas: "1.8 2 2.5", pi: 0.25, onset: 2, B: 199, extra: "", tag: "controls-128-2-mp-0.25-2"}
+          - {panel: controls, m: 128, Q: 2, case: spike, reps: 8, alphas: "1.8 2 2.5", pi: 0.25, onset: 2, B: 199, extra: "", tag: "controls-128-2-spike-0.25-2"}
+          - {panel: controls, m: 128, Q: 2, case: two_sided, reps: 8, alphas: "1.8 2 2.5", pi: 0.25, onset: 2, B: 199, extra: "", tag: "controls-128-2-two_sided-0.25-2"}
+          - {panel: controls, m: 128, Q: 2, case: additive, reps: 8, alphas: "1.8 2 2.5", pi: 0.25, onset: 2, B: 199, extra: "", tag: "controls-128-2-additive-0.25-2"}
+          - {panel: controls, m: 128, Q: 2, case: direct_overlap, reps: 8, alphas: "1.8 2 2.5", pi: 0.25, onset: 2, B: 199, extra: "", tag: "controls-128-2-direct_overlap-0.25-2"}
+          - {panel: controls, m: 128, Q: 2, case: direct_separated, reps: 8, alphas: "1.8 2 2.5", pi: 0.25, onset: 2, B: 199, extra: "", tag: "controls-128-2-direct_separated-0.25-2"}
+          - {panel: bootstrap, m: 64, Q: 1, case: pareto, reps: 4, alphas: "2", pi: 0.25, onset: 2, B: 199, extra: "", tag: "bootstrap-64-1-pareto-0.25-2"}
+          - {panel: bootstrap, m: 128, Q: 2, case: pareto, reps: 3, alphas: "2.5", pi: 0.25, onset: 2, B: 199, extra: "", tag: "bootstrap-128-2-pareto-0.25-2"}
+          - {panel: bootstrap, m: 64, Q: 1, case: mp, reps: 3, alphas: "2", pi: 0.25, onset: 2, B: 199, extra: "", tag: "bootstrap-64-1-mp-0.25-2"}
+          - {panel: bootstrap, m: 64, Q: 1, case: pareto40, reps: 3, alphas: "2", pi: 0.25, onset: 2, B: 199, extra: "", tag: "bootstrap-64-1-pareto40-0.25-2"}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            experiments/estimator_paper_silverstein
+            experiments/estimator_paper_cpu
+            experiments/power_law_fit
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: bc8ce561b4952fbee1d4a0ac1bea52e3ad594645
+          path: ww
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install 'numpy==2.2.6' 'scipy==1.15.3' 'pandas==2.2.3' 'matplotlib==3.10.3' 'powerlaw==1.5' 'scikit-learn==1.6.1' matplotlib-inline safetensors tqdm
+          python -m pip install --no-deps -e ww
+      - run: |
+          mkdir -p results
+          git rev-parse HEAD > results/repo_sha.txt
+          git -C ww rev-parse HEAD > results/ww_sha.txt
+          python -m pip freeze > results/requirements-frozen.txt
+      - run: python -u "$SILVER/compare.py" --panel ${{ matrix.panel }} --m ${{ matrix.m }} --Q ${{ matrix.Q }} --case ${{ matrix.case }} --pi ${{ matrix.pi }} --onset ${{ matrix.onset }} --alphas ${{ matrix.alphas }} --reps ${{ matrix.reps }} --bootstrap ${{ matrix.B }} ${{ matrix.extra }} --out results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: silverstein-${{ matrix.tag }}
+          path: results/
+          if-no-files-found: warn
+          retention-days: 90
+  setol:
+    needs: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        factor: [1, 2, 4, 8, 16, 32]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            experiments/estimator_paper_silverstein
+            experiments/estimator_paper_cpu
+            experiments/power_law_fit
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: bc8ce561b4952fbee1d4a0ac1bea52e3ad594645
+          path: ww
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install 'numpy==2.2.6' 'scipy==1.15.3' 'pandas==2.2.3' 'matplotlib==3.10.3' 'powerlaw==1.5' 'scikit-learn==1.6.1' matplotlib-inline safetensors tqdm
+          python -m pip install --no-deps -e ww
+      - run: |
+          mkdir -p results
+          git rev-parse HEAD > results/repo_sha.txt
+          git -C ww rev-parse HEAD > results/ww_sha.txt
+          python -m pip freeze > results/requirements-frozen.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: setol-LR-${{ matrix.factor }}
+          run-id: 48641196478
+          github-token: ${{ github.token }}
+          path: inputs
+      - uses: actions/download-artifact@v4
+        with:
+          name: setol-mnist-idx
+          run-id: 48641196478
+          github-token: ${{ github.token }}
+          path: evaluation
+      - uses: actions/download-artifact@v4
+        with:
+          name: conference-setol-${{ matrix.factor }}
+          run-id: 49234828214
+          github-token: ${{ github.token }}
+          path: prior
+      - run: python -u "$SILVER/real.py" --kind setol --cohort setol-LR-${{ matrix.factor }} --inputs inputs --evaluation evaluation --prior prior --out results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: silverstein-setol-${{ matrix.factor }}
+          path: results/
+          if-no-files-found: warn
+          retention-days: 90
+  shakespeare:
+    needs: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        include:
+          - {optimizer: sgdm, seed: 1340, run: 48641625757, artifact: "sgdm-five", source: "c98a8d5b6d5828da2b6c2fd2d98291dcc2997eb8"}
+          - {optimizer: sgdm, seed: 1341, run: 48641625757, artifact: "sgdm-five", source: "c98a8d5b6d5828da2b6c2fd2d98291dcc2997eb8"}
+          - {optimizer: sgdm, seed: 1342, run: 48641625757, artifact: "sgdm-five", source: "c98a8d5b6d5828da2b6c2fd2d98291dcc2997eb8"}
+          - {optimizer: sgdm, seed: 1343, run: 48641625757, artifact: "sgdm-five", source: "c98a8d5b6d5828da2b6c2fd2d98291dcc2997eb8"}
+          - {optimizer: sgdm, seed: 1344, run: 48641625757, artifact: "sgdm-five", source: "c98a8d5b6d5828da2b6c2fd2d98291dcc2997eb8"}
+          - {optimizer: adamw, seed: 1340, run: 45393623223, artifact: "adamw-seed-1340", source: "4b36ca8ec66db48f165a0060090e2cd70265cb4e"}
+          - {optimizer: adamw, seed: 1341, run: 45393623223, artifact: "adamw-seed-1341", source: "4b36ca8ec66db48f165a0060090e2cd70265cb4e"}
+          - {optimizer: adamw, seed: 1342, run: 45393623223, artifact: "adamw-seed-1342", source: "4b36ca8ec66db48f165a0060090e2cd70265cb4e"}
+          - {optimizer: adamw, seed: 1343, run: 45393623223, artifact: "adamw-seed-1343", source: "4b36ca8ec66db48f165a0060090e2cd70265cb4e"}
+          - {optimizer: adamw, seed: 1344, run: 45393623223, artifact: "adamw-seed-1344", source: "4b36ca8ec66db48f165a0060090e2cd70265cb4e"}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            experiments/estimator_paper_silverstein
+            experiments/estimator_paper_cpu
+            experiments/power_law_fit
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: bc8ce561b4952fbee1d4a0ac1bea52e3ad594645
+          path: ww
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install 'numpy==2.2.6' 'scipy==1.15.3' 'pandas==2.2.3' 'matplotlib==3.10.3' 'powerlaw==1.5' 'scikit-learn==1.6.1' matplotlib-inline safetensors tqdm
+          python -m pip install --no-deps -e ww
+      - run: |
+          mkdir -p results
+          git rev-parse HEAD > results/repo_sha.txt
+          git -C ww rev-parse HEAD > results/ww_sha.txt
+          python -m pip freeze > results/requirements-frozen.txt
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.source }}
+          path: frozen
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/frozen_source/
+            /short_test_adamw_graft/experiments/2026-11-24_five_seeds/data/input.txt
+      - run: python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          run-id: ${{ matrix.run }}
+          github-token: ${{ github.token }}
+          path: inputs
+      - uses: actions/download-artifact@v4
+        with:
+          name: conference-shakespeare-${{ matrix.optimizer }}-${{ matrix.seed }}
+          run-id: 49234828214
+          github-token: ${{ github.token }}
+          path: prior
+      - run: python -u "$SILVER/real.py" --kind shakespeare --optimizer ${{ matrix.optimizer }} --seed ${{ matrix.seed }} --inputs inputs --source frozen --prior prior --out results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: silverstein-shakespeare-${{ matrix.optimizer }}-${{ matrix.seed }}
+          path: results/
+          if-no-files-found: warn
+          retention-days: 90
+  vgg:
+    needs: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            experiments/estimator_paper_silverstein
+            experiments/estimator_paper_cpu
+            experiments/power_law_fit
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: bc8ce561b4952fbee1d4a0ac1bea52e3ad594645
+          path: ww
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install 'numpy==2.2.6' 'scipy==1.15.3' 'pandas==2.2.3' 'matplotlib==3.10.3' 'powerlaw==1.5' 'scikit-learn==1.6.1' matplotlib-inline safetensors tqdm
+          python -m pip install --no-deps -e ww
+      - run: |
+          mkdir -p results
+          git rev-parse HEAD > results/repo_sha.txt
+          git -C ww rev-parse HEAD > results/ww_sha.txt
+          python -m pip freeze > results/requirements-frozen.txt
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: conference-vgg*
+          run-id: 49234828214
+          github-token: ${{ github.token }}
+          path: prior
+      - run: python -u "$SILVER/real.py" --kind vgg --prior prior --out results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: silverstein-vgg
+          path: results/
+          if-no-files-found: warn
+          retention-days: 90
+  report:
+    needs: [synthetic, setol, shakespeare, vgg]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            experiments/estimator_paper_silverstein
+            experiments/estimator_paper_cpu
+            experiments/power_law_fit
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: bc8ce561b4952fbee1d4a0ac1bea52e3ad594645
+          path: ww
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install 'numpy==2.2.6' 'scipy==1.15.3' 'pandas==2.2.3' 'matplotlib==3.10.3' 'powerlaw==1.5' 'scikit-learn==1.6.1' matplotlib-inline safetensors tqdm
+          python -m pip install --no-deps -e ww
+      - run: |
+          mkdir -p results
+          git rev-parse HEAD > results/repo_sha.txt
+          git -C ww rev-parse HEAD > results/ww_sha.txt
+          python -m pip freeze > results/requirements-frozen.txt
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: silverstein-*
+          path: inputs
+      - run: |
+          mkdir -p inputs
+          rm -rf inputs/silverstein-smoke
+          printf 'synthetic=%s\nsetol=%s\nshakespeare=%s\nvgg=%s\n' '${{ needs.synthetic.result }}' '${{ needs.setol.result }}' '${{ needs.shakespeare.result }}' '${{ needs.vgg.result }}' > results/job_status.txt
+          python "$SILVER/report.py" inputs results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: silverstein-report
+          path: results/
+          if-no-files-found: warn
+          retention-days: 90
