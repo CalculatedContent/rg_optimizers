@@ -1,0 +1,21 @@
+section,pages,items,workflow,input_unit,outputs,scope
+1-2,1-3,Fig 1,checkpoints,SGDM 1340 step 20000 block 2 Q,illustrations.csv,WWFit and Slope MP from archived illustration spectrum
+3 and A,3 and 10-13,Figs 7 and 9,none,forward and inverse derivations,none,analytic schematics
+4 and C,4 and 12-14,Fig 2 and Tables 1 and 5,sim,2280 scaling plus 720 ablations,panel_metrics.csv and ablation.csv and paired_bootstrap.csv,regenerate using original ids
+4 and C,4 and 13,Table 6,sim,420 mechanism cells plus scaling selection,cutoff.csv and panel_metrics.csv,tail support and precision
+4 and C,4 and 14,Table 7,sim,2400 robustness cells,panel_metrics.csv,baseline and distorted bulk and smooth transition and truncated law
+5 and D,5-6 and 13-16,Fig 3 and Tables 2 and 8-9,boot and real,837 trained matrices including 12 VGG bootstrap layers,observed.csv and matched.csv and vgg.csv,full bootstrap from 50198813034 only after all shards
+5,6,Fig 4,real,SGDM and AdamW at 20000,step20000.csv,KS10 and joint fits
+6 and F,7 and 18,Fig 5 and Tables 11-12,real,964 attempted matrices and 36 held-out MNIST layers,erg_matched.csv and heldout.csv,original ERG and rank sweeps
+6 and F,7 and 19,Tables 13-14,real,one-layer interventions and singular directions,paired_interventions.csv and entropy.csv,paired validation and test plus localization
+7 and E,7-8 and 14-17,Tables 3 and 10,checkpoints,15 validation-selected runs x 8 KQ,per_run.csv and paired_means.csv,AdamW and SGDM through 20000 and five Muon schedules
+7 and E,8 and 17,Figs 6 and 10,real,late intervention panel and 289 Muon snapshots,late_ppl.csv and muon_common_steps.csv,restriction by schedule and checkpoint
+8 and G,8 and 20,Tables 4 and 15-16,modern and boot,43 validation and 126 trajectory spectra,weighted.csv and role_medians.csv and modern.csv,one seed and four estimators
+B,12,Fig 8,checkpoints,Shakespeare K and MNIST FC2,illustrations.csv,KS10 and Slope MP from archived illustration spectra
+G,21-22,Figs 11-12 and Tables 17-18,modern and boot,Modern last KQ and attention projection tests,matched_validation.csv and modern.csv,bootstrap probabilities require full draw set
+G,23-24,Fig 13 and Tables 19-21,modern,26880 archived vector records,vectors.csv and matched_validation.csv,recompute Gaussian thresholds and membership on archived mode statistics
+H,25,Tables 22-24,checkpoints and modern,five validation and four coincident test minima plus six Modern blocks,adamw_intervals.csv and kq_validation.csv,seed means distinct from descriptive block means
+I and J,26-27,Tables 25-26 and Fig 14,checkpoints and modern,120 Shakespeare KQ and 36 Modern KQ across minima,matrix_alphas.csv and paired_means.csv and weighted.csv,all attempts retain mismatches
+K,28,training protocol,none,Modern-29M training recipe,checkpoint_metadata.csv,existing seed-42 checkpoints only and no TPU retraining
+L,29,Table 27,boot and modern,47 Modern spectra including 4 extra KQ,modern.csv,bootstrap probabilities require full draw set
+M,30-32,Figs 15-16 and Tables 28-30,cases and stages,Modern L3 K and L5 MLP output plus 12 KQ,profile.csv and grid_check.csv and stage_results.csv,density and CDF and profile and starting-point sensitivity

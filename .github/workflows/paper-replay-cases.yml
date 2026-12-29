@@ -1,0 +1,94 @@
+name: Paper replay / cases
+'on':
+  push:
+    branches:
+    - experiment/muon-tail-informed-silverstein
+    paths:
+    - .github/workflows/paper-replay-cases.yml
+  workflow_dispatch: {}
+permissions:
+  actions: read
+  contents: read
+env:
+  R: experiments/estimator_paper_093/cases
+  INPUTS: raw/experiments/wiki103_29m_sharp_mp/ww091/adamw_full_seed42/results/step-00043452
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  A: audit-files/experiments/shakespeare_muon_silverstein_profile/grid/dyadic/paper_audit
+jobs:
+  cases:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        sparse-checkout: experiments/estimator_paper_093/cases
+        persist-credentials: false
+        ref: f8de7065693e1555d09daa45341dd3b29bdf6e87
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        path: audit-files
+        ref: ${{ github.sha }}
+        sparse-checkout: experiments/shakespeare_muon_silverstein_profile/grid/dyadic/paper_audit
+    - name: Set the WW revision and preserve all five module hash checks
+      run: |
+        set -euo pipefail
+        python3 "$A/pin_replay.py"
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        ref: 828c3bb5c0c876b88aced93019ec807213276300
+        path: raw
+        sparse-checkout-cone-mode: false
+        sparse-checkout: /experiments/wiki103_29m_sharp_mp/ww091/adamw_full_seed42/results/step-00043452/spectra.npz
+    - uses: actions/checkout@v4
+      with:
+        repository: CalculatedContent/WeightWatcher
+        ref: a1672e7d831eb473f03b016faa554cee8cbd3a55
+        path: ww
+        sparse-checkout: weightwatcher
+        persist-credentials: false
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Verify 0.9.3 and stage the exact CPU modules
+      run: |
+        python -m pip install -q numpy==2.3.5 scipy==1.17.0 pandas==2.2.3 matplotlib==3.10.8 powerlaw==1.5
+        grep -F '__version__ = "0.9.3"' ww/weightwatcher/__init__.py
+        mkdir -p cpu/weightwatcher
+        cp ww/weightwatcher/{WW_powerlaw,constants,WW_sharp_mp,WW_silverstein,WW_fit_backends}.py cpu/weightwatcher/
+        echo "PYTHONPATH=$PWD/cpu" >> "$GITHUB_ENV"
+    - name: Fit observed spectra and verify fixed-exponent profiles
+      run: |
+        python -u "$R/replay.py" "$INPUTS"
+        python "$R/grid_check.py"
+        python "$R/plots.py" figures
+        cat "$R"/{results,counts,profile,starting_points,rmse_sensitivity,grid_check}.csv
+        python -m pip freeze > "$R/versions.txt"
+    - uses: actions/upload-artifact@v4
+      with:
+        name: cases-093
+        if-no-files-found: error
+        path: |
+          experiments/estimator_paper_093/cases/
+          figures/
+    - uses: actions/download-artifact@v4
+      with:
+        run-id: 50198425380
+        github-token: ${{ github.token }}
+        name: cases-093
+        path: reference
+    - name: Pair fresh and frozen output, no reuse during fitting
+      run: |
+        set -euo pipefail
+        python "$A/compare_archive.py" cases reference experiments/estimator_paper_093/cases comparison
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: comparison-cases
+        path: comparison
+        if-no-files-found: error
+        retention-days: 45
+        overwrite: true

@@ -1,0 +1,610 @@
+name: Paper replay / real
+'on':
+  push:
+    branches:
+    - experiment/muon-tail-informed-silverstein
+    paths:
+    - .github/workflows/paper-replay-real.yml
+  workflow_dispatch: {}
+permissions:
+  actions: read
+  contents: read
+env:
+  R: experiments/estimator_paper_093/real
+  WW: a1672e7d831eb473f03b016faa554cee8cbd3a55
+  MPLBACKEND: Agg
+  SHORT_GPT_DEVICE: cpu
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  A: audit-files/experiments/shakespeare_muon_silverstein_profile/grid/dyadic/paper_audit
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        sparse-checkout: |
+          experiments/estimator_paper_093/real
+          experiments/estimator_paper_cpu
+          experiments/estimator_paper_silverstein
+          experiments/estimator_paper_localization
+          experiments/estimator_paper_followup/muon
+          experiments/power_law_fit
+        ref: f8de7065693e1555d09daa45341dd3b29bdf6e87
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        path: audit-files
+        ref: ${{ github.sha }}
+        sparse-checkout: experiments/shakespeare_muon_silverstein_profile/grid/dyadic/paper_audit
+    - name: Set the WW revision and preserve all five module hash checks
+      run: |
+        set -euo pipefail
+        python3 "$A/pin_replay.py"
+    - uses: actions/checkout@v4
+      with:
+        repository: CalculatedContent/WeightWatcher
+        ref: a1672e7d831eb473f03b016faa554cee8cbd3a55
+        persist-credentials: false
+        path: ww
+        sparse-checkout: weightwatcher
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Verify the solver and record provenance
+      run: |
+        set -euo pipefail
+        test "$(git -C ww rev-parse HEAD)" = "$WW"
+        python -m pip install -q numpy==2.3.5 scipy==1.17.0 pandas==2.2.3 matplotlib==3.10.8 powerlaw==1.5 scikit-learn==1.8.0 matplotlib-inline safetensors tqdm joblib
+        python -m pip install -q --no-deps ./ww
+        mkdir -p results
+        git rev-parse HEAD > results/repo_sha.txt
+        git -C ww rev-parse HEAD > results/ww_sha.txt
+        python - <<'PY' | tee results/hashes.txt
+        import weightwatcher as ww, pathlib, hashlib
+        assert ww.__version__ == '0.9.3'
+        for name in ('WW_silverstein.py','WW_sharp_mp.py','WW_fit_backends.py','WW_powerlaw.py'):
+            actual=pathlib.Path(ww.__file__).with_name(name).read_bytes()
+            assert actual==(pathlib.Path('ww/weightwatcher')/name).read_bytes()
+            print(name,hashlib.sha256(actual).hexdigest())
+        PY
+    - run: python -u "$R/replay093.py" smoke
+  real:
+    needs: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+        - kind: setol
+          arm: '1'
+          run: 48641196478
+          artifact: setol-LR-1
+        - kind: setol
+          arm: '2'
+          run: 48641196478
+          artifact: setol-LR-2
+        - kind: setol
+          arm: '4'
+          run: 48641196478
+          artifact: setol-LR-4
+        - kind: setol
+          arm: '8'
+          run: 48641196478
+          artifact: setol-LR-8
+        - kind: setol
+          arm: '16'
+          run: 48641196478
+          artifact: setol-LR-16
+        - kind: setol
+          arm: '32'
+          run: 48641196478
+          artifact: setol-LR-32
+        - kind: vgg
+          arm: vgg11
+          run: 48898139319
+          artifact: htsr-vgg11
+        - kind: vgg
+          arm: vgg13
+          run: 48898139319
+          artifact: htsr-vgg13
+        - kind: vgg
+          arm: vgg16
+          run: 48898139319
+          artifact: htsr-vgg16
+        - kind: vgg
+          arm: vgg19
+          run: 48898139319
+          artifact: htsr-vgg19
+        - arm: sgdm-1340
+          artifact: sgdm-five
+          kind: shakespeare
+          optimizer: sgdm
+          run: 48641625757
+          seed: 1340
+          source: c98a8d5b6d5828da2b6c2fd2d98291dcc2997eb8
+        - arm: sgdm-1341
+          artifact: sgdm-five
+          kind: shakespeare
+          optimizer: sgdm
+          run: 48641625757
+          seed: 1341
+          source: c98a8d5b6d5828da2b6c2fd2d98291dcc2997eb8
+        - arm: sgdm-1342
+          artifact: sgdm-five
+          kind: shakespeare
+          optimizer: sgdm
+          run: 48641625757
+          seed: 1342
+          source: c98a8d5b6d5828da2b6c2fd2d98291dcc2997eb8
+        - arm: sgdm-1343
+          artifact: sgdm-five
+          kind: shakespeare
+          optimizer: sgdm
+          run: 48641625757
+          seed: 1343
+          source: c98a8d5b6d5828da2b6c2fd2d98291dcc2997eb8
+        - arm: sgdm-1344
+          artifact: sgdm-five
+          kind: shakespeare
+          optimizer: sgdm
+          run: 48641625757
+          seed: 1344
+          source: c98a8d5b6d5828da2b6c2fd2d98291dcc2997eb8
+        - arm: adamw-1340
+          artifact: adamw-seed-1340
+          kind: shakespeare
+          optimizer: adamw
+          run: 45393623223
+          seed: 1340
+          source: 4b36ca8ec66db48f165a0060090e2cd70265cb4e
+        - arm: adamw-1341
+          artifact: adamw-seed-1341
+          kind: shakespeare
+          optimizer: adamw
+          run: 45393623223
+          seed: 1341
+          source: 4b36ca8ec66db48f165a0060090e2cd70265cb4e
+        - arm: adamw-1342
+          artifact: adamw-seed-1342
+          kind: shakespeare
+          optimizer: adamw
+          run: 45393623223
+          seed: 1342
+          source: 4b36ca8ec66db48f165a0060090e2cd70265cb4e
+        - arm: adamw-1343
+          artifact: adamw-seed-1343
+          kind: shakespeare
+          optimizer: adamw
+          run: 45393623223
+          seed: 1343
+          source: 4b36ca8ec66db48f165a0060090e2cd70265cb4e
+        - arm: adamw-1344
+          artifact: adamw-seed-1344
+          kind: shakespeare
+          optimizer: adamw
+          run: 45393623223
+          seed: 1344
+          source: 4b36ca8ec66db48f165a0060090e2cd70265cb4e
+        - arm: 20-31001
+          artifact: Fashion-Clean-Seed31001
+          epoch: 20
+          kind: fashion
+          run: 43711325491
+          seed: 31001
+        - arm: 20-31002
+          artifact: Fashion-Clean-Seed31002
+          epoch: 20
+          kind: fashion
+          run: 43711325491
+          seed: 31002
+        - arm: 20-31003
+          artifact: Fashion-Clean-Seed31003
+          epoch: 20
+          kind: fashion
+          run: 43711325491
+          seed: 31003
+        - arm: 20-31004
+          artifact: Fashion-Clean-Seed31004
+          epoch: 20
+          kind: fashion
+          run: 43711325491
+          seed: 31004
+        - arm: 20-31005
+          artifact: Fashion-Clean-Seed31005
+          epoch: 20
+          kind: fashion
+          run: 43711325491
+          seed: 31005
+        - arm: 60-31001
+          artifact: Fashion-Retry01-Seed31001
+          epoch: 60
+          kind: fashion
+          run: 43793781330
+          seed: 31001
+        - arm: 60-31002
+          artifact: Fashion-Retry01-Seed31002
+          epoch: 60
+          kind: fashion
+          run: 43793781330
+          seed: 31002
+        - arm: 60-31003
+          artifact: Fashion-Retry01-Seed31003
+          epoch: 60
+          kind: fashion
+          run: 43793781330
+          seed: 31003
+        - arm: 60-31004
+          artifact: Fashion-Retry01-Seed31004
+          epoch: 60
+          kind: fashion
+          run: 43793781330
+          seed: 31004
+        - arm: 60-31005
+          artifact: Fashion-Retry01-Seed31005
+          epoch: 60
+          kind: fashion
+          run: 43793781330
+          seed: 31005
+        - kind: muon
+          arm: control
+          run: 48003391297
+          artifact: muon-long-control-segment2
+          source: 4c8ac22da7910c9b1222a900787f4872485ab591
+        - kind: muon
+          arm: hold005
+          run: 48003391297
+          artifact: muon-long-hold005-segment2
+          source: 4c8ac22da7910c9b1222a900787f4872485ab591
+        - kind: muon
+          arm: hold010
+          run: 48003391297
+          artifact: muon-long-hold010-segment2
+          source: 4c8ac22da7910c9b1222a900787f4872485ab591
+        - kind: muon
+          arm: hold020
+          run: 48003391297
+          artifact: muon-long-hold020-segment2
+          source: 4c8ac22da7910c9b1222a900787f4872485ab591
+        - kind: muon
+          arm: momentum99
+          run: 48003391297
+          artifact: muon-long-momentum99-segment2
+          source: 4c8ac22da7910c9b1222a900787f4872485ab591
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        sparse-checkout: |
+          experiments/estimator_paper_093/real
+          experiments/estimator_paper_cpu
+          experiments/estimator_paper_silverstein
+          experiments/estimator_paper_localization
+          experiments/estimator_paper_followup/muon
+          experiments/power_law_fit
+        ref: f8de7065693e1555d09daa45341dd3b29bdf6e87
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        path: audit-files
+        ref: ${{ github.sha }}
+        sparse-checkout: experiments/shakespeare_muon_silverstein_profile/grid/dyadic/paper_audit
+    - name: Set the WW revision and preserve all five module hash checks
+      run: |
+        set -euo pipefail
+        python3 "$A/pin_replay.py"
+    - uses: actions/checkout@v4
+      with:
+        repository: CalculatedContent/WeightWatcher
+        ref: a1672e7d831eb473f03b016faa554cee8cbd3a55
+        persist-credentials: false
+        path: ww
+        sparse-checkout: weightwatcher
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Verify the solver and record provenance
+      run: |
+        set -euo pipefail
+        test "$(git -C ww rev-parse HEAD)" = "$WW"
+        python -m pip install -q numpy==2.3.5 scipy==1.17.0 pandas==2.2.3 matplotlib==3.10.8 powerlaw==1.5 scikit-learn==1.8.0 matplotlib-inline safetensors tqdm joblib
+        python -m pip install -q --no-deps ./ww
+        mkdir -p results
+        git rev-parse HEAD > results/repo_sha.txt
+        git -C ww rev-parse HEAD > results/ww_sha.txt
+        python - <<'PY' | tee results/hashes.txt
+        import weightwatcher as ww, pathlib, hashlib
+        assert ww.__version__ == '0.9.3'
+        for name in ('WW_silverstein.py','WW_sharp_mp.py','WW_fit_backends.py','WW_powerlaw.py'):
+            actual=pathlib.Path(ww.__file__).with_name(name).read_bytes()
+            assert actual==(pathlib.Path('ww/weightwatcher')/name).read_bytes()
+            print(name,hashlib.sha256(actual).hexdigest())
+        PY
+    - uses: actions/checkout@v4
+      if: matrix.kind == 'shakespeare' || matrix.kind == 'muon'
+      with:
+        ref: ${{ matrix.source }}
+        path: frozen
+        persist-credentials: false
+        sparse-checkout-cone-mode: false
+        sparse-checkout: |
+          /short_test_adamw_graft/experiments/2026-11-24_five_seeds/frozen_source/
+          /short_test_adamw_graft/experiments/2026-11-24_five_seeds/data/input.txt
+    - uses: actions/checkout@v4
+      if: matrix.kind == 'fashion'
+      with:
+        ref: a8fdde0ddf8674d1904068ef92f43b2f6ae97b69
+        path: frozen
+        persist-credentials: false
+        sparse-checkout-cone-mode: false
+        sparse-checkout: |
+          /experiments/adamw_modified/2026-11-15_fashion_mnist_mlp_experiment02/verification/Data_Provenance.json
+          /experiments/adamw_modified/2026-11-15_fashion_mnist_mlp_experiment02/recovery/split.npz
+    - uses: actions/download-artifact@v4
+      if: matrix.kind == 'setol'
+      with:
+        name: setol-mnist-idx
+        run-id: 48641196478
+        github-token: ${{ github.token }}
+        path: evaluation
+    - uses: actions/download-artifact@v4
+      with:
+        name: ${{ matrix.artifact }}
+        run-id: ${{ matrix.run }}
+        github-token: ${{ github.token }}
+        path: inputs
+    - name: Install CPU model loaders
+      if: matrix.kind != 'setol'
+      run: python -m pip install -q --index-url https://download.pytorch.org/whl/cpu torch==2.7.1 torchvision==0.22.1
+    - name: Fit, reconstruct and evaluate
+      env:
+        KIND: ${{ matrix.kind }}
+        ARM: ${{ matrix.arm }}
+        RUN: ${{ matrix.run }}
+        SEED: ${{ matrix.seed }}
+        OPTIMIZER: ${{ matrix.optimizer }}
+        EPOCH: ${{ matrix.epoch }}
+      run: |
+        set -euo pipefail
+        python -m pip freeze > results/requirements-frozen.txt
+        case "$KIND" in
+          setol)
+            args=(--inputs inputs --evaluation evaluation --cohort "setol-LR-$ARM")
+            python -u "$R/replay093.py" local --kind setol "${args[@]}" --out results/diagnostics
+            python -u "$R/replay093.py" rank "${args[@]}" --out results/sweep ;;
+          shakespeare)
+            args=(--optimizer "$OPTIMIZER" --seed "$SEED" --inputs inputs --source frozen)
+            python -u "$R/replay093.py" local --kind shakespeare "${args[@]}" --out results/diagnostics
+            python -u "$R/replay093.py" shake-sweep "${args[@]}" --out results/sweep ;;
+          muon)
+            python -u "$R/replay093.py" local --kind muon --cohort "$ARM" --run-id "$RUN" --inputs inputs --source frozen --out results/diagnostics ;;
+          fashion)
+            python -u "$R/replay093.py" local --kind fashion --epoch "$EPOCH" --seed "$SEED" --inputs inputs --evaluation evaluation --source frozen --out results/diagnostics ;;
+          vgg)
+            python -u "$R/replay093.py" local --kind vgg --cohort "$ARM" --out results/diagnostics ;;
+          *) exit 1 ;;
+        esac
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: real093-${{ matrix.kind }}-${{ matrix.arm }}
+        path: results/
+        retention-days: 75
+        if-no-files-found: error
+  trajectories:
+    needs: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        arm:
+        - control
+        - hold005
+        - hold010
+        - hold020
+        - momentum99
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        sparse-checkout: |
+          experiments/estimator_paper_093/real
+          experiments/estimator_paper_cpu
+          experiments/estimator_paper_silverstein
+          experiments/estimator_paper_localization
+          experiments/estimator_paper_followup/muon
+          experiments/power_law_fit
+        ref: f8de7065693e1555d09daa45341dd3b29bdf6e87
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        path: audit-files
+        ref: ${{ github.sha }}
+        sparse-checkout: experiments/shakespeare_muon_silverstein_profile/grid/dyadic/paper_audit
+    - name: Set the WW revision and preserve all five module hash checks
+      run: |
+        set -euo pipefail
+        python3 "$A/pin_replay.py"
+    - uses: actions/checkout@v4
+      with:
+        repository: CalculatedContent/WeightWatcher
+        ref: a1672e7d831eb473f03b016faa554cee8cbd3a55
+        persist-credentials: false
+        path: ww
+        sparse-checkout: weightwatcher
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Verify the solver and record provenance
+      run: |
+        set -euo pipefail
+        test "$(git -C ww rev-parse HEAD)" = "$WW"
+        python -m pip install -q numpy==2.3.5 scipy==1.17.0 pandas==2.2.3 matplotlib==3.10.8 powerlaw==1.5 scikit-learn==1.8.0 matplotlib-inline safetensors tqdm joblib
+        python -m pip install -q --no-deps ./ww
+        mkdir -p results
+        git rev-parse HEAD > results/repo_sha.txt
+        git -C ww rev-parse HEAD > results/ww_sha.txt
+        python - <<'PY' | tee results/hashes.txt
+        import weightwatcher as ww, pathlib, hashlib
+        assert ww.__version__ == '0.9.3'
+        for name in ('WW_silverstein.py','WW_sharp_mp.py','WW_fit_backends.py','WW_powerlaw.py'):
+            actual=pathlib.Path(ww.__file__).with_name(name).read_bytes()
+            assert actual==(pathlib.Path('ww/weightwatcher')/name).read_bytes()
+            print(name,hashlib.sha256(actual).hexdigest())
+        PY
+    - uses: actions/download-artifact@v4
+      with:
+        name: muon-long-${{ matrix.arm }}-segment2
+        run-id: 48003391297
+        github-token: ${{ github.token }}
+        path: inputs
+    - run: |
+        python -m pip install -q --index-url https://download.pytorch.org/whl/cpu torch==2.7.1
+        python -m pip freeze > results/requirements-frozen.txt
+        python -u "$R/replay093.py" trajectory "${{ matrix.arm }}" 3
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: trajectory093-${{ matrix.arm }}
+        path: results/
+        retention-days: 75
+        if-no-files-found: error
+  summaries:
+    needs:
+    - real
+    - trajectories
+    - archive
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        sparse-checkout: |
+          experiments/estimator_paper_093/real
+          experiments/estimator_paper_cpu
+          experiments/estimator_paper_silverstein
+          experiments/estimator_paper_localization
+          experiments/estimator_paper_followup/muon
+          experiments/power_law_fit
+        ref: f8de7065693e1555d09daa45341dd3b29bdf6e87
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        path: audit-files
+        ref: ${{ github.sha }}
+        sparse-checkout: experiments/shakespeare_muon_silverstein_profile/grid/dyadic/paper_audit
+    - name: Set the WW revision and preserve all five module hash checks
+      run: |
+        set -euo pipefail
+        python3 "$A/pin_replay.py"
+    - uses: actions/checkout@v4
+      with:
+        repository: CalculatedContent/WeightWatcher
+        ref: a1672e7d831eb473f03b016faa554cee8cbd3a55
+        persist-credentials: false
+        path: ww
+        sparse-checkout: weightwatcher
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - uses: actions/download-artifact@v4
+      with:
+        pattern: '*093-*'
+        path: inputs
+    - run: |
+        set -euo pipefail
+        python -m pip install -q numpy==2.3.5 scipy==1.17.0 pandas==2.2.3
+        mkdir -p cpu/weightwatcher
+        cp ww/weightwatcher/{WW_sharp_mp,WW_silverstein,WW_fit_backends}.py cpu/weightwatcher/
+        touch cpu/weightwatcher/__init__.py
+        export PYTHONPATH="$PWD/cpu:$PWD/$A"
+        python "$R/summarize093.py" inputs results
+    - uses: actions/upload-artifact@v4
+      with:
+        name: real-paper-093
+        path: results/
+        retention-days: 75
+        if-no-files-found: error
+      if: always()
+    - uses: actions/download-artifact@v4
+      with:
+        name: real-archive-reduced
+        path: reference
+    - name: Pair fresh and frozen output, no reuse during fitting
+      run: |
+        set -euo pipefail
+        python "$A/compare_archive.py" real reference results comparison
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: comparison-real
+        path: comparison
+        if-no-files-found: error
+        retention-days: 45
+        overwrite: true
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        sparse-checkout: |
+          experiments/estimator_paper_093/real
+          experiments/estimator_paper_cpu
+          experiments/estimator_paper_silverstein
+          experiments/estimator_paper_localization
+          experiments/estimator_paper_followup/muon
+          experiments/power_law_fit
+        ref: f8de7065693e1555d09daa45341dd3b29bdf6e87
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        path: audit-files
+        ref: ${{ github.sha }}
+        sparse-checkout: experiments/shakespeare_muon_silverstein_profile/grid/dyadic/paper_audit
+    - name: Set the WW revision and preserve all five module hash checks
+      run: |
+        set -euo pipefail
+        python3 "$A/pin_replay.py"
+    - uses: actions/checkout@v4
+      with:
+        repository: CalculatedContent/WeightWatcher
+        ref: a1672e7d831eb473f03b016faa554cee8cbd3a55
+        persist-credentials: false
+        path: ww
+        sparse-checkout: weightwatcher
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - uses: actions/download-artifact@v4
+      with:
+        run-id: 50198468435
+        github-token: ${{ github.token }}
+        pattern: '*093-*'
+        path: inputs
+    - run: |
+        set -euo pipefail
+        python -m pip install -q numpy==2.3.5 scipy==1.17.0 pandas==2.2.3
+        mkdir -p cpu/weightwatcher
+        cp ww/weightwatcher/{WW_sharp_mp,WW_silverstein,WW_fit_backends}.py cpu/weightwatcher/
+        touch cpu/weightwatcher/__init__.py
+        export PYTHONPATH="$PWD/cpu:$PWD/$A"
+        sed -i "s/a1672e7d831eb473f03b016faa554cee8cbd3a55/13301de90abbefe97aafc47989fe060d699aea3b/g" "$R/summarize093.py"
+        python "$R/summarize093.py" inputs results
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: real-archive-reduced
+        path: results
+        if-no-files-found: error
+        retention-days: 45
+        overwrite: true

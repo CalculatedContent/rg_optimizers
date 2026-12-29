@@ -1,0 +1,106 @@
+name: Additional matrices, spectral crossover and rank checks
+on:
+  push:
+    branches: [experiment/muon-tail-informed-silverstein]
+    paths: ['.github/workflows/cutoff-extra.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  OPENBLAS_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  EXP: experiments/shakespeare_muon_silverstein_profile/grid
+jobs:
+  run:
+    strategy:
+      fail-fast: false
+      matrix:
+        batch: [curvature, extended, matched, starts0, starts1, starts2, starts3, starts4, starts5]
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      BATCH: ${{ matrix.batch }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/shakespeare_muon_silverstein_profile/grid
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: a1672e7d831eb473f03b016faa554cee8cbd3a55
+          path: ww
+          sparse-checkout: weightwatcher
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: b3e4647d436833f7d47823ec9a26c8dc4db416d9
+          path: atlas
+          sparse-checkout: experiments/kq_atlas/results
+          persist-credentials: false
+      - name: Verify input manifests and run comparison
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install numpy==2.3.5 scipy==1.17.0 pandas==2.2.3 powerlaw==2.0.0 safetensors matplotlib
+          mkdir -p minimal/weightwatcher
+          cp ww/weightwatcher/{WW_silverstein,WW_sharp_mp,WW_fit_backends,WW_powerlaw,constants}.py minimal/weightwatcher/
+          touch minimal/weightwatcher/__init__.py
+          export PYTHONPATH="$PWD/minimal:$PWD/$EXP:$PWD/$EXP/dyadic"
+          cd "$EXP"
+          mkdir -p export
+          python dyadic/collect_atlas.py "$GITHUB_WORKSPACE/atlas/experiments/kq_atlas/results"
+          python dyadic/restore.py
+          g++ -O3 -std=c++17 -fPIC -shared -ffp-contract=off dyadic/bisect.cpp -o dyadic/wwsteps.so
+          case "$BATCH" in
+            curvature)
+              python dyadic/curvature/study.py 2
+              python dyadic/curvature/calibration.py
+              python dyadic/curvature/plot.py
+              cp dyadic/curvature/out/* export/
+              ;;
+            extended)
+              python -Bu dyadic/extended/run_extra.py grid 2
+              python -Bu dyadic/extended/run_extra.py tail 2
+              cp dyadic/extended/{grid,bands,tail_*}.csv.gz export/
+              ;;
+            matched)
+              python -u dyadic/rank/compare.py dyadic/starts/full
+              cp dyadic/rank/out/* export/
+              ;;
+            starts0)
+              python -Bu dyadic/extended/run_extra.py starts 2 --default --shard 0 --shards 6
+              cp dyadic/extended/start_*of-06.csv.gz export/
+              ;;
+            starts1)
+              python -Bu dyadic/extended/run_extra.py starts 2 --default --shard 1 --shards 6
+              cp dyadic/extended/start_*of-06.csv.gz export/
+              ;;
+            starts2)
+              python -Bu dyadic/extended/run_extra.py starts 2 --default --shard 2 --shards 6
+              cp dyadic/extended/start_*of-06.csv.gz export/
+              ;;
+            starts3)
+              python -Bu dyadic/extended/run_extra.py starts 2 --default --shard 3 --shards 6
+              cp dyadic/extended/start_*of-06.csv.gz export/
+              ;;
+            starts4)
+              python -Bu dyadic/extended/run_extra.py starts 2 --default --shard 4 --shards 6
+              cp dyadic/extended/start_*of-06.csv.gz export/
+              ;;
+            starts5)
+              python -Bu dyadic/extended/run_extra.py starts 2 --default --shard 5 --shards 6
+              cp dyadic/extended/start_*of-06.csv.gz export/
+              ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cutoff-extra-${{ matrix.batch }}
+          path: ${{ env.EXP }}/export
+          if-no-files-found: error

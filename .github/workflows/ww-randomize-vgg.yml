@@ -1,0 +1,52 @@
+name: VGG classifier randomization and trap benchmark
+on:
+  push:
+    branches: [experiment/muon-tail-informed-silverstein]
+    paths: ['.github/workflows/ww-randomize-vgg.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  EXP: experiments/shakespeare_muon_silverstein_profile/grid/dyadic
+  OPENBLAS_NUM_THREADS: '2'
+  MKL_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '2'
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 230
+    strategy:
+      fail-fast: false
+      matrix:
+        cohort: [vgg11, vgg13, vgg16, vgg19]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/shakespeare_muon_silverstein_profile/grid/dyadic
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: atlas
+          ref: b3e4647d436833f7d47823ec9a26c8dc4db416d9
+          sparse-checkout: experiments/kq_atlas/results
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify original spectra
+        run: |
+          python -m pip install numpy==2.3.5 scipy==1.17.0 scikit-learn==1.8.0
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
+          cd "$EXP"
+          python collect_atlas.py "$GITHUB_WORKSPACE/atlas/experiments/kq_atlas/results"
+          python restore.py
+      - name: Replay five raw and centered permutations
+        run: |
+          cd "$EXP"
+          python -u randomize/vgg.py ${{ matrix.cohort }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: randomized-${{ matrix.cohort }}
+          path: ${{ env.EXP }}/randomize/out/${{ matrix.cohort }}*.csv
+          if-no-files-found: error
