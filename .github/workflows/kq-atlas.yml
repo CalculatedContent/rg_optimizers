@@ -1,0 +1,110 @@
+name: KQ spectral atlas
+on:
+  push:
+    branches: [experiment/kq-atlas-093]
+    paths: ['.github/workflows/kq-atlas.yml','experiments/kq_atlas/fit.py','experiments/kq_atlas/wiki.py']
+  workflow_dispatch:
+permissions:
+  contents: write
+env:
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  D: experiments/kq_atlas
+jobs:
+  wiki:
+    if: github.ref == 'refs/heads/experiment/kq-atlas-093'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/kq_atlas
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 5467deb0166a9611c61da546b89362fea4a10b4d
+          path: modern
+          sparse-checkout: experiments/wiki103_29m_sharp_mp/ww091/adamw_full_seed42/results/step-00043452
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          pip install numpy==2.3.5
+          root="$PWD/modern/experiments/wiki103_29m_sharp_mp/ww091/adamw_full_seed42/results/step-00043452/"
+          cd "$D"
+          python wiki.py "$root"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: modern
+          path: experiments/kq_atlas/results/Modern29M.jsonl
+  fit:
+    needs: wiki
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9,10,11]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/kq_atlas
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: modern
+          path: experiments/kq_atlas/results
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: 16d3856c55c8c35bfc62ef6f1a6ea1343b9ff519
+          sparse-checkout: weightwatcher
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          src="$PWD/source/weightwatcher"
+          cd "$D"
+          SOURCE_DATE_EPOCH=1767225600 pip wheel --no-deps --wheel-dir wheel "$src/.."
+          pip install -r requirements.txt wheel/*.whl
+          python check_wheel.py "$src" ${{ matrix.shard }}
+          python fit.py ${{ matrix.shard }} 12
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kq-${{ matrix.shard }}
+          path: experiments/kq_atlas/part-*
+  merge:
+    needs: fit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/kq_atlas
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: kq-*
+          merge-multiple: true
+          path: experiments/kq_atlas/results/fits
+      - uses: actions/download-artifact@v4
+        with:
+          name: modern
+          path: experiments/kq_atlas/results
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          cd "$D"
+          pip install numpy==2.3.5 pandas==2.2.3 matplotlib==3.10.8 reportlab==4.4.10 pymupdf==1.26.7
+          python compare_release.py
+      - run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f "$D"/results
+          git diff --cached --quiet && exit 0
+          git commit -m 'Save 0.9.3 source wheel replay, fitted CDFs and numeric differences [skip ci]'
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin HEAD:"$GITHUB_REF_NAME"
