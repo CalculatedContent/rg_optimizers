@@ -327,6 +327,8 @@ def build_run_bundle(run_dir, run_key, *, final=False):
         complete = complete and training.get("step") in steps
     if final and not complete:
         raise PublishError("Final publication requires terminal training and every declared spectral checkpoint", retryable=True)
+    if final and config.schema_version >= 2:
+        files["metrics.jsonl"] = checked_file(root, "metrics.jsonl")
     if final:
         for name in ("reports/summary.json", "reports/final_layers.json", "reports/final_groups.json"):
             if not (root / name).exists():
@@ -481,7 +483,7 @@ class Publisher:
         # unique, harmless receipt is retained as an auditable permission probe.
         files["preflight/" + uuid.uuid4().hex + ".json"] = json_bytes({"schema_version": SCHEMA_VERSION,
             "campaign_id": self.campaign_id, "source_sha": self.source_sha, "checked_unix": time.time()})
-        result = self._sync(files, set(files), "Initialize SGDM metric archive: " + self.campaign_id)
+        result = self._sync(files, set(files), "Initialize metric archive: " + self.campaign_id)
         return {"status": "ready", "repo": self.repo, "branch": self.branch, "prefix": self.prefix,
                 "source_sha": self.source_sha, **result}
 
@@ -531,7 +533,7 @@ class Publisher:
                 payload = {base + name: data for name, data in files.items()}
                 immutable_paths = {base + name for name in immutable}
                 triggers = immutable_paths | ({base + "TRAINING_STATUS.json"} if meta.get("terminal") else set())
-                result = self._sync(payload, immutable_paths, f"Save SGDM layer metrics: {self.campaign_id}/{run_key} through step {max(steps) if steps else 'initialization'}",
+                result = self._sync(payload, immutable_paths, f"Save layer metrics: {self.campaign_id}/{run_key} through step {max(steps) if steps else 'initialization'}",
                                     trigger_paths=None if final else triggers)
                 required = {self.prefix + "/" + base + name for name in immutable if name.startswith("tracking/measurements/")}
                 if not required.issubset(result["verified_files"]):

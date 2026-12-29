@@ -89,6 +89,13 @@ class TrainingConfig:
     keep_snapshots: bool = False
     proposal_status: str = "proposed_unverified"
 
+    # Schema 1 is the legacy SGDM protocol. Keep its serialized hashes stable.
+    optimizer: str = "sgdm"
+    adamw_beta1: float = 0.9
+    adamw_beta2: float = 0.95
+    adamw_eps: float = 1e-8
+    extra_spectral_tokens: tuple[int, ...] = ()
+
     def __post_init__(self) -> None:
         self.validate()
 
@@ -115,11 +122,29 @@ class TrainingConfig:
         return scientific_hash(self.as_dict())
 
     def as_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        result = asdict(self)
+        if self.schema_version == 1:
+            for key in ("optimizer", "adamw_beta1", "adamw_beta2", "adamw_eps", "extra_spectral_tokens"):
+                result.pop(key)
+        else:
+            result["extra_spectral_tokens"] = list(self.extra_spectral_tokens)
+        return result
 
     def validate(self) -> None:
-        if self.schema_version != 1:
+        if self.schema_version not in (1, 2):
             raise ValueError("Unsupported configuration schema_version")
+        if self.optimizer not in ("sgdm", "adamw"):
+            raise ValueError("Expected sgdm or adamw")
+        if self.optimizer == "adamw" and self.momentum != 0:
+            raise ValueError("AdamW uses beta1 and beta2; set the SGD momentum field to zero")
+        for name in ("adamw_beta1", "adamw_beta2"):
+            _finite(name, getattr(self, name))
+            if getattr(self, name) >= 1:
+                raise ValueError(f"{name} must be less than one")
+        _finite("adamw_eps", self.adamw_eps, strict=True)
+        if self.schema_version == 1 and (self.optimizer, self.adamw_beta1, self.adamw_beta2,
+                                         self.adamw_eps, self.extra_spectral_tokens) != ("sgdm", .9, .95, 1e-8, ()):
+            raise ValueError("New optimizer and sampling settings require schema 2")
         for name in ("run_name", "candidate_id", "stage_id"):
             value = getattr(self, name)
             if not isinstance(value, str) or not value or any(c not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-" for c in value):
@@ -143,6 +168,12 @@ class TrainingConfig:
         for name in ("eval_interval_tokens", "spectral_interval_tokens", "checkpoint_interval_tokens"):
             if getattr(self, name) % self.tokens_per_step:
                 raise ValueError(f"{name} must be a multiple of tokens_per_step")
+        if tuple(sorted(set(self.extra_spectral_tokens))) != self.extra_spectral_tokens:
+            raise ValueError("Extra snapshot tokens must be unique and ordered")
+        for tokens in self.extra_spectral_tokens:
+            _integer("extra_spectral_tokens", tokens)
+            if tokens % self.tokens_per_step or tokens >= self.budget_tokens:
+                raise ValueError("Extra snapshots must fall on updates inside the training horizon")
         if self.spectral_interval_tokens % self.checkpoint_interval_tokens:
             raise ValueError("Spectral intervals must align with checkpoint intervals")
         if self.validation_tokens % (self.microbatch_sequences * self.context_length):
@@ -215,6 +246,8 @@ class TrainingConfig:
         unknown = set(payload) - allowed
         if unknown:
             raise ValueError(f"Unknown configuration fields: {sorted(unknown)}")
+        if "extra_spectral_tokens" in payload:
+            payload["extra_spectral_tokens"] = tuple(payload["extra_spectral_tokens"])
         config = cls(**payload)
         if require_hash and supplied_hash is None:
             raise ValueError("Configuration JSON must include its immutable config_sha256")
