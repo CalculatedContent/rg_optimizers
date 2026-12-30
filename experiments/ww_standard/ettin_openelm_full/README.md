@@ -1,0 +1,3 @@
+# Full Ettin and OpenELM decoder scaling ladders
+
+Inventory all published Ettin decoder tags and six base releases; Apple CoreNet eleven numbered checkpoints and averaged release at each of four sizes. The plan pins HF weight/config/tokenizer metadata and Apple official URLs and transport metadata; SHA-256 verified at collection. Full native and logical matrix inventory, both WW 0.9.5 estimators, actual 64×256 WikiText-2 targets with model BOS. Prior results untouched. Each successful return is immediately verified on HF. Reports publish to separate family folders and HF collections. Averaged and unclassified endpoints are excluded from chronological late correlations. Standard GitHub-hosted Linux only; no remote model code.
