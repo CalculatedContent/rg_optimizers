@@ -11,8 +11,10 @@ SYS=HERE.parent
 sys.path.insert(0,str(SYS))
 DATASET="charlesmartin14/weightwatcher-pretraining-ladders"
 TYPE=dict(repo_id=DATASET,repo_type="dataset")
-RUN=os.environ["GITHUB_RUN_ID"]
+RUN=os.environ.get("ORIGINAL_RUN",os.environ["GITHUB_RUN_ID"])
 COMMIT=os.environ["GITHUB_SHA"]
+ORIGINAL_COMMIT=os.environ.get("ORIGINAL_COMMIT",COMMIT)
+ALLOWED={COMMIT,ORIGINAL_COMMIT}
 PREFIX=f"ww_standard/ettin_openelm_full/{RUN}"
 API=HfApi(token=os.environ.get("HF_TOKEN"))
 WW="1bdc370e446a772f0c77f62ea8905817bab9ccc9"
@@ -117,7 +119,27 @@ def apple_plan():
             rows.append(row)
     return rows
 
+def output_plan(obj,rev,p,missing_only=False):
+    _,existing=index()
+    rows=obj["rows"]
+    def needed(shards):
+        selected=[i for i,sh in enumerate(shards) if not missing_only or any(key(rows[idx]) not in existing for idx in sh)]
+        return json.dumps(selected or [-1])
+    with open(os.environ["GITHUB_OUTPUT"],"a") as f:
+        print("revision="+rev,file=f)
+        print("digest="+digest(p),file=f)
+        print("smoke="+needed(obj["smoke"]),file=f)
+        for family,shards in obj["shards"].items(): print(family+"="+needed(shards),file=f)
+
 def plan():
+    rev,existing=index()
+    if PREFIX+"/plan.json" in existing:
+        p=get(PREFIX+"/plan.json",rev)
+        obj=json.loads(p.read_text())
+        assert obj["code"] in ALLOWED and obj["ww_commit"]==WW
+        output_plan(obj,rev,p,True)
+        print("REUSED_FROZEN_PLAN",rev,flush=True)
+        return
     rows=[]
     for size,n,d in ETTIN: rows.extend(ettin_plan(size,n,d))
     rows.extend(apple_plan())
@@ -136,11 +158,7 @@ def plan():
     obj=dict(rows=rows,smoke=smoke,shards=shards,config=CONF,ww_commit=WW,code=COMMIT)
     p=Path("plan.json"); p.write_text(dump(obj))
     rev=publish({PREFIX+"/plan.json":p},"frozen source inventory")
-    with open(os.environ["GITHUB_OUTPUT"],"a") as f:
-        print("revision="+rev,file=f)
-        print("digest="+digest(p),file=f)
-        print("smoke="+json.dumps(list(range(len(smoke)))),file=f)
-        for family,s in shards.items(): print(family+"="+json.dumps(list(range(len(s)))),file=f)
+    output_plan(obj,rev,p,True)
     for model in groups:
         all_rows=[r for r in rows if r["model"]==model]
         print(model,"published",len(all_rows),"unique",len(groups[model]),"gaps",sum(bool(r.get("gap")) for r in all_rows),flush=True)
@@ -149,7 +167,7 @@ def read_plan():
     p=get(PREFIX+"/plan.json",os.environ["PLAN_REV"])
     assert digest(p)==os.environ["PLAN_HASH"]
     obj=json.loads(p.read_text())
-    assert obj["code"]==COMMIT and obj["ww_commit"]==WW
+    assert obj["code"] in ALLOWED and obj["ww_commit"]==WW
     return obj
 
 def verify_file(path,meta):
@@ -216,7 +234,7 @@ def key(r):
 def audit(folder,r):
     import campaign, ladder_inventory, pandas as pd
     rec=json.loads((folder/"record.json").read_text()); ck=rec["checkpoint"]
-    assert rec["code"]==COMMIT and rec["ww_commit"]==WW
+    assert rec["code"] in ALLOWED and rec["ww_commit"]==WW
     assert all(ck[k]==v for k,v in r.items()),"Checkpoint identity changed"
     assert rec["preflight"]=="passed" and rec["ww_version"]=="0.9.5"
     assert rec["ww_fit_mode"]=="shared_spectrum"
@@ -259,6 +277,8 @@ def one(i):
     publish({key(r):p},f"{r['model']} {r['tag']}")
     shutil.rmtree(folder); p.unlink()
 def collect(group,i):
+    if i==-1:
+        print("All checkpoint returns already present",flush=True); return
     obj=read_plan()
     ids=obj["smoke"][i] if group=="smoke" else obj["shards"][group][i]
     rev,existing=index(); errors=[]

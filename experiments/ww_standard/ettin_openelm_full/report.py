@@ -171,6 +171,25 @@ def finish():
         root=report_family(family,[r for r in obj["rows"] if r["family"]==family],rev,existing)
         (root/"SHA256SUMS").write_text(s.manifest(root))
         prefix=f"ww_standard/{family}_full/{s.RUN}/collection"
+        existing_manifest=prefix+"/raw_return_hashes.json"
+        if existing_manifest in existing:
+            archived=s.get(existing_manifest,rev)
+            if archived.read_text()==(root/"raw_return_hashes.json").read_text():
+                # Exact same set of measurements: adopt the prior verified publication.
+                for p in root.rglob("*"):
+                    if p.is_file(): p.unlink()
+                for remote in sorted(existing):
+                    if remote.startswith(prefix+"/"):
+                        rel=remote[len(prefix)+1:]
+                        dest=root/rel; dest.parent.mkdir(exist_ok=True,parents=True)
+                        shutil.copyfile(s.get(remote,rev),dest)
+                assert (root/"SHA256SUMS").read_text()==s.manifest(root)
+                hf_rev=rev
+                (root.parent/"huggingface.json").write_text(s.dump(dict(dataset=s.DATASET,path=prefix,revision=hf_rev,raw_revision=rev,run=s.RUN,plan_revision=os.environ["PLAN_REV"],plan_sha256=os.environ["PLAN_HASH"])))
+                (root/"all_matrix_metrics.parquet").unlink(missing_ok=True)
+                (root/"SHA256SUMS").write_text(s.manifest(root))
+                continue
+            prefix+= "_repaired_"+os.environ["GITHUB_RUN_ID"]
         files={prefix+"/"+str(p.relative_to(root)):p for p in root.rglob("*") if p.is_file()}
         hf_rev=s.publish(files,f"{family} audited collection")
         (root.parent/"huggingface.json").write_text(s.dump(dict(dataset=s.DATASET,path=prefix,revision=hf_rev,raw_revision=rev,run=s.RUN,plan_revision=os.environ["PLAN_REV"],plan_sha256=os.environ["PLAN_HASH"])))

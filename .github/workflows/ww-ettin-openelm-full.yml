@@ -1,4 +1,4 @@
-name: Ettin and OpenELM · complete decoder ladders
+name: Ettin and OpenELM · resume missing decoder checkpoints
 on:
   push:
     branches: [experiment/ww-ettin-openelm-full-1229]
@@ -14,6 +14,8 @@ defaults:
   run:
     working-directory: experiments/ww_standard
 env:
+  ORIGINAL_RUN: '52669592297'
+  ORIGINAL_COMMIT: 'c255859952986b03287fb02bba5bbdefe1854590'
   WW_REF: 1bdc370e446a772f0c77f62ea8905817bab9ccc9
   PYTHONPATH: ${{ github.workspace }}/vendor/ww
   OMP_NUM_THREADS: '1'
@@ -31,7 +33,7 @@ env:
   PIP_DISABLE_PIP_VERSION_CHECK: '1'
 jobs:
   plan:
-    if: github.event.repository.private == false && github.event.head_commit.message == 'Run full Ettin and OpenELM decoder ladders'
+    if: github.event.repository.private == false && github.event.head_commit.message == 'Resume full Ettin and OpenELM with corrected embedding inventory'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     outputs:

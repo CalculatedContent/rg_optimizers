@@ -52,7 +52,7 @@ def _key(name, packed_gate):
     i = int(block[1]) if block else -1
     leaf = name.removesuffix(".weight").rsplit(".", 1)[-1]
     if leaf in ("wte", "embed_tokens", "embed_in", "word_embeddings", "embedding",
-                "embeddings", "embedding_proj", "tok_emb", "embed", "token_embedding", "token_embeddings"):
+                "embeddings", "embedding_proj", "tok_emb", "embed", "token_embedding", "token_embeddings", "tok_embeddings"):
         return -1, "token_embedding"
     if leaf in ("wpe", "position_embeddings", "position", "position_embedding"):
         return -1, "position_embedding"
