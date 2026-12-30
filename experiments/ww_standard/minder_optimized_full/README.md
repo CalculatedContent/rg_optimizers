@@ -1,0 +1,11 @@
+# Optimized Nanochat: J.K. Minder scaling ladder
+
+Source collection: https://huggingface.co/collections/jkminder/scaling-ladder-optimized-3-sizes-286m897m-200-tpp
+
+Three nominal total parameter sizes (286M, 537M, 897M); eight seeds each, 20 nominal TPP marks in each of two phases (960 advertised numbered revisions). Freeze exact accessible branches/tags and source file identities at execution; retain publisher gaps and main aliases without double-fitting identical source. Other advertised TPP marks or initialization, if present, are inventoried separately. TPP is a nominal scaling-parameter token budget, not an optimizer-step count. Do not connect independent annealing forks with the preanneal main-run trajectory.
+
+Use the established CPU WikiText-2 64 × 256 target protocol, WeightWatcher 0.9.5 commit and two estimators (MLE and Slope-MP). Check PPL before WW. The local, data-only implementation is strict about shape, config and full parameter count; no remote model code. For the 256-token context, both sliding and full attention encompass the entire prefix. FP32 computation on the exact published BF16 matrix values, as in other ladder evaluations. Smoke-test one checkpoint from each size before fanning out. The exact native matrix counts are 87/115/143; all value embeddings and gates, separate input/output token matrices and the smear gate are included; scalars and vectors aren't matrices. Matrices with insufficient eigenvalues or failed fits retain explicit rows.
+
+Standard free public Ubuntu CPU runners, shared serial queue with Ettin/OpenELM. Per-checkpoint immutable returns in charlesmartin14/weightwatcher-pretraining-ladders under ww_standard/minder_optimized_full/<run>/returns; pin plan and use SHA256 checks before publication. Report separately by seed and phase, then across sizes; publish complete matrices, coverage, test scores, method comparison, per-block plots and PDF to the same dataset and archive reports/checksums/HF revision on this branch only. Existing saved measurements are reverified and not re-measured in a resumed run.
+
+No protected branches are changed. No models are substituted. Exact weight/data inventory, real inference and fit availability are determined by the queued run; the local static checks and synthetic report test are not measurements.
