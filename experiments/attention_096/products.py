@@ -90,7 +90,7 @@ def calc(r,b,layout,raw):
 def process(r,out,threads=3):
     out=Path(out);out.mkdir(parents=True,exist_ok=True)
     assert re.fullmatch('[a-f0-9]{40}',r['revision']) and re.fullmatch('[a-f0-9]{64}',r['sha'])
-    assert re.fullmatch(r'(?:jkminder|pico-lm|open-sci)/[a-zA-Z0-9_.-]+',r['repo'])
+    assert re.fullmatch(r'(?:(?:jkminder|pico-lm|open-sci)/[a-zA-Z0-9_.-]+|HuggingFaceTB/SmolLM2-(?:135M|360M)-intermediate-checkpoints)',r['repo'])
     url='https://huggingface.co/'+r['repo']+'/resolve/'+r['revision']+'/model.safetensors'
     def load(lo,hi):
         return grab(url,lo,hi-1,r['revision'],r['sha'])
