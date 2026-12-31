@@ -1,0 +1,36 @@
+name: Stop the three superseded ladder runs
+on:
+  push:
+    branches: [experiment/ww-096-clean-1230]
+    paths: [.github/workflows/stop-old-ladders-1230.yml]
+permissions:
+  actions: write
+jobs:
+  stop:
+    if: github.repository == 'CalculatedContent/rg_optimizers' && github.event.repository.private == false && github.event.head_commit.message == 'Stop the previous three ladder runs'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - name: Cancel old runs and confirm final state
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          runs=(52897757607 52896166971 52686995897)
+          for id in "${runs[@]}"; do
+            path="repos/$GITHUB_REPOSITORY/actions/runs/$id"
+            if [[ $(gh api "$path" --jq .status) != completed ]]; then
+              gh api --method POST "$path/cancel" || echo "Checking status of $id again"
+            fi
+          done
+          for n in {1..24}; do
+            live=0
+            for id in "${runs[@]}"; do
+              state=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" --jq '[.status,.conclusion] | join(" ")')
+              echo "$id $state"
+              if [[ $state != completed* ]]; then live=1; fi
+            done
+            if [[ "$live" == 0 ]]; then exit 0; fi
+            sleep 8
+          done
+          exit 1
