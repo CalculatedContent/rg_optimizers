@@ -1,0 +1,22 @@
+name: Stop remaining Minder report after cancellation
+on:
+  push:
+    branches: [experiment/ww-096-clean-1230]
+    paths: [.github/workflows/stop-minder-report-1230.yml]
+permissions:
+  actions: write
+jobs:
+  stop:
+    if: github.repository == 'CalculatedContent/rg_optimizers' && github.event.repository.private == false && github.event.head_commit.message == 'Stop Minder report job that runs even after cancellation'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Stop the remaining always-run report if still active
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          path="repos/$GITHUB_REPOSITORY/actions/runs/52686995897"
+          if [[ $(gh api "$path" --jq .status) != completed ]]; then
+            gh api --method POST "$path/force-cancel"
+          fi
