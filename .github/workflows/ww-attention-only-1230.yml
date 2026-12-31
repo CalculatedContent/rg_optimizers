@@ -1,0 +1,70 @@
+name: WeightWatcher 0.9.6 QK and VO only
+on:
+  push:
+    branches: [experiment/ww-attention-only-1230]
+    paths:
+      - experiments/attention_096/launch.txt
+      - .github/workflows/ww-attention-only-1230.yml
+permissions:
+  contents: read
+concurrency:
+  group: ww-ladders-1224-serial
+  queue: max
+env:
+  PYTHONPATH: ${{ github.workspace }}/vendor/ww
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  MPLBACKEND: Agg
+  HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+  HF_HUB_DISABLE_TELEMETRY: '1'
+jobs:
+  plan:
+    if: github.event.repository.private == false && github.repository == 'CalculatedContent/rg_optimizers' && github.event.head_commit.message == 'Compute only QK and VO for the saved checkpoint tables'
+    runs-on: ubuntu-24.04
+    outputs:
+      shards: ${{ steps.matrix.outputs.shards }}
+    steps:
+      - id: matrix
+        run: |
+          python - <<'PY'
+          import os,json
+          jobs=[f'{k}{i}' for i in range(96) for k in ('m','p') if i<48 or k=='p']
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:
+              print('shards='+json.dumps(jobs),file=f)
+          PY
+  measure:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 320
+    strategy:
+      max-parallel: 6
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    defaults:
+      run:
+        working-directory: experiments/attention_096
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experiments/attention_096
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: CalculatedContent/WeightWatcher
+          ref: 59f2ece920032a51623ef20eaebde767370b6b3c
+          path: vendor/ww
+          sparse-checkout: weightwatcher
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU tools
+        run: python -m pip install --retries 5 numpy==2.3.5 scipy==1.17.0 pandas==2.3.3 pyarrow==22.0.0 safetensors==0.7.0 scikit-learn==1.8.0 powerlaw==1.5 matplotlib==3.10.8 tqdm==4.67.1 huggingface_hub==0.36.0 requests==2.32.5
+      - name: Read only the selected attention weights and the existing score records
+        run: python -u batch.py measure ${{ matrix.shard }}
+      - name: Save to a new path and verify each digest
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: python -u batch.py store ${{ matrix.shard }}
