@@ -83,6 +83,15 @@ def check_block(path, model, i):
  ok=bool(f['converged'] and not f['alpha_at_bound'] and np.isfinite(f['alpha']) and np.isfinite(f['tail_ks']) and f['k']>=2)
  return dict(block=i,alpha=float(f['alpha']),k=int(f['k']),posterior_k=int(f['posterior_k']),tail_ks=float(f['tail_ks']),converged=bool(f['converged']),alpha_at_bound=bool(f['alpha_at_bound']),eligible=ok,effrank=rank,n=len(vals),source_tensor_sha256=sha)
 
+def resume_block(name,path,model,i):
+ key=(name,i)
+ if key in saved:
+  item=saved[key]
+  if getblock(path,model,i)[-1]==item['source_tensor_sha256']:
+   print('MLP_REUSED',name,i,flush=True)
+   return item
+ return check_block(path,model,i)
+
 def test_one(row):
  name=row['name']
  url=row['url']
@@ -98,11 +107,13 @@ def test_one(row):
   n=int(row['blocks'])
   assert sum(('.swiglu.w_0.weight' if model=='pico' else 'mlp.up_proj.weight') in k for k in h)==n
   for i in range(n):
-   result=check_block(path,model,i)
+   result=resume_block(name,path,model,i)
    print('MLP_RESULT',json.dumps(dict(name=name,**result)),flush=True)
   print('MLP_COMPLETE',name,n,flush=True)
 
 if __name__=='__main__':
+ with open('resume.json') as f:
+  saved={(z['name'],z['block']):z for z in json.load(f)}
  shard=int(sys.argv[1])
  rows=[r for r in csv.DictReader(open('pending.csv')) if int(r['shard'])==shard]
  assert rows and not sys.flags.optimize
