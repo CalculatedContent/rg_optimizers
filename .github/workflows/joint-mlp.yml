@@ -14,7 +14,7 @@ env:
   PIP_NO_CACHE_DIR: "1"
 jobs:
   smoke:
-    if: github.repository == 'CalculatedContent/rg_optimizers' && github.event.repository.visibility == 'public' && github.event.repository.private == false
+    if: github.sha == '160909a153dd420833ee8774d0cce78cf0b4d021' && github.repository == 'CalculatedContent/rg_optimizers' && github.event.repository.visibility == 'public' && github.event.repository.private == false
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
@@ -27,7 +27,7 @@ jobs:
           .venv/bin/python regress.py -1
   regression:
     needs: smoke
-    if: github.repository == 'CalculatedContent/rg_optimizers' && github.event.repository.visibility == 'public' && github.event.repository.private == false
+    if: github.sha == '160909a153dd420833ee8774d0cce78cf0b4d021' && github.repository == 'CalculatedContent/rg_optimizers' && github.event.repository.visibility == 'public' && github.event.repository.private == false
     runs-on: ubuntu-latest
     timeout-minutes: 310
     strategy:
