@@ -108,7 +108,7 @@ def test_one(row):
   assert sum(('.swiglu.w_0.weight' if model=='pico' else 'mlp.up_proj.weight') in k for k in h)==n
   for i in range(n):
    result=resume_block(name,path,model,i)
-   print('MLP_RESULT',json.dumps(dict(name=name,**result)),flush=True)
+   print('MLP_RESULT',json.dumps(dict(result,name=name)),flush=True)
   print('MLP_COMPLETE',name,n,flush=True)
 
 if __name__=='__main__':
@@ -116,6 +116,9 @@ if __name__=='__main__':
   saved={(z['name'],z['block']):z for z in json.load(f)}
  shard=int(sys.argv[1])
  rows=[r for r in csv.DictReader(open('pending.csv')) if int(r['shard'])==shard]
+ if sys.argv[2:]==['--resume-only']:
+  rows=[r for r in rows if (r['name'],0) in saved]
+  assert len(rows)==1
  assert rows and not sys.flags.optimize
  failures=[]
  for row in rows:
